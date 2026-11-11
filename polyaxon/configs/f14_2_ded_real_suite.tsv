@@ -1,0 +1,3 @@
+# F14.2 dedicated base (D20/D21, D63, D66): each model of ovl_h_real alone on the GPU with its own requests at the
+# reference level R = 4 req/s; never evicted. Feeds latencia_ded.json (polyaxon/iso_dedicated.py).
+H_real	PRISM_STEPS=ovl_h_real PRISM_OVL_RATES=4 PRISM_OVL_DEDICATED=all PRISM_IDLE_THRESHOLD=100000
