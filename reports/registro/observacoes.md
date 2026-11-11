@@ -52,3 +52,30 @@ Um teste separado, que não muda a configuração principal, pode medir o custo 
 **O que é:** a política padrão (`simple_global.py`, passo 3) ordena os modelos inativos com fila pela proporção de requisições com orçamento de tempo esgotado (`remaining_time_budget = slo − espera`) nos últimos 3 s; a fila do GPU scheduler (`request_queue.py`) ordena por `chegada + slo − prefill`. Com `--slo-spec` (F6a.1), o SLO enviado muda por família e nível.
 
 **Efeito:** com modelos idênticos (C1, T1: todos Llama-3.1-8B, base junta, D21) o SLO é o mesmo para todos os modelos, então a fila do GPU scheduler não muda de ordem. A ordem de ativação da A0.x pode mudar um pouco (a proporção de violadas depende do SLO). Por isso as linhas de base rodam com o S1 (1 s) enviado, como até aqui, e as curvas de outras famílias são calculadas depois (seção 5.4); a diferença de comportamento que um SLO enviado diferente causaria na A0.x não é medida. O abort por SLO (`--abort-exceed-slos`) está desligado em todas as execuções.
+
+## O4 — Com modelos grandes, a folga fixa de ativação não basta: duas ativações no mesmo ciclo esgotam a GPU (2026-11-11, F14.1)
+
+**O que é:** a checagem de ativação (`simple_global.py:1399`, R2.1) compara `pesos + 1 GB` de cada modelo com a memória
+livre **medida** (`get_available_gpu_memory`) menos as ativações pendentes. O que um modelo ocupa além dos pesos (contexto
+CUDA, buffers de ativação) e o KV ainda não alocado (kvcached aloca as páginas sob demanda até `max_memory_pool_size`) não
+entram. No smoke da F14.1 (job `72e0a312`, A0.1, Qwen-7B, Nemo, 8B, 14B, 32B), às 13:30:27Z a política viu 91,02 GB livres
+e ativou o 14B (28,5 GB) e o 32B (62,0 GB) no mesmo ciclo, 0,5 GB de sobra; o 32B sozinho ocupa pesos + 1,6 GB (62,6 GB,
+13:30:42Z). A GPU encheu (143.068 de 143.771 MiB) e o `cuMemCreate` do kvcached falhou: K1 com **um** job no nó, ou seja,
+não é a falha de driver da regra 2. Com só 8B (até a F6), duas ativações grandes no mesmo ciclo não aconteciam.
+
+**Contorno no smoke:** `PRISM_ACTIVATION_HEADROOM_GB=3` (o contorno do `pitfalls.md`); reexecução `430ce2af` VALIDA, sem K1.
+
+**Pendente (decisão do Gabriel, F14.2):** (a) medir na F14.2 o custo além dos pesos de cada modelo e usá-lo na checagem
+de ativação (mudança de comportamento: literatura e aprovação antes); ou (b) folga fixa de 3 GB em todos os braços da
+F14.5. Até a decisão, toda execução com a `mix15` usa (b).
+
+## O5 — Smoke da F14.1: os três modelos novos funcionam no SGLang 0.3.4 (2026-11-11)
+
+Jobs `430ce2af` (Qwen2.5-7B, Mistral-Nemo; suíte `polyaxon/configs/f14_1_smoke_suite.tsv`) e `597c7bef` (Llama-3.2-1B;
+`f14_1_smoke_1b_suite.tsv`), A0.1, folga 3 GB, 2 níveis cada, 4/4 VALIDA (`reports/data/F14/f141/validador/`). Em 0,1 req/s
+por modelo, todos atenderam e foram desativados e reativados: Qwen-7B 19/24 ok, 3 ciclos; Nemo 29/34, 3 desativações e 2
+reativações; 1B (2 cópias) 19/24 e 31/34, 3 ciclos cada; 32B 20/26 e 40/45. Nenhuma falha de requisição. Em 0,3 req/s, o
+32B ficou ACTIVE com fila e sem atender (9/96 e 0/87): é o congelamento T1 da A0.1 pura (GPU com 6,5 GB livres, abaixo do
+piso de 5% do kvcached; ninguém ocioso, nada despejado), não defeito do modelo; a F14.5 roda com as restrições A1.
+Nenhum modelo sai da lista. Downloads: `96ccde25` (Qwen-7B, Nemo; sem o `consolidated.safetensors` do Nemo) e
+`8532745d` (1B, com o token da D61; o arquivo do token não ficou no upload nem nas saídas).
