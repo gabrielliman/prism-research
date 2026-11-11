@@ -908,3 +908,19 @@ Contexto: O4 (K1 por memória real com 14B + 32B ativados no mesmo ciclo, folga 
    cada nível tem que forçar trocas na execução seca (seção 0.9) antes da linha de base.
 
 Pendente: lista final de cargas da F14.3 (proposta do agente ao Gabriel, 2026-11-11).
+
+## D63 — Cargas da F14.3 aprovadas por inteiro; métricas com e sem o corte de 20 requisições; base dedicada por carga (2026-11-11, Gabriel)
+
+1. **Cargas (todas na `mix15`, Poisson salvo a variante em rajadas, tamanhos do Azure LLM com teto 4096/1024, 600 s + 300 s
+   de prazo final, pool de KV 10 GB por modelo, mesma taxa total):**
+   - principais, R = 2 e 4 req/s: H-unif, H-G-0,9, H-P-0,9, H-real, C10;
+   - estresse, só R = 4: H-G-2,1, H-P-2,1;
+   - em rajadas, R = 2: H-G-0,9 com os modelos de 1–3B no processo liga/desliga do C7 (padrão do §3.1 do Prism).
+   α = 1,5 fica fora salvo se 0,9 e 2,1 divergirem. Ativos no início: os mais pedidos, até ~100 GB (regra igual para todas).
+2. **Métricas:** toda tabela por modelo sai duas vezes, com e sem o corte (percentis por modelo só de modelos com ≥ 20
+   requisições no nível); os abaixo do corte entram pela classe de tamanho e pela maior espera. Mesmo critério em todas
+   as cargas.
+3. **Base dedicada por carga** (como a D20): cada modelo com as requisições da própria carga no nível de referência,
+   sozinho na GPU; ~15 GPU-h.
+4. **Linha de base F14.5:** A0.2+A1, A0.4, A9.2, A2.1, 2 repetições, depois das execuções secas e das bases. Antes de rodar,
+   o agente explicou ao Gabriel como cada política trata tamanhos diferentes (leitura do código, 2026-11-11).
