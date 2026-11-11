@@ -60,6 +60,8 @@ import dataclasses
 import math
 from typing import Dict, List, Optional, Tuple
 
+from sglang.multi_model.scheduling.policy import sizeaware
+
 INF = math.inf
 
 
@@ -121,6 +123,7 @@ class Params:
     preempt_lambda: float = 3.0  # A9.4 (PRISM_LVF_PREEMPT_LAMBDA)
     predictive: bool = False  # A2.3 (PRISM_LVF_PREDICTIVE)
     theta: float = 0.0  # A3.1 (PRISM_LOSS_THETA)
+    best_fit: bool = False  # A14.6: victims = min-loss set that frees enough (PRISM_VICTIM_BESTFIT)
 
 
 @dataclasses.dataclass
@@ -215,11 +218,22 @@ def _place(order: List[ModelSnap], free: Dict[int, float], dec: Decision) -> Lis
 
 
 def _rotate(m: ModelSnap, free: Dict[int, float], victims_by_gpu: Dict[int, List[ModelSnap]], kind: str,
-            dec: Decision) -> bool:
+            dec: Decision, loss=None) -> bool:
     """Evict, on one GPU, the first victims of the (already ordered) candidate lists until m fits; the GPU needing the
-    fewest victims wins. Returns whether m got room."""
+    fewest victims wins. With loss (A14.6, a function of a victim), the victims on each GPU are instead the set that
+    frees enough with the least total loss (sizeaware.best_fit_victims) and the GPU with the least loss wins.
+    Returns whether m got room."""
     best = None
     for g, cands in victims_by_gpu.items():
+        if loss is not None:
+            keys = sizeaware.best_fit_victims([(i, v.free_gb, max(0.0, loss(v))) for i, v in enumerate(cands)],
+                                              m.need_gb - free.get(g, 0.0))
+            if keys:
+                picked = [cands[i] for i in keys]
+                total = sum(max(0.0, loss(v)) for v in picked)
+                if best is None or total < best[2]:
+                    best = (g, picked, total)
+            continue
         freed, picked = free.get(g, 0.0), []
         for v in cands:
             if freed >= m.need_gb:
@@ -230,7 +244,7 @@ def _rotate(m: ModelSnap, free: Dict[int, float], victims_by_gpu: Dict[int, List
             best = (g, picked)
     if best is None:
         return False
-    g, picked = best
+    g, picked = best[0], best[1]
     # the free memory and what the victims free go to m (activated in a later cycle); what is left stays free
     free[g] = max(0.0, free.get(g, 0.0) + sum(v.free_gb for v in picked) - m.need_gb)
     for v in picked:
@@ -359,7 +373,8 @@ def _lvf_cost_aware(snap: Snapshot, p: Params) -> Decision:
             continue
         allowed = {gpu: [v for v in vs if cost[v.name] + p.margin < g] for gpu, vs in victims_by_gpu.items()}
         n_before = len(dec.victims)
-        if not _rotate(m, free, allowed, "lvf", dec):  # same reason text as A9.1 (extract_ovl.py)
+        if not _rotate(m, free, allowed, "lvf", dec,  # same reason text as A9.1 (extract_ovl.py)
+                       loss=(lambda v: cost[v.name]) if p.best_fit else None):
             dec.unplaced.append(m.name)
             continue
         if p.preempt_per_swap:
