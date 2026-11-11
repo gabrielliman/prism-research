@@ -953,3 +953,17 @@ intercalados nos mesmos jobs (regra 3). Com isso, o controle pareado da D64 item
 campanha: execuções secas da F14.3 (em curso) e bases dedicadas por carga (F14.2). Literatura lida para as estratégias 1,
 3 e 4: R15 (backfilling/LOS), R16 (VTC), R17 (DRF).
 
+
+## D66 — Desenhos A14.5 e A14.6 aprovados; campanha conjunta primeiro só em 4 req/s (2026-11-11, Gabriel)
+
+1. **A14.5 — reserva de memória com backfilling** (estratégias 1, 2 e 4; R15): reserva por GPU como máquina de estados
+   explícita (nenhuma → segurando → admitindo → nenhuma; sai também se o modelo não tem mais fila ou no limite de
+   segurança), concedida a um modelo que não cabe e esperou mais que `k_F × Ĉ_rot(m)`; enquanto segura, outros modelos só
+   entram na memória além da reserva; na A0.2+A1, despejo coordenado dos ociosos (vítimas pela A14.6) em vez de esperar o
+   limiar de ociosidade. `k_F` ∈ {0, 2}.
+2. **A14.6 — conjunto de vítimas por melhor encaixe** (estratégia 3; R15, R8): o conjunto que libera a memória necessária
+   com a menor perda (o critério de cada política + taxa de chegada × `Ĉ_rot` de cada vítima), por enumeração exata.
+3. **Braços:** A0.2+A1, A0.4, A9.2, A2.1; A0.2+A1+A14.5 (`k_F` 0 e 2); A0.4+A14.6; A9.2+A14.6; A0.4+A14.5 (`k_F` 2).
+   Todos com a checagem de ativação pelo custo medido de cada modelo (D62 (a)).
+4. **Taxa:** a campanha roda primeiro só em R = 4 req/s em todas as cargas H (inclusive a variante em rajadas; o C10 no
+   seu nível de referência), 2 repetições. Se as adaptações funcionarem, roda depois R = 2.
