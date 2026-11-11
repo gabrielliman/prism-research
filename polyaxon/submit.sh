@@ -31,6 +31,12 @@ mkdir -p "$STAGE/reports/registro" "$STAGE/reports/data/F02/cat"
 cp "$REPO/reports/registro/"{latencia_ded.json,latencia_ref.json,c_rot.json} "$STAGE/reports/registro/"
 cp "$REPO/reports/data/F02/cat/cat_model.json" "$STAGE/reports/data/F02/cat/"
 cp "$HERE/$JOB.yaml" "$STAGE/"
+# D61: HF token for gated downloads (hf_download only). Shipped as a file in the upload, never in PRISM_JOB_ENV/spec;
+# hf_download.sh reads and deletes it. Never echoed.
+if [ -n "${PRISM_HF_TOKEN_FILE:-}" ]; then
+  [ "$JOB" = hf_download ] || { echo "PRISM_HF_TOKEN_FILE is only for the hf_download job" >&2; exit 1; }
+  install -m 600 "$PRISM_HF_TOKEN_FILE" "$STAGE/.hf_token"
+fi
 
 sed -i "s|__IMAGE__|$IMAGE|; s|__ENV__|${PRISM_JOB_ENV:-}|; s|__SUFFIX__|${PRISM_JOB_SUFFIX:-}|; s|__GPUS__|${PRISM_GPUS:-1}|g" "$STAGE/$JOB.yaml"
 # Cluster timeout = the job's PRISM_TIMEOUT (default 5400 s) + 30 min for cleanup + PRISM_QUEUE_WAIT (default

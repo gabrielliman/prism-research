@@ -867,3 +867,28 @@ OK, com a decomposição das violações feita sobre os dados da F6.15 (`polyaxo
    feita no gate. O item "limiar" sai da F14.0 e das decisões pendentes.
 
 Próximo: F6.9 (relatório da F06), depois F14 (D58).
+
+## D61 — F14.0 aprovada: modelos, mistura `mix15`, cargas H, H-real com o viés do modelo padrão; token do HF no cluster (2026-11-11, Gabriel)
+
+Contexto: fontes lidas no texto e registradas (R5 adendo, R11 DeltaZip, R12 BurstGPT, R13 ServeGen, R14 LMSYS-Chat-1M);
+popularidade × tamanho em `reports/data/F14/f140/popularidade.md` (`polyaxon/f14_popularity.py`).
+
+1. **Modelos:** Llama-3.2-1B-Instruct, Llama-3.2-3B-Instruct, Llama-3.1-8B-Instruct, Qwen2.5-7B-Instruct,
+   Mistral-Nemo-Instruct-2407 (12B), Qwen2.5-14B-Instruct, Qwen2.5-32B-Instruct. O 70B fica fora (não cabe numa H200 em
+   BF16): limitação declarada. Mistral-Nemo: o SGLang 0.3.4 lê o `head_dim` explícito (`llama.py:118`,
+   `model_config.py:82`); confirmação no smoke da F14.1.
+2. **Mistura `mix15`** (no lugar do exemplo de 12 modelos da seção 5.3, que dá `ρ_mem` 1,07): 5 × 1B, 5 × 3B, 8B,
+   Qwen-7B, Nemo, 14B, 32B; 181,9 GB de pesos, `ρ_mem` (pesos) = 1,30, como o C10. Com 15 modelos, α 0,9/2,1 dão aos 20%
+   mais pedidos 51%/88% (MuxServe: ~50%/90%).
+3. **Cargas H:** H-unif; H-G-α e H-P-α com taxa ∝ rank^−α (fórmula do código do MuxServe e do DeltaZip), α ∈ {0,9; 2,1}
+   (1,5 opcional), ranks por tamanho decrescente (G) ou crescente (P), empates pela ordem fixa da lista; H-real com as
+   frações por classe do LMSYS-Chat-1M (1–3B 2,8%, 4–8B 8,7%, 9–30B 83,8%, 31–70B 4,7%) e, dentro da classe, as
+   contagens dos modelos LMSYS mais pedidos dela. **H-real mantida como está:** o Mistral-Nemo recebe 71,8% do tráfego,
+   herança do vicuna-13b ser o modelo padrão do site (R14 §3.1); o viés é declarado em todo relatório que usar a H-real.
+   O padrão "médio mais pedido" coincide com o R13. C10 continua como controle equilibrado.
+4. **Token do HF no cluster (muda a D29 item 3):** só para baixar modelos com acesso restrito (Llama-3.2-1B). Vai como
+   arquivo no upload do job (`PRISM_HF_TOKEN_FILE` em `polyaxon/submit.sh`, modo 600), nunca no `PRISM_JOB_ENV` nem no
+   spec; `polyaxon/hf_download.sh` lê para `HF_TOKEN`, apaga o arquivo antes de baixar e não o imprime. Os outros jobs
+   continuam sem token.
+
+Próximo: F14.1 (baixar os modelos novos, smoke de cada um no SGLang 0.3.4).
