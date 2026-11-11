@@ -79,3 +79,22 @@ reativações; 1B (2 cópias) 19/24 e 31/34, 3 ciclos cada; 32B 20/26 e 40/45. N
 piso de 5% do kvcached; ninguém ocioso, nada despejado), não defeito do modelo; a F14.5 roda com as restrições A1.
 Nenhum modelo sai da lista. Downloads: `96ccde25` (Qwen-7B, Nemo; sem o `consolidated.safetensors` do Nemo) e
 `8532745d` (1B, com o token da D62; o arquivo do token não ficou no upload nem nas saídas).
+
+## O6 — Execuções secas da F14.3: todas as cargas forçam trocas; com a A0.4, o 32B passa fome mesmo sendo o mais pedido (2026-11-11)
+
+Jobs `0904443e` (A0.4 sem preempção) e `6fcfa786` (com preempção), H-unif, H-G-0,9, H-P-0,9, H-real em R = 2 e 4,
+1 repetição, folga de ativação 3 GB; 16/16 VALIDA (`reports/data/F14/f143/validador/`). Todos os níveis trocam modelos
+(34–163 desativações por troca de throughput por nível; seção 0.9). Quase tudo termina dentro do prazo final, mas o TTFT
+cresce com o tamanho. Sem preempção (mediana / p90 do TTFT, s):
+
+| Carga, R = 4 | 1–3B | 4–8B | 9–30B | 32B |
+| --- | --- | --- | --- | --- |
+| H-unif | 0,1 / 8,6 | 8,1 / 68,7 | 52,0 / 165,7 | 359,5 / 600,3 |
+| H-G-0,9 | 0,2 / 30,1 | 12,5 / 45,5 | 23,9 / 90,8 | 387,2 / 571,5 |
+| H-P-0,9 | 0,1 / 0,4 | 11,9 / 54,2 | 28,4 / 125,5 | 193,6 / 437,2 |
+| H-real | 5,4 / 41,2 | 0,2 / 56,3 | 0,2 / 18,5 | 78,2 / 173,4 |
+
+Na H-G-0,9 o 32B é o modelo mais pedido e ainda assim tem a pior espera (hipótese H1 da F14: a troca por throughput/GB
+tira o grande). Com preempção, o 32B melhora em R = 2 (H-G: mediana 228 → 38 s) e piora em R = 4 (602 s, 225 de 623
+requisições sem atendimento). Uma repetição só; leitura qualitativa. Script: `dry_summary`/`dry_ttft` (a portar para
+`polyaxon/` com a análise da F14.4).

@@ -969,3 +969,11 @@ campanha: execuções secas da F14.3 (em curso) e bases dedicadas por carga (F14
    Todos com a checagem de ativação pelo custo medido de cada modelo (D63 (a)).
 4. **Taxa:** a campanha roda primeiro só em R = 4 req/s em todas as cargas H (inclusive a variante em rajadas; o C10 no
    seu nível de referência), 2 repetições. Se as adaptações funcionarem, roda depois R = 2.
+
+## D68 — Preempção fora da F14: nenhum braço a usa; os dados com preempção já colhidos ficam como subproduto (2026-11-11, Gabriel)
+
+Contexto: todos os braços da campanha (D66, D67) rodam sem preempção (padrão desde a D52; A9.4 saiu na D60; o S6 da F14.8
+usa `Ĉ_rot` sem preempção). Proposta do agente: não medir `Ĉ_rot` com preempção na F14 (muda a tarefa F14.2, que dizia
+"com e sem preempção"). Aceita. Quando o Gabriel aprovou, o job seco com preempção (`6fcfa786`) já tinha terminado e o de
+estresse (`295992fa`, P0 e P1 intercalados) estava rodando: nada foi cancelado, e esses dados ficam como subproduto. A
+preempção volta na F12 (A13.3, saída parcial da vítima), com medição própria.
