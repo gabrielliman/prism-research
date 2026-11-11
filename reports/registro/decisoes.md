@@ -892,3 +892,19 @@ popularidade × tamanho em `reports/data/F14/f140/popularidade.md` (`polyaxon/f1
    continuam sem token.
 
 Próximo: F14.1 (baixar os modelos novos, smoke de cada um no SGLang 0.3.4).
+
+## D62 — Checagem de ativação com o custo medido de cada modelo; F14.3 antes da F14.2; mesma taxa total nas cargas H (2026-11-11, Gabriel)
+
+Contexto: O4 (K1 por memória real com 14B + 32B ativados no mesmo ciclo, folga fixa de 1 GB) e O5 (smoke da F14.1).
+
+1. **Opção (a) da O4:** a checagem de ativação passa a usar o que cada modelo ocupa de fato além dos pesos, medido na
+   F14.2 (contexto CUDA, buffers de ativação), no lugar da folga fixa. É mudança de comportamento: literatura e desenho
+   aprovados antes de implementar (atrás de `PRISM_*`, padrão = atual). Até lá, toda execução com a `mix15` usa
+   `PRISM_ACTIVATION_HEADROOM_GB=3` (opção (b) como contorno).
+2. **Ordem:** F14.3 (cargas H e taxas) antes da F14.2. A base dedicada é medida com as requisições da própria carga, e o
+   `Ĉ_rot` por modelo sai de rotações de uma política que troca (A0.4 com e sem preempção), que precisam das cargas. As
+   execuções secas da F14.3 com a A0.4 P0/P1 servem também para medir `Ĉ_rot` e o custo além dos pesos por modelo.
+3. **Taxas:** a mesma taxa total em todas as cargas H (muda só a popularidade), dois níveis, ~2 e ~4 req/s nos 15 modelos;
+   cada nível tem que forçar trocas na execução seca (seção 0.9) antes da linha de base.
+
+Pendente: lista final de cargas da F14.3 (proposta do agente ao Gabriel, 2026-11-11).
