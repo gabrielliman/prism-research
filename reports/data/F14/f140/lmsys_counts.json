@@ -1,0 +1,38 @@
+{
+ "counts": {
+  "RWKV-4-Raven-14B": 15551,
+  "alpaca-13b": 62469,
+  "chatglm-6b": 35660,
+  "claude-1": 23217,
+  "claude-2": 2241,
+  "claude-instant-1": 5434,
+  "dolly-v2-12b": 23178,
+  "fastchat-t5-3b": 26213,
+  "gpt-3.5-turbo": 7578,
+  "gpt-4": 7304,
+  "gpt4all-13b-snoozy": 7538,
+  "guanaco-33b": 13719,
+  "koala-13b": 81586,
+  "llama-13b": 32339,
+  "llama-2-13b-chat": 29971,
+  "llama-2-7b-chat": 3778,
+  "mpt-30b-chat": 8658,
+  "mpt-7b-chat": 14650,
+  "oasst-pythia-12b": 26239,
+  "palm-2": 5537,
+  "stablelm-tuned-alpha-7b": 12152,
+  "vicuna-13b": 490712,
+  "vicuna-33b": 31111,
+  "vicuna-7b": 16601,
+  "wizardlm-13b": 16564
+ },
+ "files": [
+  "train-00000-of-00006-4feeb3f83346a0e9.parquet",
+  "train-00001-of-00006-4030672591c2f478.parquet",
+  "train-00002-of-00006-1779b7cec9462180.parquet",
+  "train-00003-of-00006-2fa862bfed56af1f.parquet",
+  "train-00004-of-00006-18f4bdd50c103e71.parquet",
+  "train-00005-of-00006-fe1acc5d10a9f0e2.parquet"
+ ],
+ "source": "LMSYS-Chat-1M (lmsys/lmsys-chat-1m)"
+}

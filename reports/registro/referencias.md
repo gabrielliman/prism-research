@@ -11,12 +11,16 @@ antes de ser tomada, e cita as entradas daqui em `decisoes.md`.
 | R2 | Clockwork (OSDI'20) | D45 itens 1–2; A9.2 (prioridade de carga) |
 | R3 | SwapServeLLM (SC Workshops'25) | D45 item 3; A11 |
 | R4 | SuperInfer (MLSys'26) | A9 (D4) |
-| R5 | MuxServe (ICML'24) | D44 item 2; D46 item 2 |
+| R5 | MuxServe (ICML'24) | D44 item 2; D46 item 2; F14.0: concentração α 0,9/2,1 das cargas H |
 | R6 | Aegaeon (SOSP'25) | D46 item 3; desenho da F6.0 (hipótese do S3, D49) |
 | R7 | Serverless in the Wild (ATC'20) | D46 item 3; desenho da F6.16: A2.3 |
 | R8 | GreedyDual-Size (USITS'97) | A9.2 (vítima pelo custo de voltar por GB) |
 | R9 | QLM (SoCC'24) | desenho da F6.16: A3.1, A10.1 (troca e despejo guiados pela estimativa de espera contra o SLO) |
 | R10 | Shepherd (NSDI'23) | desenho da F6.16: A9.4 (preemptar só se o ganho for λ vezes a perda) |
+| R11 | DeltaZip (EuroSys'25) | F14.0: controle uniforme e Zipf-1,5 das cargas H |
+| R12 | BurstGPT (arXiv v5) | F14.0: ordem "pequenos populares" (H-P) |
+| R13 | ServeGen (arXiv v3) | F14.0: popularidade real por tamanho (médio mais pedido); ordem "grandes populares" no par raciocínio |
+| R14 | LMSYS-Chat-1M (ICLR'24) | D29 (T2); F14.0: H-real e o viés do modelo padrão |
 
 ## R1 — Prism: Unleashing GPU Sharing for Cost-Efficient Multi-LLM Serving
 
@@ -207,3 +211,78 @@ Zhang, Tang, Khandelwal e Stoica, USENIX NSDI 2023, pp. 787–808. <https://www.
 - **Por que foi adicionada:** sustenta a regra de preemptar por troca da A9.4: preemptar só quando o que se salva com a
   preempção é λ vezes o que se perde (as requisições em execução da vítima, que recomeçam do prompt), com λ = 3 como
   padrão.
+
+### R5 — adendo (2026-11-11, F14.0: concentração das cargas H)
+
+- **Verificado (PDF do arXiv v2, §4.1–4.3, Tabela 1, Fig. 6; código `benchmark/end_to_end/plot_alpha_rate_dist.py`):**
+  §4.2: "we first generate request rates for each LLM using power-law distribution with an exponent α, then sample the
+  arrival time of each request with poisson processes [...] Typically, α = 0.9 or 2.1 represent 20% LLMs receives 50% or
+  90% of the total request rates." O plano citava o §5; o trecho está no §4.2. Tabela 1: 19 LLMs (12 de 4–8B, 4 de
+  8–21B, 2 de 21–41B, 1 de 41–70B). §4.3 (trace ChatLMSYS, 16 LLMs): "20% popular LLMs get 50% request traffic". No
+  código, `gen_power_law_dis`: `rates = [(x + 1)**(-alpha) for x in range(num_models)]`, normalizado, determinístico;
+  as taxas vão para índices, **sem relação com o tamanho** (linha comentada: "19 # 12 x 7B; 4 x 13B; 2 x 30B; 1 x 65B").
+- **Conferência (`polyaxon/f14_popularity.py`):** com taxa ∝ rank^−α, os 20% mais pedidos levam 54%/91% com N = 19
+  (α 0,9/2,1), 64%/98% com N = 100 (o código da Fig. 6) e 51%/88% com os 15 modelos da `mix15`. "50%/90%" é
+  aproximado ("typically").
+- **Por que foi adicionada:** sustenta a fórmula e os dois níveis de concentração das cargas H-G-α e H-P-α. Como o
+  MuxServe não liga a popularidade ao tamanho, a ordem (quem é popular) entra como fator separado, apoiado em R1, R12,
+  R13 e R14.
+
+## R11 — DeltaZip: Efficient Serving of Multiple Full-Model-Tuned LLMs
+
+Yao, Hu, Klimovic et al., EuroSys 2025. arXiv 2312.05215 (v3): <https://arxiv.org/abs/2312.05215>
+
+- **Verificado (PDF do arXiv v3, §1, §6.1, §6.3, §6.5):** §6.1: "We consider three types of model popularity
+  distribution: 1) Uniform: all models are equally popular. 2) Skewed: model popularity follows a Zipf-𝛼 distribution.
+  In other words, the popularity of the 𝑖-th model is proportional to 1/𝑖^𝛼. We set 𝛼 = 1.5 for the skewed
+  distribution. 3) Azure trace [...]"; 32 variantes **de um mesmo modelo base** (todas do mesmo tamanho); chegadas de
+  Poisson para o sistema todo. §6.5 usa Zipf de 3,0 a 5,0 numa microavaliação. §1 (OpenRouter): o modelo base
+  (Llama-3.1-70B) com ~1 bilhão de tokens/dia contra ~100 milhões e < 10 milhões das variantes ajustadas, todas 70B.
+  §6.3: o ganho é maior "when the arrival rate is relatively light and more skewed".
+- **Por que foi adicionada:** sustenta o controle uniforme (H-unif) e o α = 1,5 opcional, com a mesma fórmula do R5.
+  **Não** dá evidência sobre popularidade × tamanho: todos os modelos do DeltaZip têm o mesmo tamanho.
+
+## R12 — BurstGPT: A Real-World Workload Dataset to Optimize LLM Serving Systems
+
+Wang, Chen et al., arXiv 2401.17644 (v5, 2025-05-26): <https://arxiv.org/abs/2401.17644>
+
+- **Verificado (PDF do arXiv v5, §1, §3.1):** "10.31 million traces from regional Azure OpenAI GPT services over 213
+  days"; "8.69 million traces of ChatGPT and 0.95 million GPT-4 traces using API services, and 0.30 million ChatGPT traces
+  and 0.16 million traces of GPT-4 using conversational services"; §3.1: "GPT-4's overall usage is lower compared to
+  ChatGPT". No total, ChatGPT 8,99 M (89%) × GPT-4 1,11 M (11%). **Correção do plano:** os números "4,81 M × 0,24 M (v3)"
+  da seção 5.3 vieram de uma busca e não batem com a v5 lida; vale a v5.
+- **Ressalva:** o artigo não publica o tamanho dos modelos. "ChatGPT menor que GPT-4" é inferência pelo preço e pela
+  geração, não um número de parâmetros.
+- **Por que foi adicionada:** sustenta a ordem "pequenos populares" (H-P): num serviço real com dois modelos, o mais
+  barato recebeu ~8× as requisições do maior.
+
+## R13 — ServeGen: Workload Characterization and Generation of Large Language Model Serving in Production
+
+Xiang, Li et al. (Peking University e Alibaba Group), arXiv 2505.09999 (v3, 2026-05-11): <https://arxiv.org/abs/2505.09999>
+
+- **Verificado (PDF do arXiv v3, §1, Tabela 1, §3.1, §5.2):** dados de produção (Alibaba). Tabela 1, um mês:
+  "M-large General model (310B) Largest [...] 240M requests", "M-mid General model (72B) Balanced [...] 2.1B requests",
+  "M-small General model (14B) Cheapest [...] 767M requests", ou seja, 72B 68%, 14B 25%, 310B 8% entre os três de uso
+  geral. Raciocínio (uma semana): deepseek-r1-671B 14,0 M × deepseek-r1-distill-qwen-32B 4,8 M (74% × 26%). §3.1:
+  M-large "continuously bursty for two days [...] before turning stable"; o M-small pode ser modelado por chegadas
+  exponenciais. §5.2: as chegadas dos dois modelos de raciocínio são "roughly modeled by Poisson processes".
+- **Por que foi adicionada:** é a única fonte lida com contagens reais por modelo de tamanho conhecido num serviço de
+  produção. Mostra que a popularidade **não é monótona no tamanho**: entre os de uso geral ganha o médio ("balanced"); no
+  par de raciocínio ganha o maior (o completo contra o destilado), como no §3.1 do Prism (R1). Apoia manter a ordem real
+  (H-real) ao lado das duas ordens monótonas. Ressalva: os tamanhos (14–671B) estão acima dos nossos; a ordem relativa é
+  o que se aproveita.
+
+## R14 — LMSYS-Chat-1M: A Large-Scale Real-World LLM Conversation Dataset
+
+Zheng, Chiang, Sheng et al., ICLR 2024. arXiv 2309.11998: <https://arxiv.org/abs/2309.11998>
+
+- **Verificado (PDF do arXiv, §2, §3.1, Fig. 1):** "collected on our website from April to August 2023"; três
+  interfaces: "chat with a single model, chat with two randomly selected anonymous models side-by-side, or chat with two
+  self-selected models side-by-side"; "25 models"; §3.1: "Vicuna receives the most conversations because it is the
+  default model on our website." O conjunto não diz de qual interface veio cada conversa.
+- **Contagem nos dados (`polyaxon/f14_popularity.py`, `reports/data/F14/f140/popularidade.md`):** 1.000.000 conversas,
+  vicuna-13b 49,1%. Proprietários (claude-*, gpt-*, palm-2), sem tamanho publicado: 5,1%, fora da regra. Entre os
+  abertos, pelas classes da Tabela 3 do Prism: 1–3B 2,8%, 4–8B 8,7%, 9–30B 83,8%, 31–70B 4,7%.
+- **Por que foi adicionada:** é a fonte da H-real (e do T2, D29). Ressalva que a H-real tem que declarar: parte da
+  popularidade vem da plataforma (o modelo padrão e o sorteio da arena), não da escolha dos usuários, e os modelos
+  entraram em datas diferentes (o Llama-2 só em julho). Ainda assim, o padrão "médio mais pedido" coincide com o do R13.
