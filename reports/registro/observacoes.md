@@ -98,3 +98,21 @@ Na H-G-0,9 o 32B é o modelo mais pedido e ainda assim tem a pior espera (hipót
 tira o grande). Com preempção, o 32B melhora em R = 2 (H-G: mediana 228 → 38 s) e piora em R = 4 (602 s, 225 de 623
 requisições sem atendimento). Uma repetição só; leitura qualitativa. Script: `dry_summary`/`dry_ttft` (a portar para
 `polyaxon/` com a análise da F14.4).
+
+## O7 — `extract_ovl.py` não lia os pedidos de ativação no formato de log da D59; custo da troca e memória além dos pesos por modelo (2026-11-11, F14.2)
+
+**Defeito (corrigido):** desde a D59 o GPU scheduler escreve `Received activate request for model_8, model_states: {...}`;
+antes era `... for model model_9`. A expressão `for model (\S+)` não casava o formato novo, então nenhum `act_req` era
+extraído das execuções com o código da D59 (smoke da D59 e toda a F14): `swap_cost.py` dava 0 rotações `ok` (todas
+"lapsed"). Corrigido para `for (?:model )?([^\s,]+)` (os dois formatos). As análises da F5/F6 (formato antigo) não mudam.
+
+**Custo da troca sem preempção, código atual** (`swap_cost.py` sobre os níveis secos sem preempção e de estresse, 14
+níveis, 396 de 429 rotações `ok`; `reports/data/F14/f142/swap_cost/resumo.md`), mediana decisão → pronto: 1B 5,4 s; 3B
+5,8; 8B 6,6; Nemo 7,7; 14B 8,7; 32B 11,2 s. A espera pelo ciclo do controlador (~4,4 s) domina; a carga vai de 0,4 s (1B)
+a 3,7 s (32B). A tabela atual de `c_rot.json` (F5, código anterior) tem 15,7 s no 8B e 73,7 s no 32B. **Rotações para o
+32B falham em 27 de 46** (as vítimas saem e o 32B não é ativado em 120 s), contra 0–4% nos outros tamanhos: é o mecanismo
+da fome do O6; a mediana de 11,2 s conta só as que deram certo.
+
+**Memória além dos pesos na ativação** (`polyaxon/activation_footprint.py`, ativações isoladas; `footprint.md`),
+p50 / p90: 1B 0,9 / 2,7 GB; 3B 1,4 / 2,5; Qwen-7B 1,7 / 4,0; 8B 2,0 / 2,9; Nemo 2,7 / 3,3; 14B 3,6 / 5,4; 32B 4,7 / 6,9.
+A folga fixa de 3 GB fica abaixo do necessário no 14B e no 32B (o K1 do O4) e acima nos pequenos. Insumo da D63 (a).

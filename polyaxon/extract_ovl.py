@@ -138,7 +138,7 @@ def events(level_dir, t0):
             rows.append((t, "controller", "free_mem", "", m.group(1)))
     for ts, line in log_lines(os.path.join(level_dir, "server_file.log.gpu_scheduler.log")):
         t = round(ts - t0, 3)
-        if m := re.search(r"Received activate request for model (\S+)", line):
+        if m := re.search(r"Received activate request for (?:model )?([^\s,]+)", line):
             rows.append((t, "gpu_sched", "act_req", m.group(1), ""))
         elif m := re.search(r"Model (\S+) \(instance \d+\) activation succeeded", line):
             rows.append((t, "gpu_sched", "act_ok", m.group(1), ""))
