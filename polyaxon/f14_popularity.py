@@ -49,6 +49,36 @@ MIXES = {
 }
 
 
+HF_ID = {"Llama-3.2-1B": "meta-llama/Llama-3.2-1B-Instruct", "Llama-3.2-3B": "meta-llama/Llama-3.2-3B-Instruct",
+         "Llama-3.1-8B": "meta-llama/Llama-3.1-8B-Instruct", "Qwen2.5-7B": "Qwen/Qwen2.5-7B-Instruct",
+         "Mistral-Nemo-12B": "mistralai/Mistral-Nemo-Instruct-2407", "Qwen2.5-14B": "Qwen/Qwen2.5-14B-Instruct",
+         "Qwen2.5-32B": "Qwen/Qwen2.5-32B-Instruct"}
+# F14.3 workloads (D63): step name -> (popularity rule, alpha, burst size classes)
+H_WORKLOADS = {"ovl_h_unif": ("unif", None, ()), "ovl_h_g09": ("G", 0.9, ()), "ovl_h_g21": ("G", 2.1, ()),
+               "ovl_h_p09": ("P", 0.9, ()), "ovl_h_p21": ("P", 2.1, ()), "ovl_h_real": ("real", None, ()),
+               "ovl_h_g09b": ("G", 0.9, ("1-3B",))}
+POOL_GB, ON_BUDGET_GB = 10.0, 100.0  # KV pool per model; initially active: most requested first, W + pool <= budget
+
+
+def h_workloads(real):
+    """{step: {"models": [{name, path, weights_gb, class, share, on, burst}]}} for the mix15 (model_i = i-th entry)."""
+    ms = expand(MIXES["mix15"])
+    out = {}
+    for step, (how, al, burst_cls) in H_WORKLOADS.items():
+        w = shares(ms, how, al, real)
+        on, used = set(), 0.0
+        for i in sorted(range(len(ms)), key=lambda i: (-w[i], i)):
+            need = gib(ms[i][1]) + POOL_GB
+            if used + need <= ON_BUDGET_GB:
+                on.add(i)
+                used += need
+        out[step] = {"popularity": how, "alpha": al, "models": [
+            {"name": f"model_{i + 1}", "model": n, "path": HF_ID[n.split("#")[0]], "weights_gb": round(gib(b), 3),
+             "class": size_class(b), "share": round(float(w[i]), 6), "on": i in on,
+             "burst": size_class(b) in burst_cls} for i, (n, b) in enumerate(ms)]}
+    return out
+
+
 def gib(params_b):
     return params_b * 1e9 * 2 / 2**30
 
@@ -113,6 +143,7 @@ def main():
     ap.add_argument("--lmsys", default="")
     ap.add_argument("--pqlib", default="")
     ap.add_argument("--out", default="reports/data/F14/f140")
+    ap.add_argument("--h-json", default="polyaxon/configs/h_workloads.json")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     cache = os.path.join(a.out, "lmsys_counts.json")
@@ -160,6 +191,15 @@ def main():
             big = w[[i for i in range(len(ms)) if ms[i][0] == "Qwen2.5-32B"][0]]
             k = max(1, round(0.2 * len(ms)))
             L.append(f"| {lab} | " + " | ".join(f"{x:.1%}" for x in cls) + f" | {big:.1%} | {np.sort(w)[::-1][:k].sum():.1%} |")
+    hw = h_workloads(real)
+    json.dump({"source": "polyaxon/f14_popularity.py (D61, D63)", "pool_gb": POOL_GB, "on_budget_gb": ON_BUDGET_GB,
+               "workloads": hw}, open(a.h_json, "w"), indent=1)
+    L += ["", "## Cargas H da F14.3 (`" + a.h_json + "`): ativos no início", "",
+          "| passo | ativos no início | pesos ativos (GB) | modelos em rajadas |", "| --- | --- | --- | --- |"]
+    for step, d in hw.items():
+        on = [m for m in d["models"] if m["on"]]
+        L.append(f"| {step} | {', '.join(m['model'] for m in on)} | {sum(m['weights_gb'] for m in on):.1f} | "
+                 f"{sum(m['burst'] for m in d['models'])} |")
     p = os.path.join(a.out, "popularidade.md")
     open(p, "w").write("\n".join(L) + "\n")
     print(p)

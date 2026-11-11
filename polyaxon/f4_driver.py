@@ -38,7 +38,8 @@ def exclusive(suite):
 UNKNOWN_WORKERS = 12
 STEP_WORKERS = {"ovl_mem": 10, "ovl_phases": 10, "ovl_kv": 4, "ovl_compute": 2, "ovl_trace": 8, "ovl_trace_big": 12,
                 "ovl_mix": 10, "ovl_zipf": 10, "ovl_bursty": 10, "ovl_diurnal": 10, "ovl_classes": 10,
-                "ovl_sizes": 8}  # run_examples.sh defaults (ovl_mix 8 + 2; ovl_sizes 2+3+2+1); ovl_tr_* 12
+                "ovl_sizes": 8, **{s: 15 for s in ("ovl_h_unif", "ovl_h_g09", "ovl_h_g21", "ovl_h_p09", "ovl_h_p21",
+                                                   "ovl_h_real", "ovl_h_g09b")}}  # run_examples.sh defaults (ovl_mix 8 + 2; ovl_sizes 2+3+2+1); ovl_tr_* 12
 FINAL = {"succeeded", "failed", "stopped", "upstream_failed", "skipped", "done"}
 PLAN = ["C3", "C1n8", "C1n14", "C2", "T1"]  # 5 reps (PLANO_AGENTE F4.4)
 D29 = ["C6", "C7", "C8", "T3", "C10"]  # 2 reps (D29 item 4, Gabriel's scope 2026-11-05)

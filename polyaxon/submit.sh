@@ -21,7 +21,7 @@ rsync -a --exclude __pycache__ --exclude '*.egg-info' "${PY_SRC%/}/" "$STAGE/pyt
 mkdir -p "$STAGE/benchmark/multi-model" "$STAGE/polyaxon"
 rsync -a "$REPO/benchmark/multi-model/"{benchmark.py,trace.py,utils.py,model_configs,real_trace.pkl,model_lst.yml,model_lst_18.yml} \
   "$STAGE/benchmark/multi-model/"
-cp "$HERE/run_examples.sh" "$HERE/cluster_probe.sh" "$HERE/cluster_probe.py" "$HERE/overload_load.py" "$HERE/workloads.py" "$HERE/slo_metrics.py" "$HERE/iso_latency.py" "$HERE/kvcached_probe.py" "$HERE/test_switching.py" "$HERE/test_worker_pool.py" "$HERE/hf_download.sh" "$STAGE/polyaxon/"
+cp "$HERE/run_examples.sh" "$HERE/cluster_probe.sh" "$HERE/cluster_probe.py" "$HERE/overload_load.py" "$HERE/workloads.py" "$HERE/slo_metrics.py" "$HERE/iso_latency.py" "$HERE/kvcached_probe.py" "$HERE/test_switching.py" "$HERE/test_worker_pool.py" "$HERE/hf_download.sh" "$HERE/h_workload_args.py" "$STAGE/polyaxon/"
 rsync -a "$HERE/compare" "$STAGE/polyaxon/"
 rsync -a "$HERE/configs" "$STAGE/polyaxon/"
 # F3: normalized traces and length tables (polyaxon/trace_adapt.py). T2 (LMSYS, no redistribution) stays out of the repo.

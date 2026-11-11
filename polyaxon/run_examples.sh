@@ -537,7 +537,7 @@ PY3
       done
       [ $rc = 0 ]
       ;;
-    ovl_mem|ovl_phases|ovl_kv|ovl_compute|ovl_trace|ovl_trace_big|ovl_mix|ovl_zipf|ovl_bursty|ovl_diurnal|ovl_classes|ovl_sizes|ovl_tr_azfn|ovl_tr_azllm|ovl_tr_burst|ovl_tr_lmsys)
+    ovl_mem|ovl_phases|ovl_kv|ovl_compute|ovl_trace|ovl_trace_big|ovl_mix|ovl_zipf|ovl_bursty|ovl_diurnal|ovl_classes|ovl_sizes|ovl_tr_azfn|ovl_tr_azllm|ovl_tr_burst|ovl_tr_lmsys|ovl_h_unif|ovl_h_g09|ovl_h_g21|ovl_h_p09|ovl_h_p21|ovl_h_real|ovl_h_g09b)
       # Real overload scenarios on 1 GPU (README example 3 flags, workers-per-gpu = number of models).
       # Load: polyaxon/overload_load.py (open loop, uniform popularity, deadline = duration + drain;
       # requests still pending at the deadline are recorded as unserved). Each level: fresh server and
@@ -567,6 +567,10 @@ PY3
       #               TPOT limit (D19); interactive requests keep the step's SLO (S1, or PRISM_OVL_SLO_SPEC)
       #   ovl_sizes   C10: PRISM_OVL_GROUPS="path:count:on ..." (default 2 x 3B, 3 x 8B, 2 x Qwen2.5-14B,
       #               1 x Qwen2.5-32B; ~181 GB of weights), all models at the level's rate, Poisson, 600 s
+      #   ovl_h_*     F14.3 H workloads (D61, D63): the mix15 (15 models, 1B-32B), one entry per model in
+      #               polyaxon/configs/h_workloads.json (path, popularity share, initially on, burst); level = TOTAL rate
+      #               (default 2 4), split by the shares (workloads.py --pattern shares), Poisson, 600 s; ovl_h_g09b:
+      #               the 1-3B models in on/off bursts (C7's IPP)
       #   ovl_tr_*    T3 azfn / T4 azllm / T5 burst / T2 lmsys: 12 x 8B (6 on), normalized trace
       #               polyaxon/traces/<T>.csv.gz (polyaxon/trace_adapt.py), entity rank i -> model_i; level = time
       #               scale (ts<s>, window 600 s x s)
@@ -621,6 +625,13 @@ PY3
                      n=0; on=0; for g in $groups_spec; do IFS=: read -r _ c o <<< "$g"; n=$((n + c)); on=$((on + o)); done
                      rates=${PRISM_OVL_RATES:-0.2}; dur=${PRISM_OVL_DURATION:-600}; drain=${PRISM_OVL_DRAIN:-300}
                      load="$LEN" ;;
+        ovl_h_*)     pool=${PRISM_OVL_POOL:-10}; kind=total
+                     hw=$(python3 polyaxon/h_workload_args.py "${PRISM_H_WORKLOADS:-polyaxon/configs/h_workloads.json}" "$step") \
+                       || { echo "[$step] no H workload definition"; STATUS[$step]=1; continue; }
+                     groups_spec=$(sed -n 1p <<< "$hw"); shares=$(sed -n 2p <<< "$hw"); burst=$(sed -n 3p <<< "$hw")
+                     n=0; on=0; for g in $groups_spec; do IFS=: read -r _ c o <<< "$g"; n=$((n + c)); on=$((on + o)); done
+                     rates=${PRISM_OVL_RATES:-2 4}; dur=${PRISM_OVL_DURATION:-600}; drain=${PRISM_OVL_DRAIN:-300}
+                     load="--pattern shares --model-shares $shares ${burst:+--burst-models $burst} $LEN" ;;
         ovl_tr_*)    n=${PRISM_OVL_N:-12}; on=${PRISM_OVL_ON:-6}; pool=${PRISM_OVL_POOL:-10}; kind=ts
                      rates=${PRISM_OVL_RATES:-1}; dur=; drain=${PRISM_OVL_DRAIN:-300}
                      tr=$(case $step in ovl_tr_azfn) echo T3_azfn;; ovl_tr_azllm) echo T4_azllm;; ovl_tr_burst) echo T5_burst;; ovl_tr_lmsys) echo T2_lmsys;; esac)

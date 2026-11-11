@@ -105,3 +105,15 @@ Fração do tráfego por classe de tamanho em cada carga (e do modelo mais pedid
 | H-P-1.5 | 94.8% | 2.4% | 1.9% | 0.8% | 0.8% | 73.5% |
 | H-P-2.1 | 98.4% | 0.8% | 0.6% | 0.2% | 0.2% | 87.9% |
 | H-real | 2.8% | 8.7% | 83.8% | 4.7% | 4.7% | 89.7% |
+
+## Cargas H da F14.3 (`polyaxon/configs/h_workloads.json`): ativos no início
+
+| passo | ativos no início | pesos ativos (GB) | modelos em rajadas |
+| --- | --- | --- | --- |
+| ovl_h_unif | Llama-3.2-1B#1, Llama-3.2-1B#2, Llama-3.2-1B#3, Llama-3.2-1B#4, Llama-3.2-1B#5, Llama-3.2-3B#1, Llama-3.2-3B#2 | 23.5 | 0 |
+| ovl_h_g09 | Llama-3.1-8B, Qwen2.5-32B | 76.0 | 0 |
+| ovl_h_g21 | Llama-3.1-8B, Qwen2.5-32B | 76.0 | 0 |
+| ovl_h_p09 | Llama-3.2-1B#1, Llama-3.2-1B#2, Llama-3.2-1B#3, Llama-3.2-1B#4, Llama-3.2-1B#5, Llama-3.2-3B#1, Llama-3.2-3B#2 | 23.5 | 0 |
+| ovl_h_p21 | Llama-3.2-1B#1, Llama-3.2-1B#2, Llama-3.2-1B#3, Llama-3.2-1B#4, Llama-3.2-1B#5, Llama-3.2-3B#1, Llama-3.2-3B#2 | 23.5 | 0 |
+| ovl_h_real | Llama-3.1-8B, Mistral-Nemo-12B, Qwen2.5-14B | 65.3 | 0 |
+| ovl_h_g09b | Llama-3.1-8B, Qwen2.5-32B | 76.0 | 10 |

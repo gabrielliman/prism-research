@@ -19,6 +19,9 @@ Arrival patterns (--pattern), all open loop, per model, with a fixed seed:
   diurnal     C8: total rate lambda(t) = --total-rate * (1 - A cos(2 pi t / P)), A = --diurnal-amp, P = --diurnal-period
               (one compressed "day"; starts at the trough), fixed popularity (Zipf(--zipf-alpha); alpha 0 = uniform),
               renewal with CV --cv on the cumulative intensity.
+  shares      F14 H workloads (D61, D63): total rate --total-rate split by --model-shares m=s (normalized), renewal with
+              CV --cv (Poisson at 1) per model; the models in --burst-models use the on/off IPP of `bursty` (--burst-on,
+              --burst-off) at their own mean rate (the H-G-0.9 burst variant, Prism section 3.1).
   trace       T2-T5: a normalized trace (--trace FILE, written by trace_adapt.py): arrival, entity, prompt_len,
               output_len. The --trace-entities N most frequent entities map to --models in rank order (rank rule of
               section 5.3, item 3); arrivals are multiplied by --time-scale and cut at --duration (default: the span).
@@ -152,6 +155,24 @@ def arrivals(a, rng):
             fn = lambda t, s=shares[i]: s * a.total_rate * (1 - a.diurnal_amp * np.cos(2 * np.pi * t / a.diurnal_period))
             out += [(t, m) for t in renewal_on_intensity(rng, *cumulative(fn, T), a.cv)]
         return out
+    if a.pattern == "shares":
+        sh = dict((kv.split("=")[0], float(kv.split("=")[1])) for kv in a.model_shares)
+        tot = sum(sh.get(m, 0.0) for m in a.models)
+        burst = set(a.burst_models)
+        for m in a.models:
+            rate = a.total_rate * sh.get(m, 0.0) / tot
+            if rate <= 0:
+                continue
+            if m in burst:
+                out += [(t, m) for t in ipp_times(rng, rate, a.burst_on, a.burst_off, T)]
+                continue
+            t = 0.0
+            while True:
+                t += rng.gamma(1.0 / a.cv ** 2, a.cv ** 2 / rate)
+                if t >= T:
+                    break
+                out.append((t, m))
+        return out
     if a.pattern == "bursty":
         for m in a.models:
             out += [(t, m) for t in ipp_times(rng, a.rate, a.burst_on, a.burst_off, T)]
@@ -276,10 +297,12 @@ def legacy_constant(a):
 def add_args(p):
     """Workload arguments shared by overload_load.py and the emit command."""
     p.add_argument("--models", nargs="+", required=True)
-    p.add_argument("--pattern", default="constant", choices=["constant", "zipf_drift", "bursty", "diurnal", "trace"])
+    p.add_argument("--pattern", default="constant", choices=["constant", "zipf_drift", "bursty", "diurnal", "trace", "shares"])
     p.add_argument("--rate", type=float)
     p.add_argument("--total-rate", type=float)
     p.add_argument("--model-rates", nargs="*", default=[])
+    p.add_argument("--model-shares", nargs="*", default=[])
+    p.add_argument("--burst-models", nargs="*", default=[])
     p.add_argument("--duration", type=float)
     p.add_argument("--input-range", type=int, nargs=2, default=[256, 1024])
     p.add_argument("--output-range", type=int, nargs=2, default=[128, 512])
@@ -306,6 +329,10 @@ def check_args(p, a):
         p.error(f"--pattern {a.pattern} needs --rate and --duration")
     if a.pattern in ("zipf_drift", "diurnal") and (a.total_rate is None or a.duration is None):
         p.error(f"--pattern {a.pattern} needs --total-rate and --duration")
+    if a.pattern == "shares" and (a.total_rate is None or a.duration is None or not a.model_shares):
+        p.error("--pattern shares needs --total-rate, --duration and --model-shares")
+    if a.pattern == "shares" and set(a.burst_models) - set(a.models):
+        p.error("--burst-models must be among --models")
     if a.pattern == "zipf_drift" and len(a.models) < 2:
         p.error("zipf_drift needs at least 2 models")
     if a.pattern == "trace" and not a.trace:
