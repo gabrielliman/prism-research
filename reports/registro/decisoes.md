@@ -924,3 +924,23 @@ Pendente: lista final de cargas da F14.3 (proposta do agente ao Gabriel, 2026-11
    sozinho na GPU; ~15 GPU-h.
 4. **Linha de base F14.5:** A0.2+A1, A0.4, A9.2, A2.1, 2 repetições, depois das execuções secas e das bases. Antes de rodar,
    o agente explicou ao Gabriel como cada política trata tamanhos diferentes (leitura do código, 2026-11-11).
+
+## D64 — Adaptações A14 implementadas enquanto a linha de base roda, cada uma com controle pareado; alvo de justiça decidido pelos dados (2026-11-11, Gabriel)
+
+Contexto: com tamanhos diferentes, tirar um modelo não garante lugar para o que entra; a memória liberada em pedaços vai
+para os pequenos e o grande pode esperar sem limite (A0.2+A1 não reserva), e a A0.4 pode tirar o 32B para trazer um 1B.
+Estratégias propostas pelo agente: (1) reserva com backfilling, (2) despejo coordenado para a reserva, (3) conjunto de
+vítimas por melhor encaixe, (4) limite de fome, (5) ociosidade/residência pelo custo (A14.4), (6) justiça por
+memória × tempo.
+
+1. **Ordem:** a linha de base F14.5 (sem adaptação) roda primeiro, com 2 das 3 vagas do nó. Em paralelo, o agente lê a
+   literatura no texto (backfilling EASY/Lifka 1995, Mu'alem e Feitelson 2001, VTC OSDI'24, DRF NSDI'11), manda ao
+   Gabriel uma nota de desenho curta de cada adaptação (1, 3 e 4 primeiro; 5 como planejado) e segue se não houver
+   objeção; implementa atrás de `PRISM_*` (padrão = atual), com testes.
+2. **Teste de cada adaptação em separado, sem reexecutar a linha de base:** cada job de teste roda a adaptação e o seu
+   **controle pareado** (a mesma política sem a adaptação) nos mesmos níveis, intercalados (regra 3: nunca comparar com
+   execução de outra janela), na vaga restante.
+3. **Alvo de justiça:** não fixado agora. A linha de base reporta (i) atendimento por modelo nos prazos relativos ao
+   tamanho (S3, S6) — proposta do agente como alvo principal —, (ii) atendimento no prazo absoluto (S1D) e (iii) a fração
+   de memória × tempo (GB·s) de cada modelo contra a fração das requisições (visão do DRF); a escolha é feita no gate com
+   esses dados.
