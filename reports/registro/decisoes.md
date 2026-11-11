@@ -977,3 +977,27 @@ usa `Ĉ_rot` sem preempção). Proposta do agente: não medir `Ĉ_rot` com preem
 "com e sem preempção"). Aceita. Quando o Gabriel aprovou, o job seco com preempção (`6fcfa786`) já tinha terminado e o de
 estresse (`295992fa`, P0 e P1 intercalados) estava rodando: nada foi cancelado, e esses dados ficam como subproduto. A
 preempção volta na F12 (A13.3, saída parcial da vítima), com medição própria.
+
+## D69 — Reter a memória para o modelo da troca vira o padrão; a folga fixa de 3 GB sai; a checagem por memória medida (D63 (a)) não é necessária (2026-11-11, Gabriel)
+
+Contexto: O7 mostrou que 27 de 46 trocas para o 32B na A0.4 "caducam". O rastreio dos registros de decisão (27 de 27)
+mostrou a causa: a A0.4 tira as vítimas para o 32B, a memória volta aos pedaços (as vítimas terminam o lote, sem
+preempção), e a cada ciclo o laço de ativação pula o 32B (não cabe ainda) e ativa modelos menores na memória que acabou
+de ser liberada; a "reserva" da troca só punha o 32B primeiro na fila, não retinha a memória. O mesmo vazamento existe
+no `_place` das políticas por prazo (A2.1, A9.2).
+
+1. **Retenção por padrão (`PRISM_HOLD_SWAP`, padrão 1):** um modelo para o qual vítimas foram tiradas e que ainda não
+   cabe retém a sua necessidade de memória; os modelos depois dele na fila só usam o que sobra além dela, até ele ser
+   ativado ou a reserva da troca acabar (evento da D45, limite de 120 s). Vale para A0.4 (`simple_global.py`, passo 3) e
+   A2.1/A9.2 (`deadline._place`). `PRISM_HOLD_SWAP=0` reproduz o comportamento anterior (execuções até a F14.3). Testes:
+   `tests/policy/test_sizeaware.py` (HoldForSwapTarget, HoldInDeadlinePlace). Muda o comportamento das linhas de base
+   em relação à F6: a campanha da F14 roda todos os braços com retenção.
+2. **A folga fixa de 3 GB sai de tudo daqui em diante** (`PRISM_ACTIVATION_HEADROOM_GB` fica 0, o padrão do código, em
+   todas as suítes novas). As suítes já executadas (smoke da F14.1, secas da F14.3) ficam como registro do que rodou.
+3. **A checagem por memória medida (D63 (a)) não é necessária.** Cada modelo carregado sozinho (bases dedicadas do C10,
+   F5, primeira amostra antes das requisições) usa pesos + 3,1 GB (3B), 3,2 (8B), 3,6 (14B), 3,9 (32B): quase tudo é dos
+   processos do servidor (contextos CUDA), que no servidor multimodelo já estão alocados antes de qualquer ativação; a
+   parte do próprio modelo cresce < 1 GB do 3B ao 32B. Com A1 (todas as campanhas), a checagem já guarda o piso de 5% do
+   kvcached (~7 GB) além de pesos + KV de 4 requisições, o que cobre essa parte. O K1 do O4 foi na A0.1 sem A1 (sem o
+   piso). A medida de `polyaxon/activation_footprint.py` (O7) mistura o KV de outros modelos (deltas de até −29 GB) e não
+   é usada; R18 fica registrada como contexto.

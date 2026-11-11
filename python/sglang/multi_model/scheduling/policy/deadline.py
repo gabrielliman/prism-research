@@ -124,6 +124,7 @@ class Params:
     predictive: bool = False  # A2.3 (PRISM_LVF_PREDICTIVE)
     theta: float = 0.0  # A3.1 (PRISM_LOSS_THETA)
     best_fit: bool = False  # A14.6: victims = min-loss set that frees enough (PRISM_VICTIM_BESTFIT)
+    hold: bool = True  # D69: a reserved model that does not fit holds its need (PRISM_HOLD_SWAP)
 
 
 @dataclasses.dataclass
@@ -204,8 +205,10 @@ def _waiting_inactive(snap: Snapshot) -> List[ModelSnap]:
     return [m for m in snap.models.values() if not m.active and (m.waiting or m.running)]
 
 
-def _place(order: List[ModelSnap], free: Dict[int, float], dec: Decision) -> List[ModelSnap]:
-    """Activate in order into free memory (GPU with the most free memory first); returns the ones that did not fit."""
+def _place(order: List[ModelSnap], free: Dict[int, float], dec: Decision, hold: bool = False) -> List[ModelSnap]:
+    """Activate in order into free memory (GPU with the most free memory first); returns the ones that did not fit.
+    With hold (D69), a reserved model (victims were evicted for it) that does not fit yet takes its need out of the
+    free memory of the GPU with the most free memory, so the models after it cannot use the memory freed for it."""
     left = []
     for m in order:
         gpus = sorted((g for g in free if free[g] >= m.need_gb), key=lambda g: -free[g])
@@ -213,6 +216,10 @@ def _place(order: List[ModelSnap], free: Dict[int, float], dec: Decision) -> Lis
             free[gpus[0]] -= m.need_gb
             dec.activations.append((m.name, gpus[0]))
         else:
+            if hold and m.reserved and free:
+                g = max(free, key=lambda x: free[x])
+                free[g] -= m.need_gb
+                dec.scores.setdefault(m.name, {})["hold_gb"] = round(m.need_gb, 3)
             left.append(m)
     return left
 
@@ -275,7 +282,7 @@ def edf_select(snap: Snapshot, p: Params) -> Decision:
     viable = sorted((m for m in cands if not m.reserved and urg[m.name] < INF), key=lambda m: urg[m.name])
     lost = sorted((m for m in cands if not m.reserved and urg[m.name] == INF), key=oldest)
     free = dict(snap.gpu_free)
-    left = _place(reserved + viable + lost, free, dec)
+    left = _place(reserved + viable + lost, free, dec, p.hold)
 
     budget = p.budget - snap.in_flight
     # victims: no viable waiting request first (+inf; among them no running requests, then active longest), then the
@@ -319,7 +326,7 @@ def lvf_select(snap: Snapshot, p: Params) -> Decision:
             dec.scores[m.name] = {"vlt": round(lag[m.name], 3), "active": m.active}
     cands = sorted(_waiting_inactive(snap), key=lambda m: (not m.reserved, -lag[m.name]))
     free = dict(snap.gpu_free)
-    left = _place(cands, free, dec)
+    left = _place(cands, free, dec, p.hold)
     if not left:  # contention check: everything that waits fits
         return dec
 
@@ -354,7 +361,7 @@ def _lvf_cost_aware(snap: Snapshot, p: Params) -> Decision:
                                   "active": False}
     cands = sorted(_waiting_inactive(snap), key=lambda m: (not m.reserved, -gain[m.name]))
     free = dict(snap.gpu_free)
-    left = _place(cands, free, dec)
+    left = _place(cands, free, dec, p.hold)
     if not left:  # contention check: everything that waits fits
         return dec
 
@@ -417,7 +424,7 @@ def loss_select(snap: Snapshot, p: Params) -> Decision:
     oldest = lambda m: min((r.arrival for r in m.waiting), default=snap.now)
     cands = sorted(_waiting_inactive(snap), key=lambda m: (not m.reserved, -gain[m.name], oldest(m)))
     free = dict(snap.gpu_free)
-    left = _place(cands, free, dec)
+    left = _place(cands, free, dec, p.hold)
     if not left:
         return dec
     budget = p.budget - snap.in_flight

@@ -260,6 +260,8 @@ class SimpleGlobalPolicy(GlobalPolicy):
             raise ValueError("PRISM_LVF_PREEMPT=per_swap decides preemption per swap: leave PRISM_SWAP_PREEMPT=0")
         # F14 (D67): A14.6 best-fit victims, A14.5 memory reservation (policy/sizeaware.py)
         self.VICTIM_BESTFIT = os.environ.get("PRISM_VICTIM_BESTFIT", "0") == "1"
+        # D69: hold the memory for the model victims were evicted for until it is activated (default on)
+        self.HOLD_SWAP = os.environ.get("PRISM_HOLD_SWAP", "1") == "1"
         self.RESERVE = os.environ.get("PRISM_RESERVE", "0") == "1"
         self.RESERVE_EVICT_IDLE = os.environ.get("PRISM_RESERVE_EVICT_IDLE", "1") == "1"
         if self.RESERVE and self.EVICTION in ("edf", "lvf", "loss"):
@@ -1295,10 +1297,12 @@ class SimpleGlobalPolicy(GlobalPolicy):
         snap = self._deadline_snapshot(model_queues, model_instance_state_dict, gpu_to_active_instances,
                                        blocked_keys, gpu_available_memory, now)
         if self.EVICTION == "edf":
-            params = deadline.Params(floor=self.EDF_FLOOR, budget=self.EDF_BUDGET, min_residency=self.MIN_RESIDENCY)
+            params = deadline.Params(floor=self.EDF_FLOOR, budget=self.EDF_BUDGET, min_residency=self.MIN_RESIDENCY,
+                                     hold=self.HOLD_SWAP)
             dec = deadline.edf_select(snap, params)
         elif self.EVICTION == "loss":
-            params = deadline.Params(budget=self.EDF_BUDGET, min_residency=self.MIN_RESIDENCY, theta=self.LOSS_THETA)
+            params = deadline.Params(budget=self.EDF_BUDGET, min_residency=self.MIN_RESIDENCY, theta=self.LOSS_THETA,
+                                     hold=self.HOLD_SWAP)
             dec = deadline.loss_select(snap, params)
         else:
             params = deadline.Params(alpha=self.LVF_ALPHA, beta_f=self.LVF_BETA_F, beta_b=self.LVF_BETA_B,
@@ -1306,7 +1310,7 @@ class SimpleGlobalPolicy(GlobalPolicy):
                                      cost_aware=self.LVF_COST_AWARE, margin=self.LVF_MARGIN,
                                      preempt=self.SWAP_PREEMPT, preempt_per_swap=self.LVF_PREEMPT == "per_swap",
                                      preempt_lambda=self.LVF_PREEMPT_LAMBDA, predictive=self.LVF_PREDICTIVE,
-                                     best_fit=self.VICTIM_BESTFIT)
+                                     best_fit=self.VICTIM_BESTFIT, hold=self.HOLD_SWAP)
             dec = deadline.lvf_select(snap, params)
         self.dlog.policy(self.EVICTION, dec.scores, in_flight=snap.in_flight, rotated_for=dec.rotated_for)
         for name in dec.rotated_for:
@@ -1539,23 +1543,27 @@ class SimpleGlobalPolicy(GlobalPolicy):
         if self.EVICTION not in ("edf", "lvf", "loss"):
             activation_plan = {}
         unplaced_models = []
+        # D69: a model victims were evicted for (swap reservation) that does not fit yet HOLDS the memory: the models
+        # after it see the free memory minus its need, so the memory freed for it accumulates instead of going to
+        # whoever fits first (PRISM_HOLD_SWAP, default on; 0 = the previous behaviour)
+        swap_hold: Dict[int, float] = defaultdict(float)
         for model_name in sorted_inactive_models:
             model_memory_required = self._activation_need_gb(model_name, model_queues.get(model_name))
-            if self.RESERVE and model_name not in holders:
-                # A14.5: only the memory beyond the reservations (conservative backfilling)
-                view = {g: v - self.reservation.held_gb(g) for g, v in gpu_available_memory.items()}
-                target_gpu = self._place_inactive_model(
-                    model_name, 0, model_memory_required, view, sorted_clusters, model_queues,
-                    model_instance_state_dict)
-                if target_gpu is not None:
-                    gpu_available_memory[target_gpu] -= model_memory_required
-            else:
-                target_gpu = self._place_inactive_model(
-                    model_name, 0, model_memory_required,  # instance_idx doesn't matter here
-                    gpu_available_memory, sorted_clusters, model_queues, model_instance_state_dict
-                )
-                if target_gpu is not None and model_name in holders:
+            is_holder = model_name in holders
+            view = {g: v - swap_hold[g] - (self.reservation.held_gb(g) if self.RESERVE and not is_holder else 0.0)
+                    for g, v in gpu_available_memory.items()}
+            target_gpu = self._place_inactive_model(
+                model_name, 0, model_memory_required,  # instance_idx doesn't matter here
+                view, sorted_clusters, model_queues, model_instance_state_dict)
+            if target_gpu is not None:
+                gpu_available_memory[target_gpu] -= model_memory_required
+                if is_holder:
                     self._log_reservation(self.reservation.admit(holders[model_name], time.time()))
+            elif self.HOLD_SWAP and self._reserved(model_name, now):
+                g = max(gpu_available_memory, key=lambda x: gpu_available_memory[x] - swap_hold[x])
+                swap_hold[g] += model_memory_required
+                self.dlog.note("hold", model_name, gpu=g, need_gb=model_memory_required,
+                               available_gb=gpu_available_memory[g])
 
             if target_gpu is not None:
                 activation_plan[(model_name, target_gpu)] = target_gpu

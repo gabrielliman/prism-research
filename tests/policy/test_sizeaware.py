@@ -229,5 +229,43 @@ class ReservationWiring(_Env):
             _policy("edf", 20.0, self.SIZES, PRISM_RESERVE="1")
 
 
+class HoldForSwapTarget(_Env):
+    """D69: victims were evicted for the 32B (swap reservation); 40 GB are free so far and a 1B also waits."""
+    SIZES = {"b3": "3B", "x32": "32B", "e1": "1B"}
+    SPEC = {"b3": (True, 2, 1.0), "x32": (False, 3, 30.0), "e1": (False, 1, 5.0)}
+
+    def _go(self, **env):
+        p = _policy("throughput", 40.0, self.SIZES, **env)
+        p._reserve("x32", time.time())  # as after a throughput swap for it
+        return p, _run(p, self.SPEC)
+
+    def test_default_holds_the_memory_for_the_32b(self):
+        _, (dea, act) = self._go()
+        self.assertEqual(act, [])  # the 1B may not take the memory being freed for the 32B
+
+    def test_previous_behaviour_with_the_knob_off(self):
+        _, (dea, act) = self._go(PRISM_HOLD_SWAP="0")
+        self.assertEqual(act, ["e1"])
+
+    def test_holder_activated_when_it_fits(self):
+        p = _policy("throughput", 80.0, self.SIZES)
+        p._reserve("x32", time.time())
+        self.assertEqual(_run(p, self.SPEC)[1][0], "x32")  # 80 GB: the 32B first, the 1B also fits after it
+
+
+class HoldInDeadlinePlace(unittest.TestCase):
+    def test_reserved_model_holds_in_place(self):
+        from sglang.multi_model.scheduling.policy import deadline as dl
+        big = dl.ModelSnap(name="x32", gpu=None, need_gb=69.0, free_gb=0.0, reserved=True)
+        small = dl.ModelSnap(name="e1", gpu=None, need_gb=3.3, free_gb=0.0)
+        dec = dl.Decision()
+        left = dl._place([big, small], {0: 40.0}, dec, hold=True)
+        self.assertEqual([m.name for m in left], ["x32", "e1"])
+        self.assertEqual(dec.activations, [])
+        dec = dl.Decision()
+        left = dl._place([big, small], {0: 40.0}, dec, hold=False)
+        self.assertEqual(dec.activations, [("e1", 0)])
+
+
 if __name__ == "__main__":
     unittest.main()

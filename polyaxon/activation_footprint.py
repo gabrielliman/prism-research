@@ -57,14 +57,14 @@ def main():
     L = ["# F14.2 — Memória além dos pesos na ativação, por modelo", "",
          f"Gerado por `polyaxon/activation_footprint.py` sobre `{root}`. Ativações isoladas (nenhuma outra ativação ou "
          f"desativação a ±{ISOLATION_S:.0f} s); extra = usado(ok + {AFTER_S:.0f} s) − usado(pedido − {BEFORE_S:.0f} s) − pesos.", "",
-         "| modelo | classe | pesos (GB) | n | extra p50 (GB) | extra p90 (GB) | extra máx (GB) | carga p50 (s) |",
-         "| --- | --- | --- | --- | --- | --- | --- | --- |"]
+         "| modelo | classe | pesos (GB) | n | extra mín (GB) | extra p10 (GB) | extra p50 (GB) | extra p90 (GB) | extra máx (GB) | carga p50 (s) |",
+         "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
     summary = {}
     for (w, name, cls), v in sorted(by.items()):
         e = np.array([x[0] for x in v]); ld = np.array([x[1] for x in v])
-        L.append(f"| {name} | {cls} | {w:.2f} | {len(v)} | {np.percentile(e, 50):.2f} | {np.percentile(e, 90):.2f} | "
+        L.append(f"| {name} | {cls} | {w:.2f} | {len(v)} | {e.min():.2f} | {np.percentile(e, 10):.2f} | {np.percentile(e, 50):.2f} | {np.percentile(e, 90):.2f} | "
                  f"{e.max():.2f} | {np.percentile(ld, 50):.1f} |")
-        summary[name] = {"weights_gb": w, "n": len(v), "extra_p50_gb": round(float(np.percentile(e, 50)), 3),
+        summary[name] = {"weights_gb": w, "n": len(v), "extra_min_gb": round(float(e.min()), 3), "extra_p10_gb": round(float(np.percentile(e, 10)), 3), "extra_p50_gb": round(float(np.percentile(e, 50)), 3),
                          "extra_p90_gb": round(float(np.percentile(e, 90)), 3), "extra_max_gb": round(float(e.max()), 3)}
     open(out, "w").write("\n".join(L) + "\n")
     json.dump(summary, open(os.path.splitext(out)[0] + ".json", "w"), indent=1)

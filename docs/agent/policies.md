@@ -55,6 +55,11 @@ waiting requests and nothing is in transition → evict the lowest-value active 
 `deadlock break for <model>` / decision-log note `deadlock`), `PRISM_MIN_RESIDENCY` (A1.3 `T_min`: no eviction of a
 model resident for less). F4 values: `b=4`, `Δ_imp=30`, `T_min=10`. Tests: `tests/policy/test_structural.py`.
 
+Size-aware (F14, `policy/sizeaware.py`): `PRISM_HOLD_SWAP` (default **1**, D69: a model victims were evicted for
+holds the freed memory until it is activated; 0 = before D69), `PRISM_RESERVE` (A14.5 memory reservation with
+backfilling; `PRISM_RESERVE_KF`, `PRISM_RESERVE_TIMEOUT`, `PRISM_RESERVE_EVICT_IDLE`; idle/throughput only),
+`PRISM_VICTIM_BESTFIT` (A14.6 min-loss victim set; throughput/lvf). Tests: `tests/policy/test_sizeaware.py`.
+
 Cross-cutting knobs: `PRISM_ACTIVATION_HEADROOM_GB` (default 0; extra GB beyond the weights needed to activate,
 which avoids the ovl_mix freeze), `PRISM_ACTIVATION_ACCOUNTING` (default 1 = R2.1; 0 = Prism as published),
 `PRISM_SCHEDULE_INTERVAL`.
