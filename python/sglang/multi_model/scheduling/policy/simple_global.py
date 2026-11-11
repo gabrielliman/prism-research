@@ -258,7 +258,7 @@ class SimpleGlobalPolicy(GlobalPolicy):
             raise ValueError("PRISM_LVF_PREEMPT=per_swap and PRISM_LVF_PREDICTIVE=1 need PRISM_EVICTION=lvf PRISM_LVF_COST_AWARE=1")
         if self.LVF_PREEMPT == "per_swap" and self.SWAP_PREEMPT:
             raise ValueError("PRISM_LVF_PREEMPT=per_swap decides preemption per swap: leave PRISM_SWAP_PREEMPT=0")
-        # F14 (D66): A14.6 best-fit victims, A14.5 memory reservation (policy/sizeaware.py)
+        # F14 (D67): A14.6 best-fit victims, A14.5 memory reservation (policy/sizeaware.py)
         self.VICTIM_BESTFIT = os.environ.get("PRISM_VICTIM_BESTFIT", "0") == "1"
         self.RESERVE = os.environ.get("PRISM_RESERVE", "0") == "1"
         self.RESERVE_EVICT_IDLE = os.environ.get("PRISM_RESERVE_EVICT_IDLE", "1") == "1"
@@ -565,7 +565,7 @@ class SimpleGlobalPolicy(GlobalPolicy):
         tput = self.served_tput.get(name, 0.0) + backlog / self.DEMAND_WINDOW
         return tput / mem, tput, mem
 
-    # ---- A14.5 memory reservation (F14, D66; policy/sizeaware.py) ----------------------------------------------
+    # ---- A14.5 memory reservation (F14, D67; policy/sizeaware.py) ----------------------------------------------
 
     def _reservation_holders(self) -> Dict[str, int]:
         """model -> GPU holding memory for it (HOLDING state)."""

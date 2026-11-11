@@ -64,7 +64,7 @@ MEMORY_STEPS = {"ovl_mem", "ovl_phases", "ovl_mix", "ovl_trace", "ovl_trace_big"
                 # F3 (C6-C10, T2-T5): memory overload by construction (more weights than the GPU holds)
                 "ovl_zipf", "ovl_bursty", "ovl_diurnal", "ovl_classes", "ovl_sizes",
                 "ovl_tr_lmsys", "ovl_tr_azfn", "ovl_tr_azllm", "ovl_tr_burst",
-                # F14.3 H workloads (D63): mix15, 182 GB of weights
+                # F14.3 H workloads (D64): mix15, 182 GB of weights
                 "ovl_h_unif", "ovl_h_g09", "ovl_h_g21", "ovl_h_p09", "ovl_h_p21", "ovl_h_real", "ovl_h_g09b"}
 STUCK_FACTOR = 3
 OVERLOAD_FRAC = 0.10

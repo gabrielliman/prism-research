@@ -1,4 +1,4 @@
-"""F14 (D66): A14.6 best-fit victim set and the A14.5 memory-reservation state machine, on hand-built states.
+"""F14 (D67): A14.6 best-fit victim set and the A14.5 memory-reservation state machine, on hand-built states.
 
 Run: /mnt/scratch/scheduler/opt-env/bin/python -m unittest tests/policy/test_sizeaware.py
 Units: GB and seconds. Sizes as the mix15: 1B 2.3, 3B 6.0, 8B 15.0, 14B 27.5, 32B 61.0 (weights; need adds headroom).

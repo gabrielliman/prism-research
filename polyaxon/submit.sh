@@ -31,7 +31,7 @@ mkdir -p "$STAGE/reports/registro" "$STAGE/reports/data/F02/cat"
 cp "$REPO/reports/registro/"{latencia_ded.json,latencia_ref.json,c_rot.json} "$STAGE/reports/registro/"
 cp "$REPO/reports/data/F02/cat/cat_model.json" "$STAGE/reports/data/F02/cat/"
 cp "$HERE/$JOB.yaml" "$STAGE/"
-# D61: HF token for gated downloads (hf_download only). Shipped as a file in the upload, never in PRISM_JOB_ENV/spec;
+# D62: HF token for gated downloads (hf_download only). Shipped as a file in the upload, never in PRISM_JOB_ENV/spec;
 # hf_download.sh reads and deletes it. Never echoed.
 if [ -n "${PRISM_HF_TOKEN_FILE:-}" ]; then
   [ "$JOB" = hf_download ] || { echo "PRISM_HF_TOKEN_FILE is only for the hf_download job" >&2; exit 1; }

@@ -567,7 +567,7 @@ PY3
       #               TPOT limit (D19); interactive requests keep the step's SLO (S1, or PRISM_OVL_SLO_SPEC)
       #   ovl_sizes   C10: PRISM_OVL_GROUPS="path:count:on ..." (default 2 x 3B, 3 x 8B, 2 x Qwen2.5-14B,
       #               1 x Qwen2.5-32B; ~181 GB of weights), all models at the level's rate, Poisson, 600 s
-      #   ovl_h_*     F14.3 H workloads (D61, D63): the mix15 (15 models, 1B-32B), one entry per model in
+      #   ovl_h_*     F14.3 H workloads (D62, D64): the mix15 (15 models, 1B-32B), one entry per model in
       #               polyaxon/configs/h_workloads.json (path, popularity share, initially on, burst); level = TOTAL rate
       #               (default 2 4), split by the shares (workloads.py --pattern shares), Poisson, 600 s; ovl_h_g09b:
       #               the 1-3B models in on/off bursts (C7's IPP)

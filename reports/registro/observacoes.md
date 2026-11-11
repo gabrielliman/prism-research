@@ -78,4 +78,4 @@ reativações; 1B (2 cópias) 19/24 e 31/34, 3 ciclos cada; 32B 20/26 e 40/45. N
 32B ficou ACTIVE com fila e sem atender (9/96 e 0/87): é o congelamento T1 da A0.1 pura (GPU com 6,5 GB livres, abaixo do
 piso de 5% do kvcached; ninguém ocioso, nada despejado), não defeito do modelo; a F14.5 roda com as restrições A1.
 Nenhum modelo sai da lista. Downloads: `96ccde25` (Qwen-7B, Nemo; sem o `consolidated.safetensors` do Nemo) e
-`8532745d` (1B, com o token da D61; o arquivo do token não ficou no upload nem nas saídas).
+`8532745d` (1B, com o token da D62; o arquivo do token não ficou no upload nem nas saídas).

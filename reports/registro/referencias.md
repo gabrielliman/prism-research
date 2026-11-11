@@ -21,9 +21,9 @@ antes de ser tomada, e cita as entradas daqui em `decisoes.md`.
 | R12 | BurstGPT (arXiv v5) | F14.0: ordem "pequenos populares" (H-P) |
 | R13 | ServeGen (arXiv v3) | F14.0: popularidade real por tamanho (médio mais pedido); ordem "grandes populares" no par raciocínio |
 | R14 | LMSYS-Chat-1M (ICLR'24) | D29 (T2); F14.0: H-real e o viés do modelo padrão |
-| R15 | Backfilling com lookahead / LOS (Shmueli e Feitelson) | D64/D65: estratégias 1 (reserva com backfilling) e 3 (conjunto que melhor encaixa) |
-| R16 | VTC — Fairness in Serving LLMs (OSDI'24) | D64/D65: estratégia 4 (limite de fome) e alvo de justiça por serviço medido |
-| R17 | DRF (NSDI'11) | D64: visão de justiça por recurso (fração de GB·s × fração de requisições) |
+| R15 | Backfilling com lookahead / LOS (Shmueli e Feitelson) | D65/D66: estratégias 1 (reserva com backfilling) e 3 (conjunto que melhor encaixa) |
+| R16 | VTC — Fairness in Serving LLMs (OSDI'24) | D65/D66: estratégia 4 (limite de fome) e alvo de justiça por serviço medido |
+| R17 | DRF (NSDI'11) | D65: visão de justiça por recurso (fração de GB·s × fração de requisições) |
 
 ## R1 — Prism: Unleashing GPU Sharing for Cost-Efficient Multi-LLM Serving
 
@@ -329,7 +329,7 @@ Sheng, Cao, Li, Zhu, Li, Zhuo, Gonzalez e Stoica, OSDI 2024. arXiv 2401.00588 (v
 - **Por que foi adicionada:** dá a forma do limite de fome (estratégia 4) como garantia de serviço e não de espera:
   modelos no lugar de clientes, um contador de serviço por modelo e prioridade ao de menor contador, com "lift" ao voltar
   à fila. O custo `h` pode pesar o tamanho do modelo (um token de um 32B custa mais GPU que um de 1B), o que liga o alvo
-  de justiça à pergunta da D64 (latência igual × parcela justa). Diferença declarada: o VTC escolhe requisições dentro de
+  de justiça à pergunta da D65 (latência igual × parcela justa). Diferença declarada: o VTC escolhe requisições dentro de
   um modelo já carregado; aqui a decisão é qual modelo ocupa a memória, com custo de troca.
 
 ## R17 — Dominant Resource Fairness: Fair Allocation of Multiple Resource Types (DRF)
@@ -341,6 +341,6 @@ Ghodsi, Zaharia, Hindman, Konwinski, Shenker e Stoica, NSDI 2011. Relatório té
   share, which is the maximum share that the user has been allocated of any resource. In a nutshell, DRF seeks to
   maximize the minimum dominant share across all users"; com um recurso só, "DRF reduces to max-min fairness"; propriedades:
   incentivo a compartilhar, à prova de estratégia, Pareto-eficiente e sem inveja.
-- **Por que foi adicionada:** sustenta a métrica de diagnóstico da D64 (fração de memória × tempo de cada modelo contra a
+- **Por que foi adicionada:** sustenta a métrica de diagnóstico da D65 (fração de memória × tempo de cada modelo contra a
   fração das requisições): um 32B ocupa ~4× a memória de um 8B, e a pergunta "o grande recebeu a sua parte?" pode ser
   feita sobre GB·s (o recurso dominante aqui é a memória). Usada como métrica, não como política.

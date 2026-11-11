@@ -53,7 +53,7 @@ HF_ID = {"Llama-3.2-1B": "meta-llama/Llama-3.2-1B-Instruct", "Llama-3.2-3B": "me
          "Llama-3.1-8B": "meta-llama/Llama-3.1-8B-Instruct", "Qwen2.5-7B": "Qwen/Qwen2.5-7B-Instruct",
          "Mistral-Nemo-12B": "mistralai/Mistral-Nemo-Instruct-2407", "Qwen2.5-14B": "Qwen/Qwen2.5-14B-Instruct",
          "Qwen2.5-32B": "Qwen/Qwen2.5-32B-Instruct"}
-# F14.3 workloads (D63): step name -> (popularity rule, alpha, burst size classes)
+# F14.3 workloads (D64): step name -> (popularity rule, alpha, burst size classes)
 H_WORKLOADS = {"ovl_h_unif": ("unif", None, ()), "ovl_h_g09": ("G", 0.9, ()), "ovl_h_g21": ("G", 2.1, ()),
                "ovl_h_p09": ("P", 0.9, ()), "ovl_h_p21": ("P", 2.1, ()), "ovl_h_real": ("real", None, ()),
                "ovl_h_g09b": ("G", 0.9, ("1-3B",))}
@@ -192,7 +192,7 @@ def main():
             k = max(1, round(0.2 * len(ms)))
             L.append(f"| {lab} | " + " | ".join(f"{x:.1%}" for x in cls) + f" | {big:.1%} | {np.sort(w)[::-1][:k].sum():.1%} |")
     hw = h_workloads(real)
-    json.dump({"source": "polyaxon/f14_popularity.py (D61, D63)", "pool_gb": POOL_GB, "on_budget_gb": ON_BUDGET_GB,
+    json.dump({"source": "polyaxon/f14_popularity.py (D62, D64)", "pool_gb": POOL_GB, "on_budget_gb": ON_BUDGET_GB,
                "workloads": hw}, open(a.h_json, "w"), indent=1)
     L += ["", "## Cargas H da F14.3 (`" + a.h_json + "`): ativos no início", "",
           "| passo | ativos no início | pesos ativos (GB) | modelos em rajadas |", "| --- | --- | --- | --- |"]

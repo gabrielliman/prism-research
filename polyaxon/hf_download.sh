@@ -3,7 +3,7 @@
 # them with the image's HF_HUB_OFFLINE=1 (docker/prism/Dockerfile). F3, C10: Qwen2.5-14B/32B-Instruct (Apache-2.0,
 # ungated: no token). Only weights/config/tokenizer files. Writes a listing to $PRISM_RESULTS/hf_download.txt.
 set -uo pipefail
-# D61: optional HF token for gated models (Llama-3.2-1B), uploaded by submit.sh (PRISM_HF_TOKEN_FILE) as ./.hf_token.
+# D62: optional HF token for gated models (Llama-3.2-1B), uploaded by submit.sh (PRISM_HF_TOKEN_FILE) as ./.hf_token.
 # Read into the environment and delete the file before anything else runs; never printed.
 if [ -f .hf_token ]; then export HF_TOKEN="$(tr -d '[:space:]' < .hf_token)"; rm -f .hf_token; TOKEN_STATE=yes; else TOKEN_STATE=no; fi
 CACHE="${PRISM_HF_CACHE:-/scratch/hpc4ai/hf_cache}"

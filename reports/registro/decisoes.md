@@ -868,7 +868,9 @@ OK, com a decomposição das violações feita sobre os dados da F6.15 (`polyaxo
 
 Próximo: F6.9 (relatório da F06), depois F14 (D58).
 
-## D61 — F14.0 aprovada: modelos, mistura `mix15`, cargas H, H-real com o viés do modelo padrão; token do HF no cluster (2026-11-11, Gabriel)
+## D62 — F14.0 aprovada: modelos, mistura `mix15`, cargas H, H-real com o viés do modelo padrão; token do HF no cluster (2026-11-11, Gabriel)
+
+_Numeração: escritas no ramo `f14-0` como D61–D66 e renumeradas para D62–D67 em 2026-11-11, porque o ramo principal já tinha a D61 (deriva do nó por janelas de horas)._
 
 Contexto: fontes lidas no texto e registradas (R5 adendo, R11 DeltaZip, R12 BurstGPT, R13 ServeGen, R14 LMSYS-Chat-1M);
 popularidade × tamanho em `reports/data/F14/f140/popularidade.md` (`polyaxon/f14_popularity.py`).
@@ -893,7 +895,7 @@ popularidade × tamanho em `reports/data/F14/f140/popularidade.md` (`polyaxon/f1
 
 Próximo: F14.1 (baixar os modelos novos, smoke de cada um no SGLang 0.3.4).
 
-## D62 — Checagem de ativação com o custo medido de cada modelo; F14.3 antes da F14.2; mesma taxa total nas cargas H (2026-11-11, Gabriel)
+## D63 — Checagem de ativação com o custo medido de cada modelo; F14.3 antes da F14.2; mesma taxa total nas cargas H (2026-11-11, Gabriel)
 
 Contexto: O4 (K1 por memória real com 14B + 32B ativados no mesmo ciclo, folga fixa de 1 GB) e O5 (smoke da F14.1).
 
@@ -909,7 +911,7 @@ Contexto: O4 (K1 por memória real com 14B + 32B ativados no mesmo ciclo, folga 
 
 Pendente: lista final de cargas da F14.3 (proposta do agente ao Gabriel, 2026-11-11).
 
-## D63 — Cargas da F14.3 aprovadas por inteiro; métricas com e sem o corte de 20 requisições; base dedicada por carga (2026-11-11, Gabriel)
+## D64 — Cargas da F14.3 aprovadas por inteiro; métricas com e sem o corte de 20 requisições; base dedicada por carga (2026-11-11, Gabriel)
 
 1. **Cargas (todas na `mix15`, Poisson salvo a variante em rajadas, tamanhos do Azure LLM com teto 4096/1024, 600 s + 300 s
    de prazo final, pool de KV 10 GB por modelo, mesma taxa total):**
@@ -925,7 +927,7 @@ Pendente: lista final de cargas da F14.3 (proposta do agente ao Gabriel, 2026-11
 4. **Linha de base F14.5:** A0.2+A1, A0.4, A9.2, A2.1, 2 repetições, depois das execuções secas e das bases. Antes de rodar,
    o agente explicou ao Gabriel como cada política trata tamanhos diferentes (leitura do código, 2026-11-11).
 
-## D64 — Adaptações A14 implementadas enquanto a linha de base roda, cada uma com controle pareado; alvo de justiça decidido pelos dados (2026-11-11, Gabriel)
+## D65 — Adaptações A14 implementadas enquanto a linha de base roda, cada uma com controle pareado; alvo de justiça decidido pelos dados (2026-11-11, Gabriel)
 
 Contexto: com tamanhos diferentes, tirar um modelo não garante lugar para o que entra; a memória liberada em pedaços vai
 para os pequenos e o grande pode esperar sem limite (A0.2+A1 não reserva), e a A0.4 pode tirar o 32B para trazer um 1B.
@@ -945,16 +947,16 @@ memória × tempo.
    de memória × tempo (GB·s) de cada modelo contra a fração das requisições (visão do DRF); a escolha é feita no gate com
    esses dados.
 
-## D65 — A linha de base F14.5 roda junto com as adaptações A14, na mesma campanha (2026-11-11, Gabriel)
+## D66 — A linha de base F14.5 roda junto com as adaptações A14, na mesma campanha (2026-11-11, Gabriel)
 
-Muda o item 1 da D64. A linha de base (A0.2+A1, A0.4, A9.2, A2.1) não roda sozinha antes: espera as adaptações A14
+Muda o item 1 da D65. A linha de base (A0.2+A1, A0.4, A9.2, A2.1) não roda sozinha antes: espera as adaptações A14
 ficarem prontas (leitura, nota de desenho, implementação e testes) e roda com elas numa única campanha, todos os braços
-intercalados nos mesmos jobs (regra 3). Com isso, o controle pareado da D64 item 2 vira a própria linha de base. Antes da
+intercalados nos mesmos jobs (regra 3). Com isso, o controle pareado da D65 item 2 vira a própria linha de base. Antes da
 campanha: execuções secas da F14.3 (em curso) e bases dedicadas por carga (F14.2). Literatura lida para as estratégias 1,
 3 e 4: R15 (backfilling/LOS), R16 (VTC), R17 (DRF).
 
 
-## D66 — Desenhos A14.5 e A14.6 aprovados; campanha conjunta primeiro só em 4 req/s (2026-11-11, Gabriel)
+## D67 — Desenhos A14.5 e A14.6 aprovados; campanha conjunta primeiro só em 4 req/s (2026-11-11, Gabriel)
 
 1. **A14.5 — reserva de memória com backfilling** (estratégias 1, 2 e 4; R15): reserva por GPU como máquina de estados
    explícita (nenhuma → segurando → admitindo → nenhuma; sai também se o modelo não tem mais fila ou no limite de
@@ -964,6 +966,6 @@ campanha: execuções secas da F14.3 (em curso) e bases dedicadas por carga (F14
 2. **A14.6 — conjunto de vítimas por melhor encaixe** (estratégia 3; R15, R8): o conjunto que libera a memória necessária
    com a menor perda (o critério de cada política + taxa de chegada × `Ĉ_rot` de cada vítima), por enumeração exata.
 3. **Braços:** A0.2+A1, A0.4, A9.2, A2.1; A0.2+A1+A14.5 (`k_F` 0 e 2); A0.4+A14.6; A9.2+A14.6; A0.4+A14.5 (`k_F` 2).
-   Todos com a checagem de ativação pelo custo medido de cada modelo (D62 (a)).
+   Todos com a checagem de ativação pelo custo medido de cada modelo (D63 (a)).
 4. **Taxa:** a campanha roda primeiro só em R = 4 req/s em todas as cargas H (inclusive a variante em rajadas; o C10 no
    seu nível de referência), 2 repetições. Se as adaptações funcionarem, roda depois R = 2.

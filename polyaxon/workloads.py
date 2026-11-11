@@ -19,7 +19,7 @@ Arrival patterns (--pattern), all open loop, per model, with a fixed seed:
   diurnal     C8: total rate lambda(t) = --total-rate * (1 - A cos(2 pi t / P)), A = --diurnal-amp, P = --diurnal-period
               (one compressed "day"; starts at the trough), fixed popularity (Zipf(--zipf-alpha); alpha 0 = uniform),
               renewal with CV --cv on the cumulative intensity.
-  shares      F14 H workloads (D61, D63): total rate --total-rate split by --model-shares m=s (normalized), renewal with
+  shares      F14 H workloads (D62, D64): total rate --total-rate split by --model-shares m=s (normalized), renewal with
               CV --cv (Poisson at 1) per model; the models in --burst-models use the on/off IPP of `bursty` (--burst-on,
               --burst-off) at their own mean rate (the H-G-0.9 burst variant, Prism section 3.1).
   trace       T2-T5: a normalized trace (--trace FILE, written by trace_adapt.py): arrival, entity, prompt_len,

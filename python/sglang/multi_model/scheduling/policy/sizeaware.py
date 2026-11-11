@@ -1,4 +1,4 @@
-"""F14 size-aware adaptations (D64-D66; references R15 backfilling/LOS, R8 GreedyDual-Size). Pure functions and an
+"""F14 size-aware adaptations (D65-D67; references R15 backfilling/LOS, R8 GreedyDual-Size). Pure functions and an
 explicit state machine, no server state; simple_global.py and deadline.py call them.
 
 A14.6 best_fit_victims: the set of victims, on one GPU, that frees at least the missing memory with the smallest
