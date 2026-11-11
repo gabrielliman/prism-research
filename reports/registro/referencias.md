@@ -24,6 +24,7 @@ antes de ser tomada, e cita as entradas daqui em `decisoes.md`.
 | R15 | Backfilling com lookahead / LOS (Shmueli e Feitelson) | D65/D66: estratégias 1 (reserva com backfilling) e 3 (conjunto que melhor encaixa) |
 | R16 | VTC — Fairness in Serving LLMs (OSDI'24) | D65/D66: estratégia 4 (limite de fome) e alvo de justiça por serviço medido |
 | R17 | DRF (NSDI'11) | D65: visão de justiça por recurso (fração de GB·s × fração de requisições) |
+| R18 | Elastic KV Cache (arXiv 2608.23658) | D63 (a): reservar na ativação a memória além dos pesos medida por modelo |
 
 ## R1 — Prism: Unleashing GPU Sharing for Cost-Efficient Multi-LLM Serving
 
@@ -344,3 +345,17 @@ Ghodsi, Zaharia, Hindman, Konwinski, Shenker e Stoica, NSDI 2011. Relatório té
 - **Por que foi adicionada:** sustenta a métrica de diagnóstico da D65 (fração de memória × tempo de cada modelo contra a
   fração das requisições): um 32B ocupa ~4× a memória de um 8B, e a pergunta "o grande recebeu a sua parte?" pode ser
   feita sobre GB·s (o recurso dominante aqui é a memória). Usada como métrica, não como política.
+
+## R18 — Elastic KV Cache for LLM Serving: A Working Reclamation Mechanism, and Why Chunked Prefill Already Closes the Gap
+
+Sivashanmugam (Amazon Web Services), arXiv 2608.23658 (v1, 2026-08-24): <https://arxiv.org/abs/2608.23658>
+
+- **Verificado (PDF do arXiv v1, resumo e §1):** motores como o vLLM dividem a GPU no início em "model weights, a CUDA-graph
+  pool, a small activation working set, and everything left over becomes the KV cache"; antes de dimensionar o KV, "the
+  engine profiles a worst-case forward pass and sets aside enough memory to run the largest prefill it will ever
+  schedule"; a reserva cresce com o tamanho do bloco de prefill; "a static commit of the reserve crashes on prefill
+  bursts".
+- **Por que foi adicionada:** sustenta a opção (a) da O4/D63: a memória que um modelo precisa além dos pesos é uma
+  quantidade medida por modelo (lá, por um passo de perfil; aqui, pela ativação real nas execuções secas, O7), e
+  subestimá-la derruba o servidor (o K1 do O4). Diferença declarada: lá a reserva é dimensionada uma vez por motor; aqui
+  ela entra na checagem de ativação de cada modelo, que divide a GPU com outros.
