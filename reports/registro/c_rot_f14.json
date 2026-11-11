@@ -1,0 +1,84 @@
+{
+ "formula": "C_rot(m) = median measured decision -> incoming model ready over the `ok` rotations, by weights",
+ "fonte": "F14.2 (D63, O7): polyaxon/swap_cost.py over the F14.3 dry runs (jobs 0904443e, 295992fa; code dd17018 = D59 lifecycle), reports/data/F14/f142/swap_cost/",
+ "por_pesos_gb": {
+  "2.3": {
+   "c_rot": 5.39,
+   "p90": 5.518,
+   "n": 10,
+   "lapsed_frac": 0.0
+  },
+  "5.9": {
+   "c_rot": 5.829,
+   "p90": 7.745,
+   "n": 27,
+   "lapsed_frac": 0.0
+  },
+  "15.0": {
+   "c_rot": 6.406,
+   "p90": 19.94,
+   "n": 8,
+   "lapsed_frac": 0.0
+  },
+  "22.8": {
+   "c_rot": 9.436,
+   "p90": 12.574,
+   "n": 10,
+   "lapsed_frac": 0.0
+  },
+  "27.5": {
+   "c_rot": 9.316,
+   "p90": 10.943,
+   "n": 14,
+   "lapsed_frac": 0.0
+  },
+  "61.0": {
+   "c_rot": 8.682,
+   "p90": 9.739,
+   "n": 9,
+   "lapsed_frac": 0.1
+  }
+ },
+ "sem_preempcao": {
+  "formula": "same, victims finish their batch (no preemption)",
+  "fonte": "F14.2 (D63, O7): polyaxon/swap_cost.py over the F14.3 dry runs (jobs 0904443e, 295992fa; code dd17018 = D59 lifecycle), reports/data/F14/f142/swap_cost/",
+  "por_pesos_gb": {
+   "2.3": {
+    "c_rot": 5.416,
+    "p90": 7.913,
+    "n": 29,
+    "lapsed_frac": 0.0
+   },
+   "5.9": {
+    "c_rot": 5.839,
+    "p90": 10.863,
+    "n": 92,
+    "lapsed_frac": 0.0
+   },
+   "15.0": {
+    "c_rot": 6.644,
+    "p90": 22.954,
+    "n": 38,
+    "lapsed_frac": 0.0
+   },
+   "22.8": {
+    "c_rot": 7.67,
+    "p90": 44.834,
+    "n": 41,
+    "lapsed_frac": 0.047
+   },
+   "27.5": {
+    "c_rot": 8.739,
+    "p90": 74.463,
+    "n": 49,
+    "lapsed_frac": 0.039
+   },
+   "61.0": {
+    "c_rot": 11.243,
+    "p90": 19.472,
+    "n": 19,
+    "lapsed_frac": 0.587
+   }
+  }
+ }
+}
