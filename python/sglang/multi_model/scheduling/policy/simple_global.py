@@ -277,6 +277,8 @@ class SimpleGlobalPolicy(GlobalPolicy):
             root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
                 os.path.dirname(os.path.abspath(__file__)))))))
             path = os.environ.get("PRISM_CROT_FILE", os.path.join(root, "reports", "registro", "c_rot.json"))
+            if not os.path.isabs(path):  # relative to the repo root, not to the server's working directory
+                path = os.path.join(root, path)
             self.CROT_TABLE = load_rotation_table(path, self.SWAP_PREEMPT)
             self.CROT_P = load_rotation_table(path, True)
             self.CROT_NP = load_rotation_table(path, False)

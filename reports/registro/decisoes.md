@@ -1001,3 +1001,22 @@ no `_place` das políticas por prazo (A2.1, A9.2).
    kvcached (~7 GB) além de pesos + KV de 4 requisições, o que cobre essa parte. O K1 do O4 foi na A0.1 sem A1 (sem o
    piso). A medida de `polyaxon/activation_footprint.py` (O7) mistura o KV de outros modelos (deltas de até −29 GB) e não
    é usada; R18 fica registrada como contexto.
+
+## D70 — Campanha da F14 encurtada: sem o braço A0.4 + A14.5; repetição 1 de tudo primeiro, a 2 só nos braços que importam (2026-11-11, Gabriel)
+
+Muda o item 3 e as "2 repetições" do item 4 da D67. Estimativa antes do corte: ~144 níveis, ~40 h de campanha.
+
+1. **Braço A0.4 + A14.5 (`k_F` 2) sai.** Com a retenção por padrão (D69), a A0.4 já segura a memória liberada para o
+   modelo da troca, que é o principal efeito da reserva nela. Ficam 8 braços: A0.2+A1, A0.4, A9.2, A2.1 (S3 kA=5),
+   A0.2+A1+A14.5 (`k_F` 0 e 2), A0.4+A14.6, A9.2+A14.6.
+2. **Repetição 1 de todas as cargas primeiro** (7 cargas H em R = 4 + C10 no nível de referência 0,2 req/s por modelo):
+   8 jobs × 8 braços intercalados = 64 níveis. A repetição 2 roda depois só com os braços que a repetição 1 mostrar
+   relevantes (escolha levada ao Gabriel com os dados); `F14_ARMS` e `F14_REP=2` em `polyaxon/f14_suites.sh`.
+3. **Smoke antes da campanha** (testing.md item 5): a retenção, a A14.5 e a A14.6 só rodaram em testes de unidade.
+   `f14_camp_smoke_suite.tsv`: 5 braços em H-G-0,9, R = 4, níveis curtos (180 s + 60 s); a campanha só é submetida se o
+   smoke for VALIDA e os logs mostrarem as transições (nota `hold`, reserva concedida/admitida, vítimas por melhor encaixe).
+4. **Execução:** `polyaxon/f4_driver.py` com `F4_STATE=reports/data/F14/campanha/jobs.tsv`, raw em
+   `prism-raw/F14/campanha/`, validador em `reports/data/F14/validador/`; fila A = smoke + bases dedicadas restantes,
+   depois a fila da campanha (`f14_camp_queue_r1.tsv`), sempre ≤ 3 jobs Prism.
+5. `PRISM_CROT_FILE` relativo passa a ser resolvido a partir da raiz do repositório (antes dependia do diretório de
+   trabalho do servidor).

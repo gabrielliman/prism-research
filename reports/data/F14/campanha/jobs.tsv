@@ -1,0 +1,4 @@
+suffix	suite	uuid	submitted_utc	status	downloaded
+f14-2-ded-unif	polyaxon/configs/f14_2_ded_unif_suite.tsv	a22c62d73d84478c9760d163e4a60489	2026-11-11 22:15	running	0
+f14-2-ded-g09	polyaxon/configs/f14_2_ded_g09_suite.tsv	024f81ed8220451faa6ffb9d66ff776b	2026-11-11 22:15	running	0
+f14-2-ded-p09	polyaxon/configs/f14_2_ded_p09_suite.tsv	2f9e98b220a94efb8eb39b392037c854	2026-11-11 22:42	queued	0

@@ -1,0 +1,57 @@
+#!/bin/bash
+# F14 joint campaign suites (D66, D67, D68, D69, D70): baseline policies and the size-aware adaptations A14 in the same
+# jobs (rule 3). One job = one workload x the 8 arms, interleaved; the arm order rotates between workloads/reps (the job
+# k starts at arm k mod 8), so no arm always runs first or last. Rate: R = 4 req/s on the H workloads, C10 at its
+# reference level (0.2 req/s per model). No preemption (D68), no fixed headroom (D69), hold for the swap target on
+# (D69, PRISM_HOLD_SWAP default 1). A1 = A1.1 b=4 (+ kvcached 5% floor) + A1.2 30 s + A1.3 10 s (D38).
+#   A0.2_A1      idle threshold 10 s + A1
+#   A0.4         throughput swap + A1
+#   A9.2         residency-aware virtual lag time (lvf, cost-aware with the F14 Ĉ_rot table), S3 kA=5 + A1
+#   A2.1         EDF between models, S3 kA=5 + A1
+#   A0.2_A1_R0   A0.2_A1 + A14.5 memory reservation with backfilling, k_F = 0
+#   A0.2_A1_R2   the same, k_F = 2
+#   A0.4_BF      A0.4 + A14.6 best-fit victim set
+#   A9.2_BF      A9.2 + A14.6
+# (A0.4 + A14.5 was cut by D70: hold-by-default already gives A0.4 most of the reservation.)
+# D70: rep 1 of every workload first; rep 2 only for the arms that matter after rep 1 (F14_ARMS selects them).
+# Writes polyaxon/configs/f14_camp_<W>_r<rep>_suite.tsv and the queue polyaxon/configs/f14_camp_queue_r<rep>.tsv.
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+REP=${F14_REP:-1}
+CROT="PRISM_CROT_FILE=reports/registro/c_rot_f14.json"
+A1="PRISM_KV_RESERVE_REQS=4 PRISM_DEADLOCK_S=30 PRISM_MIN_RESIDENCY=10"
+NOHR="PRISM_SWAP_PREEMPT=0 PRISM_ACTIVATION_HEADROOM_GB=0"
+S3="PRISM_OVL_SLO_SPEC=S3:kA=5,kD=5"
+declare -A ENV=(
+  [A0.2_A1]="PRISM_IDLE_THRESHOLD=10 $A1 $CROT"
+  [A0.4]="PRISM_EVICTION=throughput $NOHR $A1 $CROT"
+  [A9.2]="PRISM_EVICTION=lvf PRISM_LVF_COST_AWARE=1 $NOHR $A1 $S3 $CROT"
+  [A2.1]="PRISM_EVICTION=edf $NOHR $A1 $S3 $CROT"
+  [A0.2_A1_R0]="PRISM_IDLE_THRESHOLD=10 $A1 PRISM_RESERVE=1 PRISM_RESERVE_KF=0 $CROT"
+  [A0.2_A1_R2]="PRISM_IDLE_THRESHOLD=10 $A1 PRISM_RESERVE=1 PRISM_RESERVE_KF=2 $CROT"
+  [A0.4_BF]="PRISM_EVICTION=throughput $NOHR $A1 PRISM_VICTIM_BESTFIT=1 $CROT"
+  [A9.2_BF]="PRISM_EVICTION=lvf PRISM_LVF_COST_AWARE=1 $NOHR $A1 $S3 PRISM_VICTIM_BESTFIT=1 $CROT"
+)
+read -r -a ARMS <<< "${F14_ARMS:-A0.2_A1 A0.4 A9.2 A2.1 A0.2_A1_R0 A0.2_A1_R2 A0.4_BF A9.2_BF}"
+# workload -> step and rate
+declare -A STEP=([unif]=ovl_h_unif [g09]=ovl_h_g09 [g21]=ovl_h_g21 [p09]=ovl_h_p09 [p21]=ovl_h_p21 [real]=ovl_h_real
+                 [g09b]=ovl_h_g09b [C10]=ovl_sizes)
+declare -A RATE=([C10]=0.2)
+ORDER=(g09 g21 real g09b unif p09 p21 C10)  # the 32B-heavy ones first (the starvation case)
+queue="$HERE/configs/f14_camp_queue_r${REP}.tsv"
+echo "# F14 joint campaign rep $REP (polyaxon/f14_suites.sh; D66/D67/D70): suffix<TAB>suite" > "$queue"
+k=0
+for w in "${ORDER[@]}"; do
+  f="$HERE/configs/f14_camp_${w}_r${REP}_suite.tsv"
+  n=${#ARMS[@]}; s=$(( (k + REP - 1) % n ))
+  {
+    echo "# F14 joint campaign (2026-11-11, D66/D67/D69/D70), workload $w rep $REP: ${n} arms interleaved, order rotated by $s"
+    for ((i = 0; i < n; i++)); do
+      a=${ARMS[$(( (s + i) % n ))]}
+      echo -e "${a}\tPRISM_STEPS=${STEP[$w]} PRISM_OVL_RATES=${RATE[$w]:-4} ${ENV[$a]}"
+    done
+  } > "$f"
+  echo -e "f14-${w,,}-r${REP}\tpolyaxon/configs/$(basename "$f")" >> "$queue"
+  k=$((k + 1))
+done
+echo "wrote $queue"
