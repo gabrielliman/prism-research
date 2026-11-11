@@ -21,6 +21,9 @@ antes de ser tomada, e cita as entradas daqui em `decisoes.md`.
 | R12 | BurstGPT (arXiv v5) | F14.0: ordem "pequenos populares" (H-P) |
 | R13 | ServeGen (arXiv v3) | F14.0: popularidade real por tamanho (médio mais pedido); ordem "grandes populares" no par raciocínio |
 | R14 | LMSYS-Chat-1M (ICLR'24) | D29 (T2); F14.0: H-real e o viés do modelo padrão |
+| R15 | Backfilling com lookahead / LOS (Shmueli e Feitelson) | D64/D65: estratégias 1 (reserva com backfilling) e 3 (conjunto que melhor encaixa) |
+| R16 | VTC — Fairness in Serving LLMs (OSDI'24) | D64/D65: estratégia 4 (limite de fome) e alvo de justiça por serviço medido |
+| R17 | DRF (NSDI'11) | D64: visão de justiça por recurso (fração de GB·s × fração de requisições) |
 
 ## R1 — Prism: Unleashing GPU Sharing for Cost-Efficient Multi-LLM Serving
 
@@ -286,3 +289,58 @@ Zheng, Chiang, Sheng et al., ICLR 2024. arXiv 2309.11998: <https://arxiv.org/abs
 - **Por que foi adicionada:** é a fonte da H-real (e do T2, D29). Ressalva que a H-real tem que declarar: parte da
   popularidade vem da plataforma (o modelo padrão e o sorteio da arena), não da escolha dos usuários, e os modelos
   entraram em datas diferentes (o Llama-2 só em julho). Ainda assim, o padrão "médio mais pedido" coincide com o do R13.
+
+## R15 — Backfilling with Lookahead to Optimize the Packing of Parallel Jobs (LOS)
+
+Shmueli e Feitelson. Relatório técnico da Hebrew University (`LOS04TR.pdf`, <https://www.cs.huji.ac.il/~feit/papers/LOS04TR.pdf>);
+versão preliminar no JSSPP 2003 (nota de rodapé da p. 1).
+
+- **Verificado (PDF, resumo, §1, §2, §3–3.1):** resumo: "The common solution is to use backfilling, which combines a
+  reservation for the first job in the interest of progress with packing of later jobs to fill in holes"; §2: "The
+  problem with all the above algorithms is that jobs may suffer from starvation"; sobre o EASY (Lifka): "any job can be
+  backfilled provided it does not delay the first job in the queue. This means that starvation cannot occur"; o
+  conservador "makes reservations for all queued jobs rather than only for the first one"; o backfilling seletivo
+  (Srinivasan et al.) dá reserva "selectively only to jobs whose expected slowdown exceeds some threshold"; Mu'alem e
+  Feitelson acharam o EASY melhor que o conservador "for most cases". §1/§3: o LOS faz reserva para o primeiro job que não
+  cabe "so as to prevent the risk of starvation" e escolhe por programação dinâmica o conjunto de jobs que maximiza a
+  utilização "and will not violate the reservation for the first waiting job"; o empacotamento é NP-completo em geral,
+  tratável aqui pelo repertório limitado de tamanhos (§3.4).
+- **Não lidos no texto:** o artigo original do EASY (Lifka, JSSPP 1995, pago) e Mu'alem e Feitelson (TPDS 2001; o PDF do
+  autor usa fontes Type 3 sem mapeamento de texto). As regras do EASY e o resultado de Mu'alem e Feitelson entram aqui só
+  como descritos no §2 deste artigo.
+- **Por que foi adicionada:** é o problema da F14 em outro domínio: jobs largos (aqui, modelos grandes) passam fome porque
+  os pequenos ocupam cada pedaço livre. Sustenta a estratégia 1 (reservar a memória liberada para o modelo à frente que
+  não cabe; os outros só usam o que sobra além da reserva) e a 3 (escolher o conjunto de modelos — ou de vítimas — por
+  programação dinâmica, com ≤ 15 modelos, em vez de um a um). Diferença declarada: no backfilling, os jobs terminam e o
+  tempo de término estimado define se um backfill atrasa a reserva; aqui um modelo ativo não termina sozinho, então a
+  reserva tem que ser de memória (estilo conservador), não de horário.
+
+## R16 — Fairness in Serving Large Language Models (VTC)
+
+Sheng, Cao, Li, Zhu, Li, Zhuo, Gonzalez e Stoica, OSDI 2024. arXiv 2401.00588 (v2): <https://arxiv.org/abs/2401.00588>
+
+- **Verificado (PDF do arXiv v2, §3.1, §3.2, §4.1, Teorema 4.4, §4.3):** o serviço de um cliente é uma soma ponderada de
+  tokens, `W = wp·np + wq·nq` (§3.1), generalizável a `h(np, nq)`; justiça max-min com três propriedades: clientes
+  "continuously backlogged [...] should receive the same service", quem está com fila não recebe menos que quem não está,
+  e conservação de trabalho (§3.2). O VTC mantém um contador por cliente, serve o de menor contador e faz um "counter
+  lift" quando um cliente volta à fila, para que "credits [...] cannot be carried over or accumulated" (§4.1). Teorema
+  4.4: a diferença de serviço entre dois clientes com fila é limitada por `2·max(wp·Linput, wq·M)`, independente da
+  duração. §4.3: pesos por cliente (`ci ← ci + Δh / wi`).
+- **Por que foi adicionada:** dá a forma do limite de fome (estratégia 4) como garantia de serviço e não de espera:
+  modelos no lugar de clientes, um contador de serviço por modelo e prioridade ao de menor contador, com "lift" ao voltar
+  à fila. O custo `h` pode pesar o tamanho do modelo (um token de um 32B custa mais GPU que um de 1B), o que liga o alvo
+  de justiça à pergunta da D64 (latência igual × parcela justa). Diferença declarada: o VTC escolhe requisições dentro de
+  um modelo já carregado; aqui a decisão é qual modelo ocupa a memória, com custo de troca.
+
+## R17 — Dominant Resource Fairness: Fair Allocation of Multiple Resource Types (DRF)
+
+Ghodsi, Zaharia, Hindman, Konwinski, Shenker e Stoica, NSDI 2011. Relatório técnico UCB/EECS-2011-18:
+<https://www2.eecs.berkeley.edu/Pubs/TechRpts/2011/EECS-2011-18.pdf>
+
+- **Verificado (PDF do relatório técnico, §1):** "the allocation of a user should be determined by the user's dominant
+  share, which is the maximum share that the user has been allocated of any resource. In a nutshell, DRF seeks to
+  maximize the minimum dominant share across all users"; com um recurso só, "DRF reduces to max-min fairness"; propriedades:
+  incentivo a compartilhar, à prova de estratégia, Pareto-eficiente e sem inveja.
+- **Por que foi adicionada:** sustenta a métrica de diagnóstico da D64 (fração de memória × tempo de cada modelo contra a
+  fração das requisições): um 32B ocupa ~4× a memória de um 8B, e a pergunta "o grande recebeu a sua parte?" pode ser
+  feita sobre GB·s (o recurso dominante aqui é a memória). Usada como métrica, não como política.

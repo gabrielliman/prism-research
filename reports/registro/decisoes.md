@@ -944,3 +944,12 @@ memória × tempo.
    tamanho (S3, S6) — proposta do agente como alvo principal —, (ii) atendimento no prazo absoluto (S1D) e (iii) a fração
    de memória × tempo (GB·s) de cada modelo contra a fração das requisições (visão do DRF); a escolha é feita no gate com
    esses dados.
+
+## D65 — A linha de base F14.5 roda junto com as adaptações A14, na mesma campanha (2026-11-11, Gabriel)
+
+Muda o item 1 da D64. A linha de base (A0.2+A1, A0.4, A9.2, A2.1) não roda sozinha antes: espera as adaptações A14
+ficarem prontas (leitura, nota de desenho, implementação e testes) e roda com elas numa única campanha, todos os braços
+intercalados nos mesmos jobs (regra 3). Com isso, o controle pareado da D64 item 2 vira a própria linha de base. Antes da
+campanha: execuções secas da F14.3 (em curso) e bases dedicadas por carga (F14.2). Literatura lida para as estratégias 1,
+3 e 4: R15 (backfilling/LOS), R16 (VTC), R17 (DRF).
+
