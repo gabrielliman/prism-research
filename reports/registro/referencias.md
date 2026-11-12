@@ -5,6 +5,9 @@ Cada entrada: referência, link, o trecho verificado (seção) e por que foi adi
 toda decisão de política/comportamento busca apoio na literatura de serving multi-modelo / escalonamento por SLO
 antes de ser tomada, e cita as entradas daqui em `decisoes.md`.
 
+PDFs: `referencias/pdf/` (R no nome do arquivo; não versionados, `referencias/fetch.sh` baixa de novo; ver
+`referencias/README.md`).
+
 | id | referência | usada em |
 | --- | --- | --- |
 | R1 | Prism (OSDI'26) | D45 (contexto); D46 item 3; D55 (lista inicial de modelos heterogêneos, F14); D56 (SLO de TPOT) |
