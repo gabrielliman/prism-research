@@ -1,0 +1,5 @@
+level,root,uuid,source,status,failed,motivo,t0_utc,sinal_infra,t1_frozen_s,V1,V2,V3,V4,V5,V6,V7,V8,V9,V10,V11,V12,V13,V14,V15
+outputs/A0.2_A1_R2/ovl_h_g09/rate4,/mnt/scratch/scheduler/prism-raw/F14/campanha2/f14p-smoke,c75ce6bf053645eeb4439c063a48d427,f14p-smoke/outputs/A0.2_A1_R2/ovl_h_g09/rate4,VALIDA,,,2026-11-12 12:21:11,,0,OK,OK,OK,OK,OK,N/A,OK,OK,OK,OK,OK,OK,OK,OK,OK
+outputs/A0.4/ovl_h_g09/rate4,/mnt/scratch/scheduler/prism-raw/F14/campanha2/f14p-smoke,c75ce6bf053645eeb4439c063a48d427,f14p-smoke/outputs/A0.4/ovl_h_g09/rate4,VALIDA,,,2026-11-12 12:04:15,,0,OK,OK,OK,OK,OK,N/A,OK,OK,OK,OK,OK,OK,OK,OK,OK
+outputs/A2.1/ovl_h_g09/rate4,/mnt/scratch/scheduler/prism-raw/F14/campanha2/f14p-smoke,c75ce6bf053645eeb4439c063a48d427,f14p-smoke/outputs/A2.1/ovl_h_g09/rate4,VALIDA,,,2026-11-12 12:12:32,,5,OK,OK,OK,OK,OK,N/A,N/A,OK,OK,OK,OK,OK,OK,OK,OK
+outputs/A9.2_BF/ovl_h_g09/rate4,/mnt/scratch/scheduler/prism-raw/F14/campanha2/f14p-smoke,c75ce6bf053645eeb4439c063a48d427,f14p-smoke/outputs/A9.2_BF/ovl_h_g09/rate4,VALIDA,,,2026-11-12 12:30:14,,4,OK,OK,OK,OK,OK,N/A,N/A,OK,OK,OK,OK,OK,OK,OK,OK

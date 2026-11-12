@@ -1,1 +1,9 @@
 suffix	suite	uuid	submitted_utc	status	downloaded
+f14p-smoke	polyaxon/configs/f14_mix15p_smoke_suite.tsv	c75ce6bf053645eeb4439c063a48d427	2026-11-12 12:02	succeeded	1
+f14p-swapcheck	polyaxon/configs/f14_mix15p_swapcheck_suite.tsv	acec5ce29c4147ef8bef742f7c0f4004	2026-11-12 12:02	succeeded	1
+f14p-ded-g09	polyaxon/configs/f14_2_ded_g09_suite.tsv	aaf830b9f6cc491baa81edf2f73c2291	2026-11-12 12:03	succeeded	1
+f14p-ded-g21	polyaxon/configs/f14_2_ded_g21_suite.tsv	11b09bf4bed04e2d9c45679342e44a38	2026-11-12 12:40	succeeded	1
+f14p-ded-real	polyaxon/configs/f14_2_ded_real_suite.tsv	f107d010f9ed41079ac784e537faa42c	2026-11-12 13:14	succeeded	1
+f14p-ded-unif	polyaxon/configs/f14_2_ded_unif_suite.tsv	de55efe395534284a08b8f2f97fa50ab	2026-11-12 15:04	running	0
+f14p-ded-p09	polyaxon/configs/f14_2_ded_p09_suite.tsv	c5893b190f39439f80fb693d27103eb1	2026-11-12 15:32	running	0
+f14p-ded-p21	polyaxon/configs/f14_2_ded_p21_suite.tsv	417c4114baa4416f977ea63bfccaae6f	2026-11-12 15:54	running	0

@@ -1,0 +1,14 @@
+# F14 driver queue D (D71): queue C + campaign rep 1 for the workloads whose mix15p bases are in latencia_ded.json
+f14p-smoke	polyaxon/configs/f14_mix15p_smoke_suite.tsv
+f14p-swapcheck	polyaxon/configs/f14_mix15p_swapcheck_suite.tsv
+f14p-ded-g09	polyaxon/configs/f14_2_ded_g09_suite.tsv
+f14p-ded-g21	polyaxon/configs/f14_2_ded_g21_suite.tsv
+f14p-ded-real	polyaxon/configs/f14_2_ded_real_suite.tsv
+f14p-ded-unif	polyaxon/configs/f14_2_ded_unif_suite.tsv
+f14p-ded-p09	polyaxon/configs/f14_2_ded_p09_suite.tsv
+f14p-ded-p21	polyaxon/configs/f14_2_ded_p21_suite.tsv
+f14p-ded-g09b	polyaxon/configs/f14_2_ded_g09b_suite.tsv
+f14p-g09-r1	polyaxon/configs/f14_camp_g09_r1_suite.tsv
+f14p-g21-r1	polyaxon/configs/f14_camp_g21_r1_suite.tsv
+f14p-real-r1	polyaxon/configs/f14_camp_real_r1_suite.tsv
+f14p-c10-r1	polyaxon/configs/f14_camp_C10_r1_suite.tsv
