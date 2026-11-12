@@ -46,7 +46,12 @@ MIXES = {
     # proposal: 15 models, all 7 distinct models, rho_mem ~1.3 (as C10)
     "mix15": [("Llama-3.2-1B", 5), ("Llama-3.2-3B", 5), ("Llama-3.1-8B", 1), ("Qwen2.5-7B", 1),
               ("Mistral-Nemo-12B", 1), ("Qwen2.5-14B", 1), ("Qwen2.5-32B", 1)],
+    # D71: Prism Table 3 (58 models: 43 / 8 / 3 / 4 by class) scaled to 15 instances by largest remainder:
+    # 11.1 / 2.1 / 0.8 / 1.0 -> 11 / 2 / 1 / 1; the 11th small one is a 3B (more memory pressure than a 1B)
+    "mix15p": [("Llama-3.2-1B", 5), ("Llama-3.2-3B", 6), ("Llama-3.1-8B", 1), ("Qwen2.5-7B", 1),
+               ("Qwen2.5-14B", 1), ("Qwen2.5-32B", 1)],
 }
+H_MIX = "mix15p"  # the mix of the H workloads (D71; mix15 until F14.3)
 
 
 HF_ID = {"Llama-3.2-1B": "meta-llama/Llama-3.2-1B-Instruct", "Llama-3.2-3B": "meta-llama/Llama-3.2-3B-Instruct",
@@ -61,8 +66,8 @@ POOL_GB, ON_BUDGET_GB = 10.0, 100.0  # KV pool per model; initially active: most
 
 
 def h_workloads(real):
-    """{step: {"models": [{name, path, weights_gb, class, share, on, burst}]}} for the mix15 (model_i = i-th entry)."""
-    ms = expand(MIXES["mix15"])
+    """{step: {"models": [{name, path, weights_gb, class, share, on, burst}]}} for H_MIX (model_i = i-th entry)."""
+    ms = expand(MIXES[H_MIX])
     out = {}
     for step, (how, al, burst_cls) in H_WORKLOADS.items():
         w = shares(ms, how, al, real)

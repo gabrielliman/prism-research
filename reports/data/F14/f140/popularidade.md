@@ -106,6 +106,39 @@ Fração do tráfego por classe de tamanho em cada carga (e do modelo mais pedid
 | H-P-2.1 | 98.4% | 0.8% | 0.6% | 0.2% | 0.2% | 87.9% |
 | H-real | 2.8% | 8.7% | 83.8% | 4.7% | 4.7% | 89.7% |
 
+## Mistura `mix15p`: 15 modelos, pesos 165.1 GB, ρ_mem (pesos) = 1.18
+
+| modelo | pesos (GB) | classe |
+| --- | --- | --- |
+| Llama-3.2-1B#1 | 2.31 | 1-3B |
+| Llama-3.2-1B#2 | 2.31 | 1-3B |
+| Llama-3.2-1B#3 | 2.31 | 1-3B |
+| Llama-3.2-1B#4 | 2.31 | 1-3B |
+| Llama-3.2-1B#5 | 2.31 | 1-3B |
+| Llama-3.2-3B#1 | 5.98 | 1-3B |
+| Llama-3.2-3B#2 | 5.98 | 1-3B |
+| Llama-3.2-3B#3 | 5.98 | 1-3B |
+| Llama-3.2-3B#4 | 5.98 | 1-3B |
+| Llama-3.2-3B#5 | 5.98 | 1-3B |
+| Llama-3.2-3B#6 | 5.98 | 1-3B |
+| Llama-3.1-8B | 14.96 | 4-8B |
+| Qwen2.5-7B | 14.19 | 4-8B |
+| Qwen2.5-14B | 27.51 | 9-30B |
+| Qwen2.5-32B | 61.02 | 31-70B |
+
+Fração do tráfego por classe de tamanho em cada carga (e do modelo mais pedido):
+
+| carga | 1-3B | 4-8B | 9-30B | 31-70B | maior modelo (32B) | top-20% dos modelos |
+| --- | --- | --- | --- | --- | --- | --- |
+| H-unif | 73.3% | 13.3% | 6.7% | 6.7% | 6.7% | 20.0% |
+| H-G-0.9 | 41.0% | 17.7% | 14.4% | 26.9% | 26.9% | 51.2% |
+| H-G-1.5 | 20.6% | 15.1% | 16.8% | 47.5% | 47.5% | 73.5% |
+| H-G-2.1 | 8.5% | 10.2% | 15.4% | 66.0% | 66.0% | 87.9% |
+| H-P-0.9 | 89.6% | 5.5% | 2.5% | 2.3% | 2.3% | 51.2% |
+| H-P-1.5 | 96.1% | 2.2% | 0.9% | 0.8% | 0.8% | 73.5% |
+| H-P-2.1 | 98.9% | 0.7% | 0.3% | 0.2% | 0.2% | 87.9% |
+| H-real | 2.8% | 8.7% | 83.8% | 4.7% | 4.7% | 94.5% |
+
 ## Cargas H da F14.3 (`polyaxon/configs/h_workloads.json`): ativos no início
 
 | passo | ativos no início | pesos ativos (GB) | modelos em rajadas |
@@ -115,5 +148,5 @@ Fração do tráfego por classe de tamanho em cada carga (e do modelo mais pedid
 | ovl_h_g21 | Llama-3.1-8B, Qwen2.5-32B | 76.0 | 0 |
 | ovl_h_p09 | Llama-3.2-1B#1, Llama-3.2-1B#2, Llama-3.2-1B#3, Llama-3.2-1B#4, Llama-3.2-1B#5, Llama-3.2-3B#1, Llama-3.2-3B#2 | 23.5 | 0 |
 | ovl_h_p21 | Llama-3.2-1B#1, Llama-3.2-1B#2, Llama-3.2-1B#3, Llama-3.2-1B#4, Llama-3.2-1B#5, Llama-3.2-3B#1, Llama-3.2-3B#2 | 23.5 | 0 |
-| ovl_h_real | Llama-3.1-8B, Mistral-Nemo-12B, Qwen2.5-14B | 65.3 | 0 |
-| ovl_h_g09b | Llama-3.1-8B, Qwen2.5-32B | 76.0 | 10 |
+| ovl_h_real | Llama-3.2-1B#1, Llama-3.1-8B, Qwen2.5-7B, Qwen2.5-14B | 59.0 | 0 |
+| ovl_h_g09b | Llama-3.1-8B, Qwen2.5-32B | 76.0 | 11 |

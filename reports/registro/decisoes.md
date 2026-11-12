@@ -1020,3 +1020,22 @@ Muda o item 3 e as "2 repetições" do item 4 da D67. Estimativa antes do corte:
    depois a fila da campanha (`f14_camp_queue_r1.tsv`), sempre ≤ 3 jobs Prism.
 5. `PRISM_CROT_FILE` relativo passa a ser resolvido a partir da raiz do repositório (antes dependia do diretório de
    trabalho do servidor).
+
+## D71 — Mistura da F14 = Tabela 3 do Prism escalada para 15 modelos (11 / 2 / 1 / 1); campanha refeita (2026-11-12, Gabriel)
+
+Contexto: a contagem por classe da `mix15` (10 / 2 / 2 / 1) não seguia regra declarada (o segundo modelo de 9–30B, o
+Mistral-Nemo-12B, era escolha nossa). O Prism (R1, Tabela 3) avalia 58 modelos: 43 de 1–3B, 8 de 4–8B, 3 de 9–30B, 4 de
+31–70B; todos juntos só no §7.4, em 32 GPUs (32B com TP=4); os experimentos de uma ou poucas GPUs usam subconjuntos de
+modelos pequenos. A disputa de uma GPU por modelos de 1B a 32B é, portanto, um cenário nosso, não do artigo.
+
+1. **Mistura `mix15p`** (`polyaxon/f14_popularity.py`, `H_MIX`): as frações da Tabela 3 × 15 pelo maior resto
+   (11,1 / 2,1 / 0,8 / 1,0 → 11 / 2 / 1 / 1): 5 × Llama-3.2-1B + 6 × Llama-3.2-3B, Qwen2.5-7B, Llama-3.1-8B,
+   Qwen2.5-14B, Qwen2.5-32B. O Mistral-Nemo-12B sai; o 11º pequeno é um 3B (mais pressão de memória que um 1B).
+   Pesos 165 GB, `ρ_mem` (pesos) 1,18 (era 1,30). No H-real, o 14B sozinho recebe os 83,8% da classe 9–30B.
+2. **Refeito:** bases dedicadas das 7 cargas H (a vazão de cada modelo muda), smoke e campanha. Antes da campanha, uma
+   checagem de trocas (A0.4 nas 7 cargas, R = 4, níveis de 300 s) confirma que todo nível força trocas com o `ρ_mem`
+   menor (seção 0.9); se alguma carga não forçar, volta ao Gabriel. A tabela Ĉ_rot (por tamanho) continua valendo.
+3. **Orçamento de workers:** os jobs da campanha da D70 morreram na partida com K1 (3 jobs × 15 workers = 45 no nó). A
+   partir daqui o driver roda com `F4_MAX_WORKERS=36` (D47): no máximo 2 jobs H de 15 modelos juntos (bases dedicadas
+   contam 1 worker). A campanha passa de ~20 h para ~30 h.
+4. Dados da `mix15` (secas da F14.3, bases `f14-2-ded-*`, smoke `f14-smoke`) ficam como registro; não entram na F14.4.

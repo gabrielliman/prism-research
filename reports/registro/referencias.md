@@ -51,6 +51,12 @@ Yu, Xing et al., OSDI 2026. arXiv 2505.04021 (v3): <https://arxiv.org/abs/2505.0
   by a factor"; §2: TPOT = latência média entre tokens; escalas de TTFT e TPOT separadas (§7.4: "SLO scale is 5 and TPOT
   SLO scale is 2.0"; Fig. 9b: "TPOT SLO Scale" 2,0–4,0); atendimentos de TTFT e de TPOT reportados separados, sem
   combinado. Sustenta a família S1D e o padrão das tabelas da D56.
+- **Adendo (D71, 2026-11-12, `Prism.pdf` §7.1–7.4):** os 58 modelos da Tabela 3 só são servidos juntos no §7.4, em 32
+  H100 (4 nós × 8; 32B com TP=4, 70B com TP=4/8), com os traces Hyperbolic e Arena-Chat escalados por um fator N; os
+  §7.2–7.3 usam subconjuntos ("select subsets tailored to specific goals"; p.ex. 8 modelos em 2 GPUs). Nenhum
+  experimento põe as quatro classes de tamanho numa só GPU. Base da mistura `mix15p` (frações da Tabela 3 escaladas
+  para 15 instâncias); o texto do artigo deve dizer "segue a distribuição de tamanhos dos modelos avaliados pelo Prism",
+  não "a configuração do Prism".
 
 ## R2 — Serving DNNs like Clockwork: Performance Predictability from the Bottom Up
 
