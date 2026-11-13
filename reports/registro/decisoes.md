@@ -1039,3 +1039,17 @@ modelos pequenos. A disputa de uma GPU por modelos de 1B a 32B é, portanto, um 
    partir daqui o driver roda com `F4_MAX_WORKERS=36` (D47): no máximo 2 jobs H de 15 modelos juntos (bases dedicadas
    contam 1 worker). A campanha passa de ~20 h para ~30 h.
 4. Dados da `mix15` (secas da F14.3, bases `f14-2-ded-*`, smoke `f14-smoke`) ficam como registro; não entram na F14.4.
+
+## D72 — Campanha da F14: um job H de 15 modelos por vez (2026-11-13, agente; regra de re-execução da D50)
+
+Na fila D (D71), com 2 jobs H de 15 modelos + 1 base dedicada (31 workers), os três jobs H da campanha morreram de K1
+(`cuMemSetAccess out of memory`) às 19:15–19:30 de 2026-11-12, dois no mesmo minuto: f14p-g09-r1 (2 níveis VALIDA),
+f14p-g21-r1 (1), f14p-real-r1 (0). O C10 sozinho (9 workers) depois rodou 8/8 VALIDA. Os 36 workers da D47 vinham de
+níveis da F5 com menos trocas; com 15 modelos e trocas constantes, dois jobs H juntos não cabem.
+
+1. **Orçamento `F4_MAX_WORKERS=20`:** um job H por vez (mais uma base dedicada de 1 worker). Os três jobs refeitos
+   inteiros (`-r1b`, todos os braços na mesma janela; os níveis VALIDA parciais não entram na F14.4).
+2. Base dedicada do g09b: o nível do model_4 foi INVALIDA_INFRA (V14, checagem de saúde do nó) e roda de novo sozinho
+   (`f14_2_ded_g09b_m4_suite.tsv`); o job da campanha do g09b entra na fila só depois que as referências do g09b estiverem
+   completas em `latencia_ded.json`.
+3. Tempo: 7 jobs H em série, ~8 níveis × ~35 min ≈ 4,5–5 h cada, ~33 h no total.

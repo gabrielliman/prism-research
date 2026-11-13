@@ -1,0 +1,2 @@
+level,status,motivo
+outputs/A9.2,INVALIDA_SISTEMA,K1_ABORT: K1 in ovl_h_real/rate4 at 2026-11-12T19:30:05Z: cuMemSetAccess out of memory
