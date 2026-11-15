@@ -1053,3 +1053,15 @@ níveis da F5 com menos trocas; com 15 modelos e trocas constantes, dois jobs H 
    (`f14_2_ded_g09b_m4_suite.tsv`); o job da campanha do g09b entra na fila só depois que as referências do g09b estiverem
    completas em `latencia_ded.json`.
 3. Tempo: 7 jobs H em série, ~8 níveis × ~35 min ≈ 4,5–5 h cada, ~33 h no total.
+
+## D73 — Repetição 2 da F14 com 5 braços (2026-11-15, Gabriel: "do the tests you want")
+
+Resultado da repetição 1 (`reports/data/F14/f144/resumo.md`, `polyaxon/f14_analysis.py`): a A0.2+A1 tem o maior
+atendimento total (S3 kA=5: 74,7%) mas deixa o 32B a 0% quando ele é pouco pedido (unif, p09, real, C10); a A14.5
+(reserva) o tira da fome (31–70B: 85,5% com `k_F` 0) ao custo dos pequenos (1–3B: 60,9% → 30,3%); a retenção (D69) não
+resolve a fome do 32B na A0.4; a A14.6 ajuda a A9.2 (melhor pior modelo, 26%).
+
+Braços da repetição 2 (os que definem o compromisso): A0.2+A1, A0.2+A1+A14.5 `k_F` 0 e 2, A0.4, A9.2+A14.6. Saem A2.1,
+A9.2 sem A14.6 e A0.4+A14.6 (dominados ou equivalentes na repetição 1). 8 jobs × 5 braços, um job H por vez (D72),
+~13 h. `F14_REP=2 F14_ARMS="A0.2_A1 A0.4 A0.2_A1_R0 A0.2_A1_R2 A9.2_BF" polyaxon/f14_suites.sh`; fila
+`polyaxon/configs/f14_queue_r2.tsv`.
