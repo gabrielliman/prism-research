@@ -849,6 +849,18 @@ toca o SGLang.
 Efeito nas comparações: execuções a partir de `8912fbf` têm o ciclo de vida corrigido. Pela regra 3, compare apenas com
 braços da mesma janela. Reexecuções da F6.15 devem usar o código anterior (`4d86101`).
 
+**Teste curto (smoke) do código D59 (2026-11-11):** job `prism-examples-d59-smoke-curto` (`d1a2dc23`), um nível com a
+A9.2 no C2 (`ovl_phases`) reduzido. Comando:
+`PRISM_JOB_SUFFIX=-d59-smoke-curto PRISM_JOB_ENV="PRISM_STEPS=ovl_phases PRISM_OVL_RATES=0.5 PRISM_OVL_DURATION=180
+PRISM_OVL_PHASE=45 PRISM_OVL_DRAIN=120 PRISM_EVICTION=lvf PRISM_LVF_COST_AWARE=1 PRISM_SWAP_PREEMPT=0
+PRISM_ACTIVATION_HEADROOM_GB=0 PRISM_KV_RESERVE_REQS=4 PRISM_DEADLOCK_S=30 PRISM_MIN_RESIDENCY=10
+PRISM_OVL_SLO_SPEC=S3:kA=5,kD=5 PRISM_TIMEOUT=1800" polyaxon/submit.sh`. Resultado: **VALIDA**
+(`reports/data/D59/validador/d59-smoke-curto.csv`). 431/431 requisições atendidas; 15 ativações e 15 desativações
+enviadas com `rid`, todas confirmadas; nenhuma instância presa em ACTIVATING/DEACTIVATING; nenhum traceback. Os caminhos de
+exceção (resposta atrasada, timeout, `not_served`, `already_inactive`) não ocorreram nesta execução; eles estão cobertos
+pelos testes unitários. Dois envios anteriores foram parados sem resultado: `bb7575fb` (enviado sem a suíte) e
+`f3abc7dc` (3 níveis, longo demais para um smoke).
+
 ## D60 — Gate da F6 aprovado; A9.2 é a vencedora da F6.15; F6.17 pulada; sem limiar fixo de "grande perda de SLO" (2026-11-11, Gabriel)
 
 Contexto: confirmação F6.15 concluída (`reports/fases/F06_15_confirmacao.md`, 20 jobs, 300/300 VALIDA, sem reexecução).
@@ -867,6 +879,22 @@ OK, com a decomposição das violações feita sobre os dados da F6.15 (`polyaxo
    feita no gate. O item "limiar" sai da F14.0 e das decisões pendentes.
 
 Próximo: F6.9 (relatório da F06), depois F14 (D58).
+
+## D61 — Deriva do nó é por janelas de horas, não por dia; não se reexecuta só porque o dia mudou (2026-11-11, Gabriel)
+
+- **Contexto:** a análise de 2026-11-11 comparou as linhas de base com configuração, carga, nível, nº de modelos e semente idênticos, dentro da mesma campanha (mesmo código), em dias diferentes: F4 (11-05 × 11-06), F5 (11-07 × 11-08), F6.15 (11-10 × 11-11, 300 níveis, código `b9348dd`), mais as referências de outubro (A0.1 em `ovl_phases`). Teste de permutação dentro de cada configuração. Scripts e inventários em `/mnt/scratch/scheduler/analise-deriva-no-2026-11-11/` (`inv2.py`, `anal.py`, `anal2.py`).
+- **Resultados:**
+  - F4: sem efeito do dia (TPOT p = 0,70; SLO p = 0,17).
+  - F5: o efeito do dia some com a faixa horária fixada (p = 1,0); a faixa horária continua (R² 0,08).
+  - F6.15: dia com a faixa fixada R² 0,02; faixa com o dia fixado R² 0,36. TPOT p50 +32% às 10–14h UTC de 11-10 e −20% às 20–04h, SLO ~17 pontos, com ~3 jobs nossos o tempo todo e em todas as GPUs do nó.
+  - Outubro: em 10-30 houve janela lenta (04–05h, TPOT +11–30%) e janela normal (13:52, igual a 10-29).
+  - As janelas lentas caem em horários diferentes (01–06h, 02–10h, 10–18h UTC): não há padrão diário. Causa desconhecida (o nó é compartilhado com outras equipes).
+- **Decisão (Gabriel):**
+  1. Não se reexecutam casos de teste só porque o dia mudou; reaproveitam-se os dados existentes.
+  2. As métricas são lidas juntas, com o TPOT como medidor da velocidade do nó. Em toda janela de 2 h em que o SLO caiu mais de 4 pontos, o TPOT subiu 10–33% (correlação por janela −0,80 a −0,96); com TPOT a ±5% não houve perda de SLO. Se o TPOT estava normal, a diferença de SLO é da política e se tira a conclusão.
+     O TPOT só é sinal de deriva quando (a) é comparado dentro da mesma configuração (política, carga, semente) contra as execuções dela mesma, nunca entre políticas (na mesma carga diferem 30–110%); (b) a mudança é do nó inteiro, com outras configurações ou jobs da mesma janela no mesmo sentido; (c) é ≥ ~10% (ruído da mesma configuração na mesma janela: ~4%). Nesse caso, com o SLO andando junto, a comparação é inconclusiva (observação do agente, aceita).
+  3. Reexecução conjunta e intercalada com IC 95% só quando o Gabriel pedir.
+- **Muda:** a D8 ("nunca se compara com uma campanha de outro dia") deixa de valer como regra fixa; o limite de 3 jobs (D6) não muda.
 
 ## D62 — F14.0 aprovada: modelos, mistura `mix15`, cargas H, H-real com o viés do modelo padrão; token do HF no cluster (2026-11-11, Gabriel)
 
@@ -1065,3 +1093,26 @@ Braços da repetição 2 (os que definem o compromisso): A0.2+A1, A0.2+A1+A14.5 
 A9.2 sem A14.6 e A0.4+A14.6 (dominados ou equivalentes na repetição 1). 8 jobs × 5 braços, um job H por vez (D72),
 ~13 h. `F14_REP=2 F14_ARMS="A0.2_A1 A0.4 A0.2_A1_R0 A0.2_A1_R2 A9.2_BF" polyaxon/f14_suites.sh`; fila
 `polyaxon/configs/f14_queue_r2.tsv`.
+
+## D74 — Alvo da F14: nenhum modelo com fome; diagnóstico da reserva; campanha a 2 req/s; relatório e integração (2026-11-17, Gabriel)
+
+1. **Alvo de justiça (pendente desde a D65): "nenhum modelo fica sem atendimento".** A política escolhida tem de manter
+   todo modelo com fila acima de zero no prazo relativo (S3 kA=5), mesmo que o total caia.
+2. **Diagnóstico da reserva A14.5** (`polyaxon/f14_diag_stall.py`, `reports/data/F14/diag/reservas_paradas.md`; 530
+   reservas das repetições 1 e 2): ~80% do tempo em que uma reserva segura memória ela está **parada** — memória
+   disponível abaixo da necessidade do modelo, nenhuma ativação pendente e nenhum despejo para ela. Cada reserva despeja
+   em média 0,3–0,55 modelos: os residentes estão ocupados e nunca chegam aos 10 s ociosos, e a reserva só despeja
+   ociosos. Nesse tempo ela bloqueia modelos com fila que caberiam na memória livre (166–194 modelo·s por reserva de
+   14B/32B). ~20% das reservas expiram sem admitir; dois terços das reservas são de modelos pequenos.
+3. **Diagnóstico das políticas por prazo** (`polyaxon/f14_diag_ocupacao.py`, `reports/data/F14/diag/ocupacao.md`):
+   12,6–16,8 GB da GPU ficam em transição em média (ociosidade 10 s: 0,4 GB): rotação contínua, cada troca de 5–11 s
+   atrasa outros modelos, que viram os próximos a entrar.
+4. **Braço intermediário (limite de duração / fatia proporcional à demanda): não.** Proposta do agente no lugar dele,
+   pedida pelo Gabriel: reserva **planejada** — antes de reservar, escolher o conjunto de vítimas que libera a
+   necessidade (melhor encaixe, A14.6, incluindo modelos ocupados) e despejá-lo de uma vez; reservar só se esse conjunto
+   existir. Desenho a aprovar.
+5. **Campanha a 2 req/s** (D67): os 5 braços da D73 × 8 cargas (C10 a 0,1 req/s por modelo), 1 repetição,
+   `F14_RATE=2 F14_REP=1 F14_ARMS="A0.2_A1 A0.4 A0.2_A1_R0 A0.2_A1_R2 A9.2_BF" polyaxon/f14_suites.sh`, fila
+   `polyaxon/configs/f14_camp_R2_queue_r1.tsv`, jobs `f14r2-*-r1`, estado em `reports/data/F14/campanha3/jobs.tsv`.
+   As bases dedicadas continuam as da D71 (R = 4).
+6. **Relatório da F14 e integração no `scheduling-research`:** autorizados.
