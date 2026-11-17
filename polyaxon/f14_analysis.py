@@ -127,7 +127,7 @@ def level(args):
     for k in ("t1", "t2", "t5"):
         row[f"ttft_{k[1]}s"] = ev_res[k]["so_ttft"]
     row |= {"tpot_2xP95": ev_res["S1Dk2"]["so_tpot"], "tpot_5xP95": ev_res["S1Dk5"]["so_tpot"],
-            "comb_1s_5xP95": ev_res["S1Dk5"]["comb"], "tpot_100ms": ev_res["S1"]["so_tpot"],
+            "comb_1s_5xP95": ev_res["S1Dk5"]["comb"], "tpot_100ms": ev_res["S1"]["so_tpot"], "tpot_p50": ev_res["S1"]["tpot_p50"],
             "S3k5_ttft": ev_res["S3k5"]["so_ttft"], "S3k5_comb": ev_res["S3k5"]["comb"],
             "S6k1_ttft": ev_res["S6k1"]["so_ttft"], "S6k1_comb": ev_res["S6k1"]["comb"]}
     pm = ev_res["S3k5"]["por_modelo"]
