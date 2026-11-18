@@ -1,0 +1,10 @@
+12:34:25 0 jobs in state, 4 to submit
+12:40:35 submitted f14n32-g09-r1 4a4664b9 (1 active, 15 workers)
+14:14:53 f14n32-g09-r1: reports/data/F14/n32/validador/f14n32-g09-r1.csv: 7 levels; VALIDA 7, INVALIDA_INFRA 0, INVALIDA_SISTEMA 0
+14:14:59 submitted f14n32-real-r1 53a73149 (1 active, 15 workers)
+15:46:15 f14n32-real-r1: reports/data/F14/n32/validador/f14n32-real-r1.csv: 7 levels; VALIDA 6, INVALIDA_INFRA 0, INVALIDA_SISTEMA 1
+15:46:22 submitted f14n32-unif-r1 bf921657 (1 active, 15 workers)
+17:20:42 f14n32-unif-r1: reports/data/F14/n32/validador/f14n32-unif-r1.csv: 7 levels; VALIDA 7, INVALIDA_INFRA 0, INVALIDA_SISTEMA 0
+17:20:48 submitted f14n32-p09-r1 d9d6e5e9 (1 active, 15 workers)
+19:25:26 f14n32-p09-r1: reports/data/F14/n32/validador/f14n32-p09-r1.csv: 7 levels; VALIDA 7, INVALIDA_INFRA 0, INVALIDA_SISTEMA 0
+19:25:26 campaign done
