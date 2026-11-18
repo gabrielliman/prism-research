@@ -125,7 +125,7 @@ Leia `PLANO_AGENTE.md` antes de começar. Regras principais:
   - [x] A14.3 EDF with swap-time slack e A14.2 Size-aware residency-aware VLT construídas + testes; prazo S6 com a tabela da F14 no cliente (`PRISM_CROT_FILE`); braços S6 em `f14_suites.sh`
   - [x] desenho da A14.8 aprovado (D76; Starvation-aware Throughput swap: HRRN + limite de fome S)
   - [x] A14.8 implementada + testes (D76)
-  - [ ] smoke `f14_d75_smoke_suite.tsv` (P18 + A14.2/A14.3/A14.8)
+  - [x] smoke `f14_d75_smoke_suite.tsv` (job `0ea0a529`, 4/4 VALIDA; P18 sem vazamento, S6 = 2 × Ĉ_rot por modelo; A14.8 só disparou com σ = 16,5: residência mínima de 20 s das vítimas, ver `reports/data/F14/d75smoke/smoke_check.txt`)
   - [ ] campanha aprovada (D76): 7 braços × 8 cargas, 1 rep., S6 `k_R`=2; depois relatório
 
 ## F12 — Redução do custo da troca (A13) · gate [HUMANO] · depois da F14 (ordem revista no gate da F14)
