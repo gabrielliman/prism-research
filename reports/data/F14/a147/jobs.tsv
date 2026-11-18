@@ -1,2 +1,2 @@
 suffix	suite	uuid	submitted_utc	status	downloaded
-f14-a147-smoke	polyaxon/configs/f14_a147_smoke_suite.tsv	c95598d0fc944c4185717f34d975f753	2026-11-18 11:13	submitted	0
+f14-a147-smoke	polyaxon/configs/f14_a147_smoke_suite.tsv	c95598d0fc944c4185717f34d975f753	2026-11-18 11:13	succeeded	1

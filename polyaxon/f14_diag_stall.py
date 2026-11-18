@@ -49,7 +49,7 @@ def level(path):
         need = {n["model"]: n["need_gb"] for n in d["notes"] if n["kind"] == "no_fit"}
         evfor = collections.Counter()
         for a in d["actions"]:
-            mm = RES.match(a.get("reason") or "")
+            mm = RES.search(a.get("reason") or "")  # A14.5 "reservation for", A14.7 "planned reservation for"
             if a.get("kind") == "deactivate" and mm:
                 evfor[mm.group(1)] += 1
         g = d["gpus"]["0"]
