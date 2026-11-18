@@ -269,9 +269,19 @@ class SimpleGlobalPolicy(GlobalPolicy):
                              "for the models they rotate in already)")
         if self.VICTIM_BESTFIT and self.EVICTION not in ("throughput", "lvf"):
             raise ValueError("PRISM_VICTIM_BESTFIT=1 is implemented for PRISM_EVICTION=throughput|lvf")
+        # A14.7 (D74 item 4, D75): planned reservation, victims (busy ones too) picked by best fit before reserving
+        self.RESERVE_PLAN = os.environ.get("PRISM_RESERVE_PLAN", "0") == "1"
+        self.RESERVE_PLAN_PICK = os.environ.get("PRISM_RESERVE_PLAN_PICK", "first")
+        self.RESERVE_PLAN_GATE = os.environ.get("PRISM_RESERVE_PLAN_GATE", "0") == "1"
+        if self.RESERVE_PLAN and not (self.RESERVE and self.EVICTION == "idle"):
+            raise ValueError("PRISM_RESERVE_PLAN=1 needs PRISM_RESERVE=1 and PRISM_EVICTION=idle")
+        if self.RESERVE_PLAN_PICK not in ("first", "top"):
+            raise ValueError("PRISM_RESERVE_PLAN_PICK must be first|top")
         self.reservation = sizeaware.MemoryReservation(sizeaware.ResParams(
             k_f=float(os.environ.get("PRISM_RESERVE_KF", 0)),
-            timeout_factor=float(os.environ.get("PRISM_RESERVE_TIMEOUT", 4)))) if self.RESERVE else None
+            timeout_factor=float(os.environ.get("PRISM_RESERVE_TIMEOUT", 4)),
+            plan=self.RESERVE_PLAN, pick=self.RESERVE_PLAN_PICK, gate=self.RESERVE_PLAN_GATE,
+            margin=float(os.environ.get("PRISM_SWAP_MARGIN", 0.2)))) if self.RESERVE else None
         self.CROT_TABLE = self.CROT_P = self.CROT_NP = None
         if self.LVF_COST_AWARE or self.EVICTION in ("loss", "value") or self.RESERVE:
             root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
@@ -582,20 +592,66 @@ class SimpleGlobalPolicy(GlobalPolicy):
             logger.info(f"RESERVATION: {model} on GPU {gpu_id}: {frm} -> {to} ({why})")
             self.dlog.note("reservation", model, gpu=gpu_id, frm=frm, to=to, why=why)
 
-    def _reservation_step(self, model_queues, model_instance_state_dict, gpu_available_memory):
+    def _c_rot(self, name: str) -> float:
+        return rotation_cost(self.model_weights_info[name]["model_size"], self.CROT_TABLE)
+
+    def _victim_loss(self, name: str, queue: Optional[ModelQueueTracker], now: float) -> float:
+        """A14.7: requests an eviction costs: its waiting requests (sent back to the queue) + the requests expected
+        while it would be swapped back in (arrival rate x C_rot). Running requests finish (no preemption, D68)."""
+        return (len(queue.waiting_reqs) if queue else 0) + self._arrival_rate(queue, now) * self._c_rot(name)
+
+    def _reservation_step(self, model_queues, model_instance_state_dict, gpu_available_memory,
+                          gpu_to_active_instances=None, taken=()):
+        """A14.5/A14.7: one step of the reservation state machine. Returns the A14.7 planned evictions
+        [(instance, gpu, reason)] (always [] for A14.5, which evicts idle models in _reservation_evictions)."""
         now = time.time()
         pending = {m for (m, _) in self.pending_activations}
         waiters = {}
         for name, queue in model_queues.items():
             insts = model_instance_state_dict.get(name, [])
             has_w = bool(queue.waiting_reqs)
+            wait = self._oldest_wait(queue, now) if has_w else 0.0
+            value = ((len(queue.waiting_reqs) + self._arrival_rate(queue, now) * self._c_rot(name))
+                     * (1 + wait / self.SWAP_AGING_S)) if self.RESERVE_PLAN_GATE else 0.0
             waiters[name] = sizeaware.Waiter(
-                name=name, need_gb=self._activation_need_gb(name, queue),
-                c_rot=rotation_cost(self.model_weights_info[name]["model_size"], self.CROT_TABLE),
-                oldest_wait=self._oldest_wait(queue, now) if has_w else 0.0, has_waiting=has_w,
+                name=name, need_gb=self._activation_need_gb(name, queue), c_rot=self._c_rot(name),
+                oldest_wait=wait, has_waiting=has_w,
                 active=any(i.state == ModelState.ACTIVE for i in insts),
-                activating=name in pending or any(i.state == ModelState.ACTIVATING for i in insts))
-        self._log_reservation(self.reservation.step(now, dict(gpu_available_memory), waiters))
+                activating=name in pending or any(i.state == ModelState.ACTIVATING for i in insts),
+                value=value)
+        if not self.RESERVE_PLAN:
+            self._log_reservation(self.reservation.step(now, dict(gpu_available_memory), waiters))
+            return []
+
+        by_key = {(i.model_name, i.instance_idx): i for insts in model_instance_state_dict.values() for i in insts}
+        taken = set(taken)
+
+        def leaving(incoming):  # counted instances not yet gone (INACTIVE: its memory is measured free)
+            return sum(gb for k, gb in incoming.items()
+                       if k in by_key and by_key[k].state != ModelState.INACTIVE)
+
+        def planner(gpu_id, w, counted_elsewhere):
+            already, cands = {}, []
+            for key, inst in by_key.items():
+                if gpu_id not in inst.gpu_ids or key in counted_elsewhere:
+                    continue
+                gb = self._model_memory(inst.model_name, 0)
+                if inst.state == ModelState.DEACTIVATING or (key in taken and inst.state == ModelState.ACTIVE):
+                    already[key] = gb  # being freed and not counted by another reservation
+                elif (inst.state == ModelState.ACTIVE and inst.model_name != w.name
+                      and self._resident_long_enough(inst.model_name, now)):
+                    cands.append((key, gb, self._victim_loss(inst.model_name, model_queues.get(inst.model_name), now)))
+            return sizeaware.plan_victims(cands, w.need_gb, gpu_available_memory.get(gpu_id, 0.0), already)
+
+        self._log_reservation(self.reservation.step(now, dict(gpu_available_memory), waiters, planner, leaving))
+        for gpu_id, model, plan, granted in self.reservation.plans:
+            self.dlog.note("reservation_plan", model, gpu=gpu_id, granted=granted, feasible=plan is not None,
+                           victims=[k[0] for k in plan.victims] if plan else None,
+                           target_gb=round(plan.target_gb, 2) if plan else None,
+                           counted_gb=round(sum(plan.incoming.values()), 2) if plan else None,
+                           loss=round(plan.loss, 3) if plan else None, value=round(waiters[model].value, 3))
+        return [(by_key[k], gpu_id, f"planned reservation for {holder}")
+                for gpu_id, k, holder in self.reservation.to_evict]
 
     def _reservation_evictions(self, model_queues, gpu_to_active_instances, taken, gpu_available_memory):
         """A14.5 with the idle policy: evict at once the idle models (no waiting or running requests, resident at least
@@ -1535,8 +1591,10 @@ class SimpleGlobalPolicy(GlobalPolicy):
         sorted_inactive_models.sort(key=lambda m: 0 if self._reserved(m, now) else 1)
 
         sorted_clusters = self._prepare_gpu_clusters(gpu_available_memory)
+        planned_evictions = []
         if self.RESERVE:
-            self._reservation_step(model_queues, model_instance_state_dict, gpu_available_memory)
+            planned_evictions = self._reservation_step(model_queues, model_instance_state_dict, gpu_available_memory,
+                                                       gpu_to_active_instances, idle_instance_keys)
             holders = self._reservation_holders()
             sorted_inactive_models.sort(key=lambda m: m not in holders)
         else:
@@ -1592,7 +1650,9 @@ class SimpleGlobalPolicy(GlobalPolicy):
             )
         else:
             evictions = []
-            if self.RESERVE and self.RESERVE_EVICT_IDLE:
+            if self.RESERVE_PLAN:  # A14.7: the set chosen when the reservation was granted, evicted in this cycle
+                evictions = planned_evictions
+            elif self.RESERVE and self.RESERVE_EVICT_IDLE:
                 evictions = self._reservation_evictions(model_queues, gpu_to_active_instances, idle_instance_keys,
                                                         gpu_available_memory)
         for victim, gpu_id, reason, *own in evictions:

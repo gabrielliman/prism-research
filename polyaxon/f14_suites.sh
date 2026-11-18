@@ -12,6 +12,11 @@
 #   A0.2_A1_R2   the same, k_F = 2
 #   A0.4_BF      A0.4 + A14.6 best-fit victim set
 #   A9.2_BF      A9.2 + A14.6
+#   A0.2_A1_RP2  A0.2_A1 + A14.7 planned reservation (D75): only for a starving model (oldest wait >= 2 x Ĉ_rot), victim
+#                set by best fit among all residents (busy too) picked before reserving and evicted at once; the first
+#                starving model with a set gets it
+#   A0.2_A1_RP2T the same, only the most starving model is tried
+#   A0.2_A1_RP2G A0.2_A1_RP2 + value gate (aged value of the model > 1.2 x the set's loss, as A0.4)
 # (A0.4 + A14.5 was cut by D70: hold-by-default already gives A0.4 most of the reservation.)
 # D70: rep 1 of every workload first; rep 2 only for the arms that matter after rep 1 (F14_ARMS selects them).
 # Writes polyaxon/configs/f14_camp_<W>_r<rep>_suite.tsv and the queue polyaxon/configs/f14_camp_queue_r<rep>.tsv.
@@ -31,6 +36,9 @@ declare -A ENV=(
   [A0.2_A1_R2]="PRISM_IDLE_THRESHOLD=10 $A1 PRISM_RESERVE=1 PRISM_RESERVE_KF=2 $CROT"
   [A0.4_BF]="PRISM_EVICTION=throughput $NOHR $A1 PRISM_VICTIM_BESTFIT=1 $CROT"
   [A9.2_BF]="PRISM_EVICTION=lvf PRISM_LVF_COST_AWARE=1 $NOHR $A1 $S3 PRISM_VICTIM_BESTFIT=1 $CROT"
+  [A0.2_A1_RP2]="PRISM_IDLE_THRESHOLD=10 $A1 PRISM_RESERVE=1 PRISM_RESERVE_KF=2 PRISM_RESERVE_PLAN=1 $CROT"
+  [A0.2_A1_RP2T]="PRISM_IDLE_THRESHOLD=10 $A1 PRISM_RESERVE=1 PRISM_RESERVE_KF=2 PRISM_RESERVE_PLAN=1 PRISM_RESERVE_PLAN_PICK=top $CROT"
+  [A0.2_A1_RP2G]="PRISM_IDLE_THRESHOLD=10 $A1 PRISM_RESERVE=1 PRISM_RESERVE_KF=2 PRISM_RESERVE_PLAN=1 PRISM_RESERVE_PLAN_GATE=1 $CROT"
 )
 read -r -a ARMS <<< "${F14_ARMS:-A0.2_A1 A0.4 A9.2 A2.1 A0.2_A1_R0 A0.2_A1_R2 A0.4_BF A9.2_BF}"
 # workload -> step and rate
