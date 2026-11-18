@@ -28,6 +28,8 @@ PDFs: `referencias/pdf/` (R no nome do arquivo; não versionados, `referencias/f
 | R16 | VTC — Fairness in Serving LLMs (OSDI'24) | D65/D66: estratégia 4 (limite de fome) e alvo de justiça por serviço medido |
 | R17 | DRF (NSDI'11) | D65: visão de justiça por recurso (fração de GB·s × fração de requisições) |
 | R18 | Elastic KV Cache (arXiv 2608.23658) | D63 (a): reservar na ativação a memória além dos pesos medida por modelo |
+| R19 | Kubernetes, Pod Priority and Preemption (documentação) | A14.7 (D74 item 4): vítimas escolhidas antes de reservar; término gracioso; nó nomeado |
+| R20 | Borg (EuroSys'15) | A14.7: viabilidade conta os residentes despejáveis; menor perda; vítimas terminam o que executam |
 
 ## R1 — Prism: Unleashing GPU Sharing for Cost-Efficient Multi-LLM Serving
 
@@ -368,3 +370,42 @@ Sivashanmugam (Amazon Web Services), arXiv 2608.23658 (v1, 2026-08-24): <https:/
   quantidade medida por modelo (lá, por um passo de perfil; aqui, pela ativação real nas execuções secas, O7), e
   subestimá-la derruba o servidor (o K1 do O4). Diferença declarada: lá a reserva é dimensionada uma vez por motor; aqui
   ela entra na checagem de ativação de cada modelo, que divide a GPU com outros.
+
+## R19 — Kubernetes: Pod Priority and Preemption (documentação oficial)
+
+<https://kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/> (fonte lida:
+`content/en/docs/concepts/scheduling-eviction/pod-priority-preemption.md` do repositório `kubernetes/website`, ramo `main`,
+2026-11-18). Documentação de sistema, não artigo revisado.
+
+- **Verificado (seções "Preemption", "User exposed information", "Graceful termination of preemption victims",
+  "Inter-Pod affinity on lower-priority Pods", "Interactions between Pod priority and quality of service"):**
+  "Preemption logic tries to find a Node where removal of one or more Pods with lower priority than P would enable P to be
+  scheduled on that Node. If such a Node is found, one or more lower priority Pods get evicted from the Node"; um nó só é
+  considerado se a resposta a "If all the Pods with lower priority than the pending Pod are removed from the Node, can the
+  pending Pod be scheduled on the Node?" for sim; "If the pending Pod can be scheduled by removing fewer than all
+  lower-priority Pods, then only a portion of the lower-priority Pods are removed"; o campo `nominatedNodeName` "helps the
+  scheduler track resources reserved for Pod P"; "After victim Pods are preempted, they get their graceful termination
+  period [...] In the meantime, the scheduler keeps scheduling other pending Pods"; a preempção "attempts to choose a set
+  of targets with the lowest priority".
+- **Por que foi adicionada:** sustenta a A14.7 (reserva planejada, D74 item 4): o conjunto de vítimas é escolhido
+  **antes** de reservar, e só se ele existir (nó viável); as vítimas são despejadas de uma vez, com término gracioso (aqui:
+  sem preempção, o lote em execução termina, D68); a reserva é a memória do modelo nomeado, e os outros continuam sendo
+  escalonados no que sobra. Diferença declarada: lá a vítima é escolhida pela prioridade estática do pod; aqui pela perda
+  estimada (fila + taxa × Ĉ_rot), e o modelo reservado não tem prioridade fixa, só a espera (fome).
+
+## R20 — Large-scale cluster management at Google with Borg
+
+Verma, Pedrosa, Korupolu, Oppenheimer, Tune e Wilkes, EuroSys 2015. <https://research.google.com/pubs/archive/43438.pdf>
+
+- **Verificado (PDF, §2.3 e §3.2):** §3.2: na checagem de viabilidade, o escalonador acha máquinas com "enough
+  'available' resources – which includes resources assigned to lower-priority tasks that can be evicted"; a pontuação é
+  "mostly driven by built-in criteria such as minimizing the number and priority of preempted tasks"; "If the machine
+  selected by the scoring phase doesn't have enough available resources to fit the new task, Borg preempts (kills)
+  lower-priority tasks [...] until it does. We add the preempted tasks to the scheduler's pending queue, rather than
+  migrate or hibernate them". §2.3: as tarefas podem ser avisadas por SIGTERM antes do SIGKILL "so they have time to
+  clean up, save state, finish any currently-executing requests, and decline new ones".
+- **Por que foi adicionada:** sustenta a A14.7: a viabilidade conta a memória dos residentes ocupados que podem sair (não
+  só a livre e a dos ociosos, como na A14.5); escolhe-se o conjunto de vítimas que menos perde; as vítimas terminam as
+  requisições em execução e as que esperavam voltam à fila (o nosso `evict_waiting_requests`, sem preempção, D68).
+  Diferença declarada: o Borg mata as vítimas em ordem de prioridade até caber; aqui o conjunto é escolhido por
+  enumeração exata (A14.6, R15) e despejado inteiro no mesmo ciclo.
