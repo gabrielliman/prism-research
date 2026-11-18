@@ -38,6 +38,12 @@ elif [ "${1:-}" = f615 ]; then  # F6.15 confirmation (polyaxon/f6_15_suites.sh):
     F4_RAW=/mnt/scratch/scheduler/prism-raw/F6/f615 F4_VAL=reports/data/F06/f615/validador F4_TIMEOUT=28800 \
     F4_MAX_WORKERS=0  # D50: no worker budget; 3 jobs max (F4_MAX_ACTIVE)
   log=reports/data/F06/f615/driver.log
+elif [ "${1:-}" = f14d76 ]; then  # F14 D76 campaign (F14_TAG=D76 polyaxon/f14_suites.sh): 7 levels per job, ~4-5 h
+  mkdir -p reports/data/F14/d76/validador
+  export F4_QUEUE=polyaxon/configs/f14_camp_D76_queue_r1.tsv F4_STATE=reports/data/F14/d76/jobs.tsv \
+    F4_RAW=/mnt/scratch/scheduler/prism-raw/F14/d76 F4_VAL=reports/data/F14/d76/validador F4_TIMEOUT=25200 \
+    F4_MAX_WORKERS=20  # D72: one 15-model H job at a time
+  log=reports/data/F14/d76/driver.log
 fi
 setsid nohup /mnt/scratch/scheduler/opt-env/bin/python polyaxon/f4_driver.py >> "$log" 2>&1 < /dev/null &
 echo "driver pid $! (log $log)"

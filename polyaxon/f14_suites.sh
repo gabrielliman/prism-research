@@ -53,8 +53,10 @@ declare -A STEP=([unif]=ovl_h_unif [g09]=ovl_h_g09 [g21]=ovl_h_g21 [p09]=ovl_h_p
 # D74: F14_RATE = total rate of the H workloads (default 4 req/s); C10 scales with it (0.2 req/s per model at 4). A
 # rate other than 4 tags the files and job suffixes with "R<rate>" (f14_camp_R2_<w>_r<rep>_suite.tsv, f14r2-<w>-r<rep>).
 HRATE=${F14_RATE:-4}
-TAG=""
-if [ "$HRATE" != 4 ]; then TAG="R${HRATE}"; fi
+# D76: F14_TAG names a new campaign (e.g. D76 -> f14_camp_D76_<w>_r1_suite.tsv, jobs f14d76-<w>-r1) so the suites of
+# earlier campaigns with the same rep number are not overwritten
+TAG="${F14_TAG:-}"
+if [ "$HRATE" != 4 ]; then TAG="${TAG}R${HRATE}"; fi
 declare -A RATE=([C10]=$(python3 -c "print(round(0.2 * $HRATE / 4, 4))"))
 ORDER=(g09 g21 real g09b unif p09 p21 C10)  # the 32B-heavy ones first (the starvation case)
 queue="$HERE/configs/f14_camp${TAG:+_$TAG}_queue_r${REP}.tsv"
