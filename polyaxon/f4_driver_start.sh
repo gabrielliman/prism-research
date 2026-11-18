@@ -50,6 +50,12 @@ elif [ "${1:-}" = f14n32 ]; then  # F14 no-32B exploratory campaign (D77): 4 wor
     F4_RAW=/mnt/scratch/scheduler/prism-raw/F14/n32 F4_VAL=reports/data/F14/n32/validador F4_TIMEOUT=25200 \
     F4_MAX_WORKERS=20  # D72: one 14/15-model H job at a time
   log=reports/data/F14/n32/driver.log
+elif [ "${1:-}" = f14n32v2 ]; then  # D78: A14.8 v2 on the 3 overloaded no-32B workloads (one job, 3 levels)
+  mkdir -p reports/data/F14/n32/validador
+  export F4_QUEUE=polyaxon/configs/f14_camp_N32v2_queue.tsv F4_STATE=reports/data/F14/n32/jobs_v2.tsv \
+    F4_RAW=/mnt/scratch/scheduler/prism-raw/F14/n32 F4_VAL=reports/data/F14/n32/validador F4_TIMEOUT=10800 \
+    F4_MAX_WORKERS=20
+  log=reports/data/F14/n32/driver_v2.log
 fi
 setsid nohup /mnt/scratch/scheduler/opt-env/bin/python polyaxon/f4_driver.py >> "$log" 2>&1 < /dev/null &
 echo "driver pid $! (log $log)"

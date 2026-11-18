@@ -1,0 +1,2 @@
+# F14 D78 v2 arm on the no-32B workloads: suffix<TAB>suite
+f14n32v2-r1	polyaxon/configs/f14_camp_N32v2_suite.tsv

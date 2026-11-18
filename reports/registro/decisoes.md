@@ -1196,3 +1196,25 @@ Pergunta: como as políticas se comportam numa configuração "mais fácil", ain
 5. **Ordem:** roda antes da campanha da D76 (a sessão que a preparou espera). Suítes
    `F14_TAG=N32 F14_REP=1 F14_WORKLOADS="g09 real unif p09" F14_EXTRA_ENV="PRISM_H_WORKLOADS=polyaxon/configs/h_workloads_no32b.json" F14_ARMS="A0.2_A1 A0.4 A2.1_S6k2 A14.3_S6k2 A9.2_S6k2 A14.2_S6k2 A14.8_S5" polyaxon/f14_suites.sh`;
    driver `bash polyaxon/f4_driver_start.sh f14n32`, jobs `f14n32-<carga>-r1`, estado `reports/data/F14/n32/jobs.tsv`.
+
+## D78 — A14.8 v2: o modelo com fome segura a GPU até a troca forçada ser possível; vítimas com 10 s de residência (2026-11-18, Gabriel: "1 yes", "2 both")
+
+Contexto: no smoke `0ea0a529` (H-unif, 15 modelos), a A14.8 v1 deixou o 32B com fome de t≈80 s (σ 5,8) até t=201 s
+(σ 16,5): a troca forçada só aceitava vítimas residentes há ≥ 20 s (`PRISM_SWAP_MIN_RESIDENCY`), e as trocas comuns dos
+outros modelos mantinham os residentes mais novos que isso (em t=100 s faltavam 49 GB e só 7 GB podiam ser liberados).
+
+1. **A14.8 v2** (`simple_global.py`; mesmo braço `A14.8_S5`, mesmas variáveis; testes `StarvationAwareSwap`, 10):
+   ciclo de vida explícito por modelo com fome (`StarveState`, `SimpleGlobalPolicy.starve`):
+   - **HEAD**: σ ≥ S e a troca forçada ainda não é possível → o modelo segura a sua necessidade numa GPU (fica
+     primeiro na ordem de ativação; os outros só ativam além dela) e nenhuma troca comum nova começa nessa GPU (a
+     reserva da cabeça da fila do EASY backfilling, R15);
+   - **PROMOTED**: a troca forçada aconteceu (vítimas saindo, Swap hold);
+   - sai quando o modelo fica ativo, a fila esvazia, ou a reserva da troca acaba sem ativação (limite de 120 s);
+     notas `starving_head`, `starving_swap`, `starving_end` no `decisions.jsonl`.
+   - Vítimas da troca forçada: residentes há ≥ `PRISM_MIN_RESIDENCY` (A1.3, 10 s); as trocas comuns continuam com 20 s.
+2. **Onde roda:** a v2 substitui a v1 na campanha da D76 (com o 32B; mesmo braço, sem custo extra); e roda como braço a
+   mais nas 3 cargas sobrecarregadas sem o 32B (uniforme, grandes populares 0,9, pequenos populares 0,9; a popularidade
+   real sem o 32B não sobrecarrega, D77): job `f14n32v2-r1`, suíte `polyaxon/configs/f14_camp_N32v2_suite.tsv`. Os
+   níveis `A14.8_S5` dos jobs `f14n32-*-r1` ficam como "A14.8 v1".
+3. **Antes:** smoke `polyaxon/configs/f14_a148v2_smoke_suite.tsv` (a mesma linha do smoke da v1), conferido com
+   `polyaxon/f14_d75_smoke_check.py`: a troca forçada tem de acontecer perto de σ ≈ 5.
