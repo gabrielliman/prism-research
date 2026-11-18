@@ -373,6 +373,19 @@ class StarvationAwareSwap(_Env):
         self.assertEqual(e.state, sg.StarveState.SERVING)
         self.assertAlmostEqual(e.protect_until - now, 5 * 6.644, delta=1.0)  # S × Ĉ_rot(8B)
 
+    def test_head_is_not_blocked_by_a_later_holder(self):
+        # D79 fix (smoke cb15e9e0, t = 75-125 s): the 32B is the starving head and goes first; a 14B holds 35.5 GB for an
+        # older ordinary swap and is placed after it. The head's forced swap must count all 40 GB free (not 40 - 35.5),
+        # so two 8Bs are enough and it fires in this cycle
+        sizes = {**self.SIZES, "y14": "14B"}
+        p = _policy("throughput", 40.0, sizes, PRISM_SWAP_STARVE_S="5", **self.CROT)
+        now = time.time()
+        p._reserve("y14", now - 10)
+        p.starve = {"x32": sg.Starve(sg.StarveState.HEAD, 0)}
+        dea, act = _run(p, {**self.spec(), "y14": (False, 3, 20.0)}, now=now)
+        self.assertEqual(sorted(dea), ["a8", "b8"])
+        self.assertEqual(p.starve["x32"].state, sg.StarveState.PROMOTED)
+
     def test_hrrn_aging_scales_with_own_swap_time(self):
         p = _policy("throughput", 40.0, self.SIZES, PRISM_SWAP_AGING="hrrn", **self.CROT)
         queues, _ = _state(time.time(), {"x32": (False, 1, 112.43)})

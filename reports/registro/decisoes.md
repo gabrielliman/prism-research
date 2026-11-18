@@ -1239,3 +1239,11 @@ outros modelos mantinham os residentes mais novos que isso (em t=100 s faltavam 
    iguais). Revalidado: 3/3 VALIDA. As suítes novas usam um nome por linha (`f14_camp_N32v3_suite.tsv`).
 4. **Ordem:** smoke da v3 (`f14_a148v3_smoke_suite.tsv`; troca forçada perto de σ ≈ 5 e nenhum modelo em SERVING
    tirado por troca forçada) → job `f14n32v3-r1` (driver `f14n32v3`) → campanha com o 32B (`f14d76`).
+5. **Adendo (smoke da v3 `cb15e9e0`, 1/1 VALIDA):** o quantum funciona: o 32B, ativo em t=135 s, ficou SERVING até
+   t=201 s (fim do quantum) e só então foi tirado; nenhuma troca forçada tirou um modelo protegido. Mas a troca forçada
+   do 32B demorou 50 s (cabeça em t=75 s, σ 5,4; troca em t=125 s, σ 9,8) por um bloqueio mútuo de retenções: um 14B
+   tinha uma reserva de troca comum desde t=65 s (35,5 GB); a cabeça vinha antes na ordem de ativação (o 14B não podia
+   usar a memória), mas a viabilidade da troca forçada descontava a retenção do 14B, como se ele viesse antes.
+   **Correção** (`simple_global.py`): a troca de um modelo só desconta as retenções dos modelos colocados ANTES dele na
+   ordem de ativação (`hold_ahead`); teste `test_head_is_not_blocked_by_a_later_holder` (falha sem a correção). Os casos
+   da P18 continuam iguais (quem vem depois de quem retém continua vendo a retenção). Novo smoke antes do job da v3.

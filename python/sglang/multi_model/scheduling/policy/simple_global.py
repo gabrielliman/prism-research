@@ -726,6 +726,7 @@ class SimpleGlobalPolicy(GlobalPolicy):
         gpu_available_memory: Dict[int, float],
         swap_hold: Optional[Dict[int, float]] = None,
         own_hold: Optional[Dict[str, Tuple[int, float]]] = None,
+        hold_ahead: Optional[Dict[str, Dict[int, float]]] = None,
     ) -> List[Tuple[ModelInstanceState, int, str]]:
         """Swaps by tokens/s per GB (PRISM_EVICTION=throughput). For each inactive model with requests that did
         not fit (highest aged demand first), pick on one GPU the active models with the lowest tokens/s per GB
@@ -790,9 +791,12 @@ class SimpleGlobalPolicy(GlobalPolicy):
                     cands = [c for c in cands if c[4]]  # ordinary swap: only victims resident ≥ SWAP_MIN_RESIDENCY
                 else:
                     cands = [c for c in cands if c[3].model_name not in serving]  # v3: within its quantum
-                held_by_others = swap_hold.get(gpu_id, 0.0)
-                if model_name in own_hold and own_hold[model_name][0] == gpu_id:
-                    held_by_others -= own_hold[model_name][1]
+                if hold_ahead is not None and model_name in hold_ahead:  # D79: only holds placed before it
+                    held_by_others = hold_ahead[model_name].get(gpu_id, 0.0)
+                else:
+                    held_by_others = swap_hold.get(gpu_id, 0.0)
+                    if model_name in own_hold and own_hold[model_name][0] == gpu_id:
+                        held_by_others -= own_hold[model_name][1]
                 free_here = gpu_available_memory.get(gpu_id, 0.0) - held_by_others
                 missing, freed, lost, picked = need - free_here, 0.0, 0.0, []
                 if missing <= 0:
@@ -1700,7 +1704,11 @@ class SimpleGlobalPolicy(GlobalPolicy):
         # whoever fits first (PRISM_HOLD_SWAP, default on; 0 = the previous behaviour)
         swap_hold: Dict[int, float] = defaultdict(float)
         own_hold: Dict[str, Tuple[int, float]] = {}  # holder -> (gpu, GB it holds)
+        # D79 fix: the holds of the models placed BEFORE each model (a model's swap must not count the hold of a model
+        # placed after it: the starving head, placed first, otherwise waited for an older ordinary swap target's hold)
+        hold_ahead: Dict[str, Dict[int, float]] = {}
         for model_name in sorted_inactive_models:
+            hold_ahead[model_name] = dict(swap_hold)
             model_memory_required = self._activation_need_gb(model_name, model_queues.get(model_name))
             is_holder = model_name in holders
             view = {g: v - swap_hold[g] - (self.reservation.held_gb(g) if self.RESERVE and not is_holder else 0.0)
@@ -1737,7 +1745,7 @@ class SimpleGlobalPolicy(GlobalPolicy):
             # P18: a swap sees the free memory minus what other swap targets hold, as the activation loop did
             evictions = self._throughput_swaps(
                 swap_for, model_queues, gpu_to_active_instances, idle_instance_keys, gpu_available_memory,
-                swap_hold=swap_hold, own_hold=own_hold,
+                swap_hold=swap_hold, own_hold=own_hold, hold_ahead=hold_ahead,
             )
             preempt = self.SWAP_PREEMPT
         elif self.EVICTION in ("edf", "lvf", "loss"):
