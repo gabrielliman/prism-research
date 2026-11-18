@@ -58,7 +58,9 @@ HRATE=${F14_RATE:-4}
 TAG="${F14_TAG:-}"
 if [ "$HRATE" != 4 ]; then TAG="${TAG}R${HRATE}"; fi
 declare -A RATE=([C10]=$(python3 -c "print(round(0.2 * $HRATE / 4, 4))"))
-ORDER=(g09 g21 real g09b unif p09 p21 C10)  # the 32B-heavy ones first (the starvation case)
+# D77: F14_WORKLOADS picks a subset (e.g. "g09 real unif p09"); F14_EXTRA_ENV is appended to every arm (e.g.
+# PRISM_H_WORKLOADS=polyaxon/configs/h_workloads_no32b.json for the 14-model mix without the 32B)
+read -r -a ORDER <<< "${F14_WORKLOADS:-g09 g21 real g09b unif p09 p21 C10}"  # the 32B-heavy ones first (the starvation case)
 queue="$HERE/configs/f14_camp${TAG:+_$TAG}_queue_r${REP}.tsv"
 echo "# F14 joint campaign rep $REP (polyaxon/f14_suites.sh; D66/D67/D70): suffix<TAB>suite" > "$queue"
 k=0
@@ -69,7 +71,7 @@ for w in "${ORDER[@]}"; do
     echo "# F14 joint campaign (2026-11-11, D66/D67/D69/D70), workload $w rep $REP: ${n} arms interleaved, order rotated by $s"
     for ((i = 0; i < n; i++)); do
       a=${ARMS[$(( (s + i) % n ))]}
-      echo -e "${a}\tPRISM_STEPS=${STEP[$w]} PRISM_OVL_RATES=${RATE[$w]:-$HRATE} ${ENV[$a]}"
+      echo -e "${a}\tPRISM_STEPS=${STEP[$w]} PRISM_OVL_RATES=${RATE[$w]:-$HRATE} ${ENV[$a]}${F14_EXTRA_ENV:+ $F14_EXTRA_ENV}"
     done
   } > "$f"
   echo -e "f14${TAG,,}-${w,,}-r${REP}\tpolyaxon/configs/$(basename "$f")" >> "$queue"

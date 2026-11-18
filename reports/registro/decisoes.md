@@ -1174,3 +1174,25 @@ precisa de troca já nasce perdida; o S6 (`k_R` × Ĉ_rot, previsto na F14.8) s�
 3. **Campanha aprovada** (proposta da D75): 1 repetição, 8 cargas, um job H por vez (D72), 7 braços intercalados:
    Idle eviction 10 s, Throughput swap (com P18), EDF / A14.3 / Residency-aware VLT / A14.2 em S6 `k_R`=2, A14.8 S=5.
    `k_R` 1 e 4 depois, só nas cargas com fome. Antes: smoke `f14_d75_smoke_suite.tsv` (4 braços, H-unif, 180 s + 60 s).
+
+## D77 — Campanha exploratória sem o 32B, antes da campanha da D76 (2026-11-18, Gabriel)
+
+Pergunta: como as políticas se comportam numa configuração "mais fácil", ainda sobrecarregada, sem o modelo de 32B.
+
+1. **Mistura:** a `mix15p` sem o Qwen2.5-32B (14 modelos, `model_1`..`model_14` iguais aos da `mix15p`): 104 GB de pesos,
+   necessidade de ativação ~215 GB (pesos + KV de 4 requisições: 1B 10,2, 3B 13,9, 7B 22,2, 8B 22,9, 14B 35,5 GB) contra
+   ~98 GB livres para modelos (~3 GB de contexto CUDA por worker): 2,2× (com o 32B, 3,0×). Cabem 4–6 modelos de uma vez,
+   então toda carga força trocas.
+2. **Cargas (4):** uniforme, grandes populares 0,9, pequenos populares 0,9 e popularidade real (LMSYS, a fração do 32B
+   redistribuída). Fora, por decisão do Gabriel: os extremos (2,1), as rajadas e o controle de tamanhos (C10). Mesmos
+   tamanhos de requisição (Azure LLM), 4 req/s no total, 600 s + 300 s, 1 repetição.
+   `polyaxon/configs/h_workloads_no32b.json`, gerado por `polyaxon/f14_no32b_workloads.py` (mesmos nomes de passo,
+   selecionado por `PRISM_H_WORKLOADS`).
+3. **Braços:** os 7 da D76 (Idle eviction 10 s, Throughput swap, EDF, EDF with swap-time slack, Residency-aware VLT,
+   Size-aware residency-aware VLT em S6 `k_R`=2, Starvation-aware Throughput swap S=5).
+4. **Referências dedicadas reutilizadas** (`latencia_ded.json` das cargas de 15 modelos), sem nova medição; limitação
+   declarada: a taxa de cada modelo muda sem o 32B (ex.: o 14B vai de 14% para 28% das requisições em grandes populares
+   0,9), e as colunas de TPOT relativas ao P95 dedicado usam a referência medida com a taxa antiga.
+5. **Ordem:** roda antes da campanha da D76 (a sessão que a preparou espera). Suítes
+   `F14_TAG=N32 F14_REP=1 F14_WORKLOADS="g09 real unif p09" F14_EXTRA_ENV="PRISM_H_WORKLOADS=polyaxon/configs/h_workloads_no32b.json" F14_ARMS="A0.2_A1 A0.4 A2.1_S6k2 A14.3_S6k2 A9.2_S6k2 A14.2_S6k2 A14.8_S5" polyaxon/f14_suites.sh`;
+   driver `bash polyaxon/f4_driver_start.sh f14n32`, jobs `f14n32-<carga>-r1`, estado `reports/data/F14/n32/jobs.tsv`.
