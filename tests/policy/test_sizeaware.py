@@ -299,7 +299,7 @@ class StarvationAwareSwap(_Env):
         p, (dea, act) = self._go(PRISM_SWAP_STARVE_S="5")
         self.assertEqual(sorted(dea), ["a8", "b8"])  # two 8Bs free the missing ~30 GB with the least loss
         self.assertTrue(p._reserved("x32", time.time()))
-        self.assertEqual(p.starve, {"x32": (sg.StarveState.PROMOTED, 0)})
+        self.assertEqual((p.starve["x32"].state, p.starve["x32"].gpu), (sg.StarveState.PROMOTED, 0))
 
     def test_not_yet_starving(self):
         self.assertEqual(self._go(self.spec(wait32=30.0), PRISM_SWAP_STARVE_S="5")[1], ([], []))  # 30 < 5 × 11.2
@@ -312,7 +312,7 @@ class StarvationAwareSwap(_Env):
     def test_one_starving_swap_per_gpu(self):
         # a starving 14B's swap is already filling the GPU: the 32B waits for it instead of evicting more
         p = _policy("throughput", 40.0, {**self.SIZES, "y14": "14B"}, PRISM_SWAP_STARVE_S="5", **self.CROT)
-        p.starve = {"y14": (sg.StarveState.PROMOTED, 0)}
+        p.starve = {"y14": sg.Starve(sg.StarveState.PROMOTED, 0, promoted_at=time.time() - 5)}
         p._reserve("y14", time.time() - 5)
         self.assertEqual(_run(p, {**self.spec(), "y14": (False, 1, 200.0)})[0], [])
 
@@ -328,16 +328,50 @@ class StarvationAwareSwap(_Env):
         p = _policy("throughput", 40.0, sizes, PRISM_SWAP_STARVE_S="5", **self.CROT)
         spec = self.spec()
         self.assertEqual(_run(p, spec, age=5.0), ([], []))
-        self.assertEqual(p.starve, {"x32": (sg.StarveState.HEAD, 0)})
+        self.assertEqual((p.starve["x32"].state, p.starve["x32"].gpu), (sg.StarveState.HEAD, 0))
         self.assertEqual(_run(p, {**spec, "e1": (False, 1, 1.0)}, age=5.0), ([], []))
         self.assertEqual(sorted(_run(p, spec, age=15.0)[0]), ["a8", "b8"])  # residents now ≥ 10 s: forced swap
-        self.assertEqual(p.starve["x32"][0], sg.StarveState.PROMOTED)
+        self.assertEqual(p.starve["x32"].state, sg.StarveState.PROMOTED)
 
     def test_without_the_head_the_1b_takes_the_memory(self):
         # control for the test above: with S off nothing holds, and the 1B is activated
         sizes = {**self.SIZES, "e1": "1B"}
         p = _policy("throughput", 40.0, sizes, **self.CROT)
         self.assertEqual(_run(p, {**self.spec(), "e1": (False, 1, 1.0)}, age=5.0)[1], ["e1"])
+
+    def _serving(self, promoted_ago, protect_left, wait_a):
+        # a8 was brought in by a forced swap promoted_ago s ago; its oldest request waited wait_a s
+        p = _policy("throughput", 40.0, self.SIZES, PRISM_SWAP_STARVE_S="5", **self.CROT)
+        now = time.time()
+        p.starve = {"a8": sg.Starve(sg.StarveState.SERVING, 0, promoted_at=now - promoted_ago,
+                                    protect_until=now + protect_left)}
+        return p, _run(p, self.spec(wait_a=wait_a), now=now)
+
+    def test_serving_model_is_not_a_forced_swap_victim(self):
+        # v3 (D79): a8's request from before its promotion is still queued and its quantum runs 30 s more
+        p, (dea, _) = self._serving(promoted_ago=30.0, protect_left=30.0, wait_a=31.0)
+        self.assertEqual(sorted(dea), ["b8", "c8"])
+        self.assertEqual(p.starve["a8"].state, sg.StarveState.SERVING)
+
+    def test_serving_ends_when_its_queue_is_served(self):
+        # only requests that arrived after the promotion are left: the protection ends, a8 is a victim again
+        p, (dea, _) = self._serving(promoted_ago=30.0, protect_left=30.0, wait_a=1.0)
+        self.assertNotIn("a8", p.starve)
+        self.assertIn("a8", dea)
+
+    def test_serving_ends_when_the_quantum_is_over(self):
+        p, (dea, _) = self._serving(promoted_ago=60.0, protect_left=-1.0, wait_a=31.0)
+        self.assertNotIn("a8", p.starve)
+        self.assertIn("a8", dea)
+
+    def test_promoted_becomes_serving_when_active(self):
+        p = _policy("throughput", 40.0, self.SIZES, PRISM_SWAP_STARVE_S="5", **self.CROT)
+        now = time.time()
+        p.starve = {"a8": sg.Starve(sg.StarveState.PROMOTED, 0, promoted_at=now - 20)}
+        _run(p, self.spec(), now=now)  # a8 is active in this state
+        e = p.starve["a8"]
+        self.assertEqual(e.state, sg.StarveState.SERVING)
+        self.assertAlmostEqual(e.protect_until - now, 5 * 6.644, delta=1.0)  # S × Ĉ_rot(8B)
 
     def test_hrrn_aging_scales_with_own_swap_time(self):
         p = _policy("throughput", 40.0, self.SIZES, PRISM_SWAP_AGING="hrrn", **self.CROT)

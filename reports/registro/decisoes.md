@@ -1218,3 +1218,24 @@ outros modelos mantinham os residentes mais novos que isso (em t=100 s faltavam 
    níveis `A14.8_S5` dos jobs `f14n32-*-r1` ficam como "A14.8 v1".
 3. **Antes:** smoke `polyaxon/configs/f14_a148v2_smoke_suite.tsv` (a mesma linha do smoke da v1), conferido com
    `polyaxon/f14_d75_smoke_check.py`: a troca forçada tem de acontecer perto de σ ≈ 5.
+
+## D79 — A14.8 v3: quantum de proteção para quem entrou por troca forçada; correção do relógio dos logs com linhas de suíte de mesmo nome (2026-11-18, Gabriel: "b")
+
+1. **Smoke da v2** (`caa3e3be`, H-unif com 15 modelos, 1/1 VALIDA): a troca forçada do 32B saiu 11–25 s depois de ele
+   entrar em fome (σ 6,2–7,6; v1: σ 16,5), mas as trocas forçadas passaram a tirar umas às outras: o 32B foi tirado 20 s
+   depois de carregar por um 8B com fome e voltou depois tirando 11 modelos. Causa: quem entra por troca forçada só tem
+   a residência mínima de 10 s.
+2. **A14.8 v3** (`simple_global.py`, braço `A14.8_S5`, mesmas variáveis; testes `StarvationAwareSwap`, 14): novo estado
+   `SERVING` (PROMOTED → ativo → SERVING): o modelo não é vítima de trocas forçadas até atender as requisições que
+   esperavam quando ele foi promovido, no máximo `S × Ĉ_rot(m)` depois de ativar (o quantum de execução dos
+   escalonadores com envelhecimento); sai também se deixar de estar ativo. Notas `starving_serving`, `starving_end`
+   (motivo). Trocas comuns continuam como na v2. Substitui a v2 na campanha com o 32B (D76/D78).
+3. **Job da v2 sem o 32B** (`f14n32v2-r1`, `3dea03a4`): os 3 níveis saíram INVALIDA_SISTEMA por V12 com `no_fit` 0, mas
+   os logs têm 520 recusas de ativação no g09. Causa: as 3 linhas da suíte tinham o mesmo nome (`A14.8_S5`), então
+   dividiram a pasta do braço e o `environment.txt` ficou com o início da última linha; `extract_ovl.utc_offset_h` deu
+   9 h em vez de 8 e todos os eventos caíram 3600 s depois da janela. **Correção** (`extract_ovl.py`): com várias linhas
+   de passos diferentes na mesma pasta, usa a linha `start ... steps: <passo>` do `run.log` e só os logs desse passo;
+   pastas com um passo (todos os jobs anteriores) não mudam (revalidados `f14n32-unif-r1` e `f14p-unif-r2`: vereditos
+   iguais). Revalidado: 3/3 VALIDA. As suítes novas usam um nome por linha (`f14_camp_N32v3_suite.tsv`).
+4. **Ordem:** smoke da v3 (`f14_a148v3_smoke_suite.tsv`; troca forçada perto de σ ≈ 5 e nenhum modelo em SERVING
+   tirado por troca forçada) → job `f14n32v3-r1` (driver `f14n32v3`) → campanha com o 32B (`f14d76`).
