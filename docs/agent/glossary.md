@@ -64,6 +64,8 @@ The reports are in Portuguese. Common words: *sobrecarga* = overload, *ociosidad
 | Residency-aware VLT | A9.2 | `PRISM_EVICTION=lvf PRISM_LVF_COST_AWARE=1` |
 | Memory reservation with backfilling ("Reservation k=…") | A14.5 | `PRISM_RESERVE=1 PRISM_RESERVE_KF=k` |
 | Best-fit victims | A14.6 | `PRISM_VICTIM_BESTFIT=1` |
+| EDF with swap-time slack | A14.3 | `PRISM_EVICTION=edf PRISM_EDF_COST_AWARE=1` |
+| Size-aware residency-aware VLT | A14.2 | A9.2 + `PRISM_LVF_SIZE_AWARE=1` |
 | Deadline-based policies (family) | A2, A9 | — |
 
 ## IDs used across reports

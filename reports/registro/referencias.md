@@ -28,6 +28,7 @@ PDFs: `referencias/pdf/` (R no nome do arquivo; não versionados, `referencias/f
 | R16 | VTC — Fairness in Serving LLMs (OSDI'24) | D65/D66: estratégia 4 (limite de fome) e alvo de justiça por serviço medido |
 | R17 | DRF (NSDI'11) | D65: visão de justiça por recurso (fração de GB·s × fração de requisições) |
 | R18 | Elastic KV Cache (arXiv 2608.23658) | D63 (a): reservar na ativação a memória além dos pesos medida por modelo |
+| R19 | HRRN — Highest Response Ratio Next (Brinch Hansen, SOSP 1971; Ruschitzka 1977) | D75 item 5: envelhecimento da Throughput swap pela razão espera / custo próprio (proposta A14.7) |
 
 ## R1 — Prism: Unleashing GPU Sharing for Cost-Efficient Multi-LLM Serving
 
@@ -368,3 +369,18 @@ Sivashanmugam (Amazon Web Services), arXiv 2608.23658 (v1, 2026-08-24): <https:/
   quantidade medida por modelo (lá, por um passo de perfil; aqui, pela ativação real nas execuções secas, O7), e
   subestimá-la derruba o servidor (o K1 do O4). Diferença declarada: lá a reserva é dimensionada uma vez por motor; aqui
   ela entra na checagem de ativação de cada modelo, que divide a GPU com outros.
+
+## R19 — Highest Response Ratio Next (HRRN)
+
+Per Brinch Hansen, "Short-term scheduling in multiprogramming systems", 3rd ACM SOSP, 1971 (DOI 10.1145/850614.850633);
+análise formal em M. Ruschitzka, relatório técnico da Rutgers, 1977.
+
+- **Verificado (fontes secundárias; o texto original não foi lido):** o HRRN é uma modificação do *shortest job next*
+  para evitar a fome: em vez do trabalho mais curto, roda o de maior razão de resposta, `(espera + serviço) / serviço`
+  (Ruschitzka: "tempo no sistema" ÷ "necessidade de serviço"); como a razão cresce com a espera, um trabalho longo que
+  espera acaba sendo o próximo. Fontes: Wikipedia "Highest response ratio next" (cita Stallings, *Operating Systems*,
+  4ª ed.) e o resumo do relatório de Ruschitzka (Rutgers).
+- **Por que foi adicionada:** base da proposta A14.7 (D75 item 5): a fome de um modelo medida em múltiplos do custo de
+  trazê-lo (`espera / Ĉ_rot(m)`), e o valor da troca crescendo com ela. Diferença declarada: no HRRN o "serviço" é o tempo
+  de execução do trabalho; aqui é o tempo de troca do modelo, e a razão multiplica a demanda em vez de ordenar sozinha.
+- Leitura pendente: o artigo original (cópia digitalizada no aminer.org) antes de citar a fórmula como dele.

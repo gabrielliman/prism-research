@@ -269,11 +269,19 @@ class SimpleGlobalPolicy(GlobalPolicy):
                              "for the models they rotate in already)")
         if self.VICTIM_BESTFIT and self.EVICTION not in ("throughput", "lvf"):
             raise ValueError("PRISM_VICTIM_BESTFIT=1 is implemented for PRISM_EVICTION=throughput|lvf")
+        # F14 (D75): A14.3 EDF slack with the model's own measured swap time; A14.2 rotation only if the gain beats
+        # the sum of the victims' costs (least-cost victim set)
+        self.EDF_COST_AWARE = os.environ.get("PRISM_EDF_COST_AWARE", "0") == "1"
+        self.LVF_SIZE_AWARE = os.environ.get("PRISM_LVF_SIZE_AWARE", "0") == "1"
+        if self.EDF_COST_AWARE and self.EVICTION != "edf":
+            raise ValueError("PRISM_EDF_COST_AWARE=1 (A14.3) needs PRISM_EVICTION=edf")
+        if self.LVF_SIZE_AWARE and not (self.EVICTION == "lvf" and self.LVF_COST_AWARE):
+            raise ValueError("PRISM_LVF_SIZE_AWARE=1 (A14.2) needs PRISM_EVICTION=lvf PRISM_LVF_COST_AWARE=1")
         self.reservation = sizeaware.MemoryReservation(sizeaware.ResParams(
             k_f=float(os.environ.get("PRISM_RESERVE_KF", 0)),
             timeout_factor=float(os.environ.get("PRISM_RESERVE_TIMEOUT", 4)))) if self.RESERVE else None
         self.CROT_TABLE = self.CROT_P = self.CROT_NP = None
-        if self.LVF_COST_AWARE or self.EVICTION in ("loss", "value") or self.RESERVE:
+        if self.LVF_COST_AWARE or self.EVICTION in ("loss", "value") or self.RESERVE or self.EDF_COST_AWARE:
             root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
                 os.path.dirname(os.path.abspath(__file__)))))))
             path = os.environ.get("PRISM_CROT_FILE", os.path.join(root, "reports", "registro", "c_rot.json"))
@@ -283,7 +291,7 @@ class SimpleGlobalPolicy(GlobalPolicy):
             self.CROT_P = load_rotation_table(path, True)
             self.CROT_NP = load_rotation_table(path, False)
             if self.CROT_TABLE is None:
-                raise FileNotFoundError(f"PRISM_LVF_COST_AWARE=1 / PRISM_EVICTION=loss|value / PRISM_RESERVE=1 need the swap-cost table {path} (F5.0a)")
+                raise FileNotFoundError(f"PRISM_LVF_COST_AWARE=1 / PRISM_EDF_COST_AWARE=1 / PRISM_EVICTION=loss|value / PRISM_RESERVE=1 need the swap-cost table {path} (F5.0a)")
         for removed in ("PRISM_SWAP_DRAIN", "PRISM_SWAP_DRAIN_TIMEOUT"):
             if os.environ.get(removed, "0") not in ("", "0"):
                 # an old suite would otherwise run a different configuration without noticing
@@ -629,12 +637,20 @@ class SimpleGlobalPolicy(GlobalPolicy):
         gpu_to_active_instances: Dict[int, List[ModelInstanceState]],
         taken: Set[Tuple[str, int]],
         gpu_available_memory: Dict[int, float],
+        swap_hold: Optional[Dict[int, float]] = None,
+        own_hold: Optional[Dict[str, Tuple[int, float]]] = None,
     ) -> List[Tuple[ModelInstanceState, int, str]]:
         """Swaps by tokens/s per GB (PRISM_EVICTION=throughput). For each inactive model with requests that did
         not fit (highest aged demand first), pick on one GPU the active models with the lowest tokens/s per GB
         until enough memory would be free, and evict them if the waiting model's aged demand beats their
         tokens/s by SWAP_MARGIN. Sorting by density keeps small models that serve little but occupy little.
+        P18: the free memory a swap counts on excludes what other swap targets hold (swap_hold minus the model's own
+        hold, own_hold), and a swap needs at least one victim: a model that did not fit only because of another
+        model's hold waits, without a reservation of its own (before, it got a victimless reservation and, placed
+        first next cycle, took the memory held for the other model).
         Returns (instance, gpu_id, reason)."""
+        swap_hold = swap_hold or {}
+        own_hold = own_hold or {}
         now = time.time()
         candidates: Dict[int, list] = defaultdict(list)  # gpu_id -> [(density, tput, mem, instance)]
         for gpu_id, insts in gpu_to_active_instances.items():
@@ -660,7 +676,13 @@ class SimpleGlobalPolicy(GlobalPolicy):
             need = self._activation_need_gb(model_name, model_queues.get(model_name))
             best = None
             for gpu_id, cands in candidates.items():
-                missing, freed, lost, picked = need - gpu_available_memory.get(gpu_id, 0.0), 0.0, 0.0, []
+                held_by_others = swap_hold.get(gpu_id, 0.0)
+                if model_name in own_hold and own_hold[model_name][0] == gpu_id:
+                    held_by_others -= own_hold[model_name][1]
+                free_here = gpu_available_memory.get(gpu_id, 0.0) - held_by_others
+                missing, freed, lost, picked = need - free_here, 0.0, 0.0, []
+                if missing <= 0:
+                    continue  # fits once the memory held for others is counted: nothing to evict, nothing to reserve
                 if self.VICTIM_BESTFIT:  # A14.6: the set that frees enough losing the fewest tokens/s
                     keys = sizeaware.best_fit_victims([(i, c[2], c[1]) for i, c in enumerate(cands)], missing)
                     picked = [cands[i] for i in keys] if keys is not None else []
@@ -674,7 +696,7 @@ class SimpleGlobalPolicy(GlobalPolicy):
                         picked.append(c)
                         freed += c[2]
                         lost += c[1]
-                if freed >= missing and demand[model_name] > (1 + self.SWAP_MARGIN) * lost:
+                if picked and freed >= missing and demand[model_name] > (1 + self.SWAP_MARGIN) * lost:
                     if best is None or lost < best[1]:
                         best = (gpu_id, lost, picked)
             if best is None:
@@ -1300,7 +1322,7 @@ class SimpleGlobalPolicy(GlobalPolicy):
                                        blocked_keys, gpu_available_memory, now)
         if self.EVICTION == "edf":
             params = deadline.Params(floor=self.EDF_FLOOR, budget=self.EDF_BUDGET, min_residency=self.MIN_RESIDENCY,
-                                     hold=self.HOLD_SWAP)
+                                     hold=self.HOLD_SWAP, edf_cost_aware=self.EDF_COST_AWARE)
             dec = deadline.edf_select(snap, params)
         elif self.EVICTION == "loss":
             params = deadline.Params(budget=self.EDF_BUDGET, min_residency=self.MIN_RESIDENCY, theta=self.LOSS_THETA,
@@ -1312,7 +1334,7 @@ class SimpleGlobalPolicy(GlobalPolicy):
                                      cost_aware=self.LVF_COST_AWARE, margin=self.LVF_MARGIN,
                                      preempt=self.SWAP_PREEMPT, preempt_per_swap=self.LVF_PREEMPT == "per_swap",
                                      preempt_lambda=self.LVF_PREEMPT_LAMBDA, predictive=self.LVF_PREDICTIVE,
-                                     best_fit=self.VICTIM_BESTFIT, hold=self.HOLD_SWAP)
+                                     best_fit=self.VICTIM_BESTFIT, hold=self.HOLD_SWAP, size_aware=self.LVF_SIZE_AWARE)
             dec = deadline.lvf_select(snap, params)
         self.dlog.policy(self.EVICTION, dec.scores, in_flight=snap.in_flight, rotated_for=dec.rotated_for)
         for name in dec.rotated_for:
@@ -1530,9 +1552,11 @@ class SimpleGlobalPolicy(GlobalPolicy):
             key=lambda model_name: model_violation_stats[model_name][1],
             reverse=True
         )
-        # A model that victims were evicted for (throughput swap) gets the freed memory first.
+        # A model that victims were evicted for (throughput swap) gets the freed memory first; among them, the oldest
+        # reservation first (P18: a later reservation must not jump ahead and take the memory freed for an earlier one)
         now = time.time()
-        sorted_inactive_models.sort(key=lambda m: 0 if self._reserved(m, now) else 1)
+        sorted_inactive_models.sort(
+            key=lambda m: (0, self.swap_reservation_start.get(m, now)) if self._reserved(m, now) else (1, 0.0))
 
         sorted_clusters = self._prepare_gpu_clusters(gpu_available_memory)
         if self.RESERVE:
@@ -1549,6 +1573,7 @@ class SimpleGlobalPolicy(GlobalPolicy):
         # after it see the free memory minus its need, so the memory freed for it accumulates instead of going to
         # whoever fits first (PRISM_HOLD_SWAP, default on; 0 = the previous behaviour)
         swap_hold: Dict[int, float] = defaultdict(float)
+        own_hold: Dict[str, Tuple[int, float]] = {}  # holder -> (gpu, GB it holds)
         for model_name in sorted_inactive_models:
             model_memory_required = self._activation_need_gb(model_name, model_queues.get(model_name))
             is_holder = model_name in holders
@@ -1564,6 +1589,7 @@ class SimpleGlobalPolicy(GlobalPolicy):
             elif self.HOLD_SWAP and self._reserved(model_name, now):
                 g = max(gpu_available_memory, key=lambda x: gpu_available_memory[x] - swap_hold[x])
                 swap_hold[g] += model_memory_required
+                own_hold[model_name] = (g, model_memory_required)
                 self.dlog.note("hold", model_name, gpu=g, need_gb=model_memory_required,
                                available_gb=gpu_available_memory[g])
 
@@ -1580,8 +1606,10 @@ class SimpleGlobalPolicy(GlobalPolicy):
             swap_for = unplaced_models
             if self.EVICTION == "value":  # A10.1: only models with a request that can still meet its deadline
                 swap_for = [m for m in unplaced_models if self._has_viable(m, model_queues.get(m), time.time())]
+            # P18: a swap sees the free memory minus what other swap targets hold, as the activation loop did
             evictions = self._throughput_swaps(
-                swap_for, model_queues, gpu_to_active_instances, idle_instance_keys, gpu_available_memory
+                swap_for, model_queues, gpu_to_active_instances, idle_instance_keys, gpu_available_memory,
+                swap_hold=swap_hold, own_hold=own_hold,
             )
             preempt = self.SWAP_PREEMPT
         elif self.EVICTION in ("edf", "lvf", "loss"):

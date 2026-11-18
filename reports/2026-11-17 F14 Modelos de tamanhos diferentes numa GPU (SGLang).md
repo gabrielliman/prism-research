@@ -1,5 +1,15 @@
 # F14 — Modelos de tamanhos diferentes numa GPU: fome por tamanho e adaptações ao tamanho, SGLang (2026-11-17)
 
+## Errata (2026-11-18, D75)
+
+- **Throughput swap e o 32B (seção 6, conclusão 2):** a frase "raramente escolhe trazer o 32B" está errada. Nos logs
+  (`f14p-unif-r2`, braço A0.4) o 32B foi alvo de 28 das 49 trocas; ele passa fome porque a Swap hold vazava (P18 em
+  `reports/erros.md`): modelos bloqueados só pela retenção ganhavam uma reserva sem vítimas e tomavam a memória retida
+  para o 32B. Os números da Throughput swap nesta fase medem esse defeito, corrigido em 2026-11-18.
+- **Políticas *deadline-based* (seções 6 e 7.2):** rodaram com o prazo S3 `k_A`=5, menor que o tempo de troca medido de
+  1B e 3B (3 e 4,2 s contra 5,4 e 5,8 s), e sem as adaptações A14.2/A14.3 previstas. A queda delas não é conclusiva; a
+  nova rodada usa o prazo S6 com a tabela da F14 e as adaptações (D75).
+
 ## Resumo
 
 - Numa H200 com 15 modelos de 1B a 32B (pesos 1,18× a memória), o **Idle eviction 10 s** (A0.2+A1) tem o

@@ -120,6 +120,12 @@ Leia `PLANO_AGENTE.md` antes de começar. Regras principais:
 - [ ] F14.8 Triagem, 2 rep.: cada adaptação pareada com a versão sem adaptação, A0.2+A1 e A0.4; S3 `k_A`=5, S6 `k_R` ∈ {1, 2, 4}; smoke antes
 - [ ] F14.9 Confirmação, 5 rep., do que passar
 - [ ] F14.10 Relatório F14; [HUMANO] ordem das fases seguintes
+- [ ] F14.11 Revisão da F14 (D75, 2026-11-18)
+  - [x] P18 (Swap hold da Throughput swap vazava) corrigido + testes; errata no relatório e na apresentação da F14
+  - [x] A14.3 EDF with swap-time slack e A14.2 Size-aware residency-aware VLT construídas + testes; prazo S6 com a tabela da F14 no cliente (`PRISM_CROT_FILE`); braços S6 em `f14_suites.sh`
+  - [ ] [HUMANO] desenho da A14.7 (Throughput swap ciente da fome: HRRN + limite de fome S; = reserva planejada sobre a Throughput swap)
+  - [ ] Implementar a A14.7 + testes; smoke (P18 + A14.2/A14.3/A14.7)
+  - [ ] [HUMANO] campanha: braços, níveis `k_R`, cargas; depois relatório
 
 ## F12 — Redução do custo da troca (A13) · gate [HUMANO] · depois da F14 (ordem revista no gate da F14)
 - [ ] F12.1 Decomposição do custo da troca nos dados da F6.15 e da F14 (`swap_cost.py`), por política e tamanho; ordem de ataque

@@ -32,7 +32,17 @@ declare -A ENV=(
   [A0.4_BF]="PRISM_EVICTION=throughput $NOHR $A1 PRISM_VICTIM_BESTFIT=1 $CROT"
   [A9.2_BF]="PRISM_EVICTION=lvf PRISM_LVF_COST_AWARE=1 $NOHR $A1 $S3 PRISM_VICTIM_BESTFIT=1 $CROT"
 )
-read -r -a ARMS <<< "${F14_ARMS:-A0.2_A1 A0.4 A9.2 A2.1 A0.2_A1_R0 A0.2_A1_R2 A0.4_BF A9.2_BF}"
+# D75: the deadline-based arms with the swap-time deadline S6 (k_R × Ĉ_rot of the F14 table, PRISM_CROT_FILE, also used
+# by the client) at k_R ∈ {1, 2, 4}: EDF, EDF with swap-time slack (A14.3), Residency-aware VLT, Size-aware
+# residency-aware VLT (A14.2). E.g. F14_ARMS="A0.2_A1 A0.4 A2.1_S6k2 A14.3_S6k2 A9.2_S6k2 A14.2_S6k2".
+for k in 1 2 4; do
+  S6="PRISM_OVL_SLO_SPEC=S6:kR=$k,kD=5"
+  ENV[A2.1_S6k$k]="PRISM_EVICTION=edf $NOHR $A1 $S6 $CROT"
+  ENV[A14.3_S6k$k]="PRISM_EVICTION=edf PRISM_EDF_COST_AWARE=1 $NOHR $A1 $S6 $CROT"
+  ENV[A9.2_S6k$k]="PRISM_EVICTION=lvf PRISM_LVF_COST_AWARE=1 $NOHR $A1 $S6 $CROT"
+  ENV[A14.2_S6k$k]="PRISM_EVICTION=lvf PRISM_LVF_COST_AWARE=1 PRISM_LVF_SIZE_AWARE=1 $NOHR $A1 $S6 $CROT"
+done
+read -r -a ARMS <<<"${F14_ARMS:-A0.2_A1 A0.4 A9.2 A2.1 A0.2_A1_R0 A0.2_A1_R2 A0.4_BF A9.2_BF}"
 # workload -> step and rate
 declare -A STEP=([unif]=ovl_h_unif [g09]=ovl_h_g09 [g21]=ovl_h_g21 [p09]=ovl_h_p09 [p21]=ovl_h_p21 [real]=ovl_h_real
                  [g09b]=ovl_h_g09b [C10]=ovl_sizes)

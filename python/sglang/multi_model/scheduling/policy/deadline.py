@@ -35,6 +35,15 @@ the snapshot, so tests/policy/ checks the decisions on hand-built states (sectio
                                              its running requests, which restart from the prompt)
               m rotates in only if G_m > K_v + margin for every victim taken; victims in increasing K_v per GB freed
               (GreedyDual-Size: evict the one cheapest to bring back per unit of size), then active longest.
+  edf_select with Params.edf_cost_aware: A14.3 "EDF with the real swap cost" (F14, D75). The slack of an inactive
+              model that does not fit in the free memory of any GPU uses its own measured swap time Ĉ_rot(m) instead of
+              Ĉ_at(m) (it cannot start before a rotation), so requests a swap cannot save count as lost; and a victim v
+              is taken only if its earliest viable deadline stays later than the incoming model's after it waits its
+              own Ĉ_rot(v) to come back (urgency_if_evicted).
+  lvf_select with Params.size_aware: A14.2 "size-aware residency-aware lag" (F14, D75; needs cost_aware): a rotation
+              needs G_m > Σ K_v + margin over the whole victim set (not G_m > K_v for each victim), and the set is
+              the least-cost one that frees enough (exact best fit, A14.6), so a large model that evicts several
+              small ones has to compensate all of them.
   lvf_select with Params.preempt_per_swap: A9.4 (F6.16, D52/D53; reference R10 Shepherd). As A9.2 with the costs
               of a swap without preemption, plus a per-swap choice: for each rotation, saved = waiting requests of the
               incoming model that meet their TTFT deadline only if it starts after the preempting swap time
@@ -125,6 +134,8 @@ class Params:
     theta: float = 0.0  # A3.1 (PRISM_LOSS_THETA)
     best_fit: bool = False  # A14.6: victims = min-loss set that frees enough (PRISM_VICTIM_BESTFIT)
     hold: bool = True  # D69: a reserved model that does not fit holds its need (PRISM_HOLD_SWAP)
+    edf_cost_aware: bool = False  # A14.3: EDF slack with the model's own Ĉ_rot (PRISM_EDF_COST_AWARE)
+    size_aware: bool = False  # A14.2: gain must beat the sum of the victims' costs (PRISM_LVF_SIZE_AWARE)
 
 
 @dataclasses.dataclass
@@ -141,10 +152,20 @@ def _prefill(tokens, snap):
     return snap.prefill_a + snap.prefill_b * tokens if tokens else 0.0
 
 
-def request_slacks(m: ModelSnap, snap: Snapshot) -> List[float]:
+def start_delay(m: ModelSnap, snap: Snapshot, p: Optional["Params"] = None) -> float:
+    """Time before m can start serving: 0 if active; Ĉ_at(m) if inactive. A14.3 (p.edf_cost_aware): Ĉ_rot(m),
+    the measured swap time, if m does not fit in the free memory of any GPU now (it needs a rotation)."""
+    if m.active:
+        return 0.0
+    if p is not None and p.edf_cost_aware and m.need_gb > max(snap.gpu_free.values(), default=0.0):
+        return m.c_rot
+    return m.c_at
+
+
+def request_slacks(m: ModelSnap, snap: Snapshot, p: Optional["Params"] = None) -> List[float]:
     """Slack of each waiting request of m with a deadline, in queue order (requests served one after the other)."""
     out, ahead = [], 0.0
-    base = 0.0 if m.active else m.c_at
+    base = start_delay(m, snap, p)
     for r in m.waiting:
         own = _prefill(r.prompt_len, snap)
         if r.slo is not None:
@@ -155,9 +176,16 @@ def request_slacks(m: ModelSnap, snap: Snapshot) -> List[float]:
 
 def urgency(m: ModelSnap, snap: Snapshot, p: Params) -> Tuple[float, int, int]:
     """(u_m, viable requests, lost requests): u_m = min slack over the viable ones (+inf if none)."""
-    sl = request_slacks(m, snap)
+    sl = request_slacks(m, snap, p)
     viable = [s for s in sl if s >= p.floor]
     return (min(viable) if viable else INF), len(viable), len(sl) - len(viable)
+
+
+def urgency_if_evicted(v: ModelSnap, snap: Snapshot, p: Params) -> float:
+    """A14.3: urgency of an active v if it is evicted now: its viable waiting requests wait Ĉ_rot(v) more for it to
+    come back (+inf if it has none)."""
+    sl = [s for s in request_slacks(v, snap, p) if s >= p.floor]
+    return (min(sl) - v.c_rot) if sl else INF
 
 
 def vlt(m: ModelSnap, snap: Snapshot, p: Params) -> float:
@@ -225,10 +253,11 @@ def _place(order: List[ModelSnap], free: Dict[int, float], dec: Decision, hold: 
 
 
 def _rotate(m: ModelSnap, free: Dict[int, float], victims_by_gpu: Dict[int, List[ModelSnap]], kind: str,
-            dec: Decision, loss=None) -> bool:
+            dec: Decision, loss=None, max_total: float = INF) -> bool:
     """Evict, on one GPU, the first victims of the (already ordered) candidate lists until m fits; the GPU needing the
     fewest victims wins. With loss (A14.6, a function of a victim), the victims on each GPU are instead the set that
-    frees enough with the least total loss (sizeaware.best_fit_victims) and the GPU with the least loss wins.
+    frees enough with the least total loss (sizeaware.best_fit_victims) and the GPU with the least loss wins; with
+    max_total (A14.2), only a set whose total loss is below it counts.
     Returns whether m got room."""
     best = None
     for g, cands in victims_by_gpu.items():
@@ -238,7 +267,7 @@ def _rotate(m: ModelSnap, free: Dict[int, float], victims_by_gpu: Dict[int, List
             if keys:
                 picked = [cands[i] for i in keys]
                 total = sum(max(0.0, loss(v)) for v in picked)
-                if best is None or total < best[2]:
+                if total < max_total and (best is None or total < best[2]):
                     best = (g, picked, total)
             continue
         freed, picked = free.get(g, 0.0), []
@@ -302,7 +331,9 @@ def edf_select(snap: Snapshot, p: Params) -> Decision:
             dec.unplaced.append(m.name)
             continue
         um = urg[m.name]
-        if um < INF:  # viable: anyone whose earliest viable deadline is later
+        if um < INF and p.edf_cost_aware:  # A14.3: anyone still later than m after waiting its own swap to return
+            allowed = {g: [v for v in vs if urgency_if_evicted(v, snap, p) > um] for g, vs in victims_by_gpu.items()}
+        elif um < INF:  # viable: anyone whose earliest viable deadline is later
             allowed = {g: [v for v in vs if urg.get(v.name, INF) > um] for g, vs in victims_by_gpu.items()}
         else:  # only lost requests: only models with nothing to do
             allowed = {g: [v for v in vs if not v.waiting and not v.running] for g, vs in victims_by_gpu.items()}
@@ -380,8 +411,11 @@ def _lvf_cost_aware(snap: Snapshot, p: Params) -> Decision:
             continue
         allowed = {gpu: [v for v in vs if cost[v.name] + p.margin < g] for gpu, vs in victims_by_gpu.items()}
         n_before = len(dec.victims)
+        # A14.2: the set must cost less in total than the gain (a 32B that evicts four small models must compensate
+        # the lag of all of them, not of each one), and it is always the least-cost set (exact best fit)
         if not _rotate(m, free, allowed, "lvf", dec,  # same reason text as A9.1 (extract_ovl.py)
-                       loss=(lambda v: cost[v.name]) if p.best_fit else None):
+                       loss=(lambda v: cost[v.name]) if (p.best_fit or p.size_aware) else None,
+                       max_total=(g - p.margin) if p.size_aware else INF):
             dec.unplaced.append(m.name)
             continue
         if p.preempt_per_swap:

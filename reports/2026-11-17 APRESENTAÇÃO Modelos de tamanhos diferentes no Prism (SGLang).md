@@ -4,6 +4,10 @@ Uma GPU H200 servindo 15 modelos de 1B a 32B parâmetros, com memória para só 
 quando os modelos têm tamanhos diferentes, as políticas de troca continuam funcionando, ou algum modelo fica sem
 atendimento? E o que muda se a política passar a levar o tamanho em conta?
 
+> **Errata (2026-11-18):** os resultados da *Throughput swap* para o 32B medem um defeito da Swap hold (P18, já
+> corrigido), não a escolha do 32B; as políticas *deadline-based* rodaram com prazo menor que o tempo de troca dos
+> modelos pequenos e sem as adaptações A14.2/A14.3. Ver D75 e a errata do relatório da F14.
+
 ---
 
 ## 1. O problema: tirar um modelo já não garante lugar para outro

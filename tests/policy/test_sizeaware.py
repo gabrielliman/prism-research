@@ -253,6 +253,30 @@ class HoldForSwapTarget(_Env):
         self.assertEqual(_run(p, self.SPEC)[1][0], "x32")  # 80 GB: the 32B first, the 1B also fits after it
 
 
+class HoldDoesNotLeak(_Env):
+    """P18 (F14 A0.4 logs): a model blocked only by the 32B's hold got a victimless swap reservation and, placed
+    first in the next cycle, took the memory held for the 32B."""
+    SIZES = HoldForSwapTarget.SIZES
+
+    def test_blocked_model_gets_no_reservation(self):
+        p = _policy("throughput", 40.0, self.SIZES)
+        p._reserve("x32", time.time())
+        dea, act = _run(p, HoldForSwapTarget.SPEC)
+        self.assertEqual((dea, act), ([], []))
+        self.assertFalse(p._reserved("e1", time.time()))
+
+    def test_older_reservation_keeps_the_memory(self):
+        # the 1B comes first in the queue order and also holds a (later) reservation: the 32B's is older, so the
+        # 32B still goes first and the 1B may not take the memory being freed for it
+        # e1's requests are past their 7 s SLO and x32's are not, so by violation rate e1 would go first
+        spec = {"e1": (False, 3, 60.0), "b3": (True, 2, 1.0), "x32": (False, 1, 3.0)}
+        p = _policy("throughput", 40.0, self.SIZES)
+        now = time.time()
+        p._reserve("x32", now - 60)
+        p._reserve("e1", now - 1)
+        self.assertEqual(_run(p, spec)[1], [])
+
+
 class HoldInDeadlinePlace(unittest.TestCase):
     def test_reserved_model_holds_in_place(self):
         from sglang.multi_model.scheduling.policy import deadline as dl

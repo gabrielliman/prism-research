@@ -53,6 +53,7 @@ commits are in `f3-cargas`) and `f3-cargas` was renamed `scheduling-research`. O
    **Policy names are always in English** (Gabriel, 2026-11-18), in reports, presentations, tables, figures and
    scripts, even inside Portuguese prose: use the canonical names in `docs/agent/glossary.md` ("Policy names"),
    never Portuguese translations ("despejo por ociosidade", "troca por vazão", "prazo com residência").
+   Applies to new documents (and the F14 ones, already renamed); reports before F14 keep their wording.
 8. **Never relax an acceptance criterion yourself.** The mission plan is `PLANO_AGENTE.md`, tracked in
    `TODO.md`. A phase starts only after the previous phase's gate is APROVADO (by Gabriel, the user).
    Decisions are logged in `reports/registro/decisoes.md`.
