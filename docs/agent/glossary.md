@@ -66,6 +66,7 @@ The reports are in Portuguese. Common words: *sobrecarga* = overload, *ociosidad
 | Best-fit victims | A14.6 | `PRISM_VICTIM_BESTFIT=1` |
 | EDF with swap-time slack | A14.3 | `PRISM_EVICTION=edf PRISM_EDF_COST_AWARE=1` |
 | Size-aware residency-aware VLT | A14.2 | A9.2 + `PRISM_LVF_SIZE_AWARE=1` |
+| Starvation-aware Throughput swap | A14.8 | A0.4 + `PRISM_SWAP_AGING=hrrn PRISM_SWAP_STARVE_S=S` |
 | Deadline-based policies (family) | A2, A9 | — |
 
 ## IDs used across reports

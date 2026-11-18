@@ -240,6 +240,16 @@ class SimpleGlobalPolicy(GlobalPolicy):
         self.SWAP_MARGIN = float(os.environ.get("PRISM_SWAP_MARGIN", 0.2))
         self.SWAP_MIN_RESIDENCY = float(os.environ.get("PRISM_SWAP_MIN_RESIDENCY", 20))
         self.SWAP_AGING_S = float(os.environ.get("PRISM_SWAP_AGING_S", 30))
+        # A14.8 (F14, D75/D76) starvation-aware Throughput swap. PRISM_SWAP_AGING: fixed (before: demand × (1 + wait /
+        # PRISM_SWAP_AGING_S)) or hrrn (demand × (1 + wait / Ĉ_rot(m)): the response ratio of HRRN, R21, with the model's
+        # own swap time as its service). PRISM_SWAP_STARVE_S = S > 0: a waiting model whose oldest request has waited
+        # ≥ S × Ĉ_rot(m) is starving and its swap skips the throughput margin (least-loss victims, other starving models
+        # excluded, one starving swap in flight per GPU, the one starving longest first; EASY backfilling's head
+        # reservation, R15). 0 = off.
+        self.SWAP_AGING = os.environ.get("PRISM_SWAP_AGING", "fixed")
+        assert self.SWAP_AGING in ("fixed", "hrrn"), self.SWAP_AGING
+        self.SWAP_STARVE_S = float(os.environ.get("PRISM_SWAP_STARVE_S", 0))
+        self.starve_inflight: Dict[str, int] = {}  # starving model -> GPU its swap is filling (while reserved)
         self.SWAP_PREEMPT = os.environ.get("PRISM_SWAP_PREEMPT", "0") == "1"
         # A9.2 (F6, 2026-11-09): residency-aware lag (policy/deadline.py _lvf_cost_aware), only with PRISM_EVICTION=lvf.
         # Ĉ_rot by weights from the F5.0a measurement (PRISM_CROT_FILE, default reports/registro/c_rot.json), with or
@@ -281,7 +291,10 @@ class SimpleGlobalPolicy(GlobalPolicy):
             k_f=float(os.environ.get("PRISM_RESERVE_KF", 0)),
             timeout_factor=float(os.environ.get("PRISM_RESERVE_TIMEOUT", 4)))) if self.RESERVE else None
         self.CROT_TABLE = self.CROT_P = self.CROT_NP = None
-        if self.LVF_COST_AWARE or self.EVICTION in ("loss", "value") or self.RESERVE or self.EDF_COST_AWARE:
+        if (self.SWAP_AGING == "hrrn" or self.SWAP_STARVE_S > 0) and self.EVICTION not in ("throughput", "value"):
+            raise ValueError("PRISM_SWAP_AGING=hrrn / PRISM_SWAP_STARVE_S (A14.8) need PRISM_EVICTION=throughput")
+        if (self.LVF_COST_AWARE or self.EVICTION in ("loss", "value") or self.RESERVE or self.EDF_COST_AWARE
+                or self.SWAP_AGING == "hrrn" or self.SWAP_STARVE_S > 0):
             root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
                 os.path.dirname(os.path.abspath(__file__)))))))
             path = os.environ.get("PRISM_CROT_FILE", os.path.join(root, "reports", "registro", "c_rot.json"))
@@ -544,11 +557,23 @@ class SimpleGlobalPolicy(GlobalPolicy):
         info = self.model_weights_info[model_name]
         return info["model_size"] + info["cell_size"] * tokens / (1 << 30)
 
-    def _aged_demand(self, queue: ModelQueueTracker, now: float) -> float:
+    def _aged_demand(self, queue: ModelQueueTracker, now: float, name: Optional[str] = None) -> float:
         """Token demand (tokens/s) of a waiting model: its queued tokens served over DEMAND_WINDOW, aged by its
-        oldest request's wait (so a starved model eventually wins)."""
+        oldest request's wait (so a starved model eventually wins): over SWAP_AGING_S (fixed) or, A14.8 hrrn, over
+        the model's own swap time Ĉ_rot (the wait counted in its own swaps)."""
         backlog = sum((r.prompt_len or 0) + (r.output_len or 0) for r in queue.waiting_reqs)
-        return backlog / self.DEMAND_WINDOW * (1 + self._oldest_wait(queue, now) / self.SWAP_AGING_S)
+        scale = self._c_rot_of(name) if self.SWAP_AGING == "hrrn" and name is not None else self.SWAP_AGING_S
+        return backlog / self.DEMAND_WINDOW * (1 + self._oldest_wait(queue, now) / scale)
+
+    def _c_rot_of(self, name: str) -> float:
+        """Ĉ_rot(m) from the swap-cost table (PRISM_CROT_FILE)."""
+        return rotation_cost(self.model_weights_info[name]["model_size"], self.CROT_TABLE)
+
+    def _starvation(self, name: str, queue: Optional[ModelQueueTracker], now: float) -> float:
+        """A14.8 σ_m: the oldest waiting request's wait in units of the model's own swap time (0 without a queue)."""
+        if queue is None or not any(not r.is_warmup for r in queue.waiting_reqs):
+            return 0.0
+        return self._oldest_wait(queue, now) / self._c_rot_of(name)
 
     def _update_tput(self, model_queues: Dict[str, ModelQueueTracker], active_models: Set[str]):
         """Tokens/s each active model served over the last DEMAND_WINDOW (from the token counts its engine
@@ -666,16 +691,33 @@ class SimpleGlobalPolicy(GlobalPolicy):
             cands.sort(key=lambda c: c[0])
 
         victims = []
-        demand = {m: self._aged_demand(model_queues[m], now) for m in unplaced_models}
+        demand = {m: self._aged_demand(model_queues[m], now, m) for m in unplaced_models}
         holders = self._reservation_holders()
-        for model_name in sorted(unplaced_models, key=lambda m: (m not in holders, -demand[m])):
+        # A14.8: starving models (σ ≥ S) first, the one starving longest first (earliest start of its starvation)
+        S = self.SWAP_STARVE_S
+        sigma = {m: self._starvation(m, model_queues.get(m), now) for m in unplaced_models} if S > 0 else {}
+        starving = {m for m, x in sigma.items() if x >= S}
+        if S > 0:
+            self.starve_inflight = {m: g for m, g in self.starve_inflight.items() if self._reserved(m, now)}
+            busy_gpus = set(self.starve_inflight.values())
+            # victims that are themselves starving are protected (their queue waited ≥ S of their own swaps)
+            for g in candidates:
+                candidates[g] = [c for c in candidates[g]
+                                 if self._starvation(c[3].model_name, model_queues.get(c[3].model_name), now) < S]
+        started = lambda m: self._oldest_wait(model_queues[m], now) - S * self._c_rot_of(m)
+        order = sorted(unplaced_models, key=lambda m: (m not in starving, -(started(m) if m in starving else 0.0),
+                                                       m not in holders, -demand[m]))
+        for model_name in order:
             if self.pressure_cooldown_until.get(model_name, 0) > now:
                 continue
             if self.SWAP_RESERVATION_END == "event" and self._reserved(model_name, now):
                 continue  # its victims are still leaving: wait for them instead of evicting more (D45)
             need = self._activation_need_gb(model_name, model_queues.get(model_name))
+            promote = model_name in starving
             best = None
             for gpu_id, cands in candidates.items():
+                if promote and gpu_id in busy_gpus:
+                    continue  # one starving swap in flight per GPU
                 held_by_others = swap_hold.get(gpu_id, 0.0)
                 if model_name in own_hold and own_hold[model_name][0] == gpu_id:
                     held_by_others -= own_hold[model_name][1]
@@ -683,7 +725,7 @@ class SimpleGlobalPolicy(GlobalPolicy):
                 missing, freed, lost, picked = need - free_here, 0.0, 0.0, []
                 if missing <= 0:
                     continue  # fits once the memory held for others is counted: nothing to evict, nothing to reserve
-                if self.VICTIM_BESTFIT:  # A14.6: the set that frees enough losing the fewest tokens/s
+                if self.VICTIM_BESTFIT or promote:  # A14.6 (and A14.8): the set that frees enough losing the fewest tokens/s
                     keys = sizeaware.best_fit_victims([(i, c[2], c[1]) for i, c in enumerate(cands)], missing)
                     picked = [cands[i] for i in keys] if keys is not None else []
                     freed, lost = sum(c[2] for c in picked), sum(c[1] for c in picked)
@@ -696,7 +738,7 @@ class SimpleGlobalPolicy(GlobalPolicy):
                         picked.append(c)
                         freed += c[2]
                         lost += c[1]
-                if picked and freed >= missing and demand[model_name] > (1 + self.SWAP_MARGIN) * lost:
+                if picked and freed >= missing and (promote or demand[model_name] > (1 + self.SWAP_MARGIN) * lost):
                     if best is None or lost < best[1]:
                         best = (gpu_id, lost, picked)
             if best is None:
@@ -709,6 +751,11 @@ class SimpleGlobalPolicy(GlobalPolicy):
                     f"Throughput swap: {c[3].model_name} ({c[1]:.0f} tok/s, {c[2]:.1f} GB) out for {model_name} "
                     f"(aged demand {demand[model_name]:.0f} tok/s)"
                 )
+            if promote:
+                self.starve_inflight[model_name] = gpu_id
+                busy_gpus.add(gpu_id)
+                self.dlog.note("starving_swap", model_name, gpu=gpu_id, sigma=round(sigma[model_name], 2),
+                               victims=[c[3].model_name for c in picked], lost_tps=round(lost, 1))
             self.pressure_cooldown_until[model_name] = now + self.SWAP_RESERVATION
             self._reserve(model_name, now)
         return victims

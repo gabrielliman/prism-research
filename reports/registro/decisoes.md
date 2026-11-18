@@ -1143,11 +1143,11 @@ precisa de troca já nasce perdida; o S6 (`k_R` × Ĉ_rot, previsto na F14.8) s�
 4. **Reserva planejada sobre a Throughput swap** (não sobre a Idle eviction 10 s). Com a P18 corrigida, a Throughput swap
    já escolhe um conjunto de vítimas (inclusive ocupadas), despeja de uma vez e retém a memória: é a reserva planejada
    da seção 9 do relatório da F14. Falta o gatilho de fome, que é o item 5.
-5. **Throughput swap ciente da fome (A14.7) — proposta do agente, desenho a aprovar.** O Gabriel pediu uma adaptação que
+5. **Throughput swap ciente da fome (A14.8) — proposta do agente, desenho a aprovar.** O Gabriel pediu uma adaptação que
    aumente o valor de um modelo quanto mais ele passa fome. Hoje o valor de quem espera é a demanda envelhecida
    `D_m = fila_tokens/30 s × (1 + espera_m/30 s)` e a troca acontece se `D_m > 1,2 × tokens/s perdidos das vítimas`.
    Proposta, em duas partes:
-   - **Envelhecimento pela razão de resposta (HRRN, R19):** a fome do modelo é medida em trocas dele mesmo,
+   - **Envelhecimento pela razão de resposta (HRRN, R21):** a fome do modelo é medida em trocas dele mesmo,
      `σ_m = espera_m / Ĉ_rot(m)`, e o valor passa a `V_m = D_m × (1 + σ_m)`: cresce sem limite com a espera, na escala
      do custo de trazer aquele modelo (o mesmo princípio de `(espera + serviço) / serviço` do HRRN).
    - **Promoção com limite de fome S (como a reserva da cabeça da fila no EASY backfilling, R15):** quando `σ_m ≥ S`, o
@@ -1157,3 +1157,20 @@ precisa de troca já nasce perdida; o S6 (`k_R` × Ĉ_rot, previsto na F14.8) s�
      `S × Ĉ_rot(m)` + saída das vítimas + carga (alvo D74: nenhum modelo com fome).
    - Knobs propostos: `PRISM_SWAP_AGING=fixed|hrrn` e `PRISM_SWAP_STARVE_S` (0 = desligado); níveis S ∈ {5, 10}
      (32B: ~56 s / ~112 s; 1B: ~27 s / ~54 s). Implementação só depois do OK do Gabriel.
+
+## D76 — A14.8 aprovada e implementada; campanha de 7 braços aprovada; numeração separada da A14.7 de outra sessão (2026-11-18, Gabriel: "i approve")
+
+1. **Desenho da D75 item 5 aprovado** e implementado como **A14.8 Starvation-aware Throughput swap**
+   (`simple_global.py`; testes `tests/policy/test_sizeaware.py` `StarvationAwareSwap`, 7):
+   `PRISM_SWAP_AGING=hrrn` (demanda × (1 + espera / Ĉ_rot(m)), R21) e `PRISM_SWAP_STARVE_S=S` (σ_m = espera / Ĉ_rot(m)
+   ≥ S: troca sem a margem de vazão, vítimas de menor perda entre todos os residentes exceto os também com fome, uma
+   troca de faminto por GPU em curso, o que começou a passar fome primeiro vem antes; nota `starving_swap` no
+   `decisions.jsonl`). Só com `PRISM_EVICTION=throughput|value`.
+2. **Numeração:** outra sessão (ramo `worktree-f14-a147-reserva-planejada`, commits `60c187e`..`139823f`) implementou em
+   paralelo a **A14.7 = reserva planejada sobre a Idle eviction 10 s** (`PRISM_RESERVE_PLAN`, pedida na D74 antes da
+   D75 item 4) e registrou R19 (Kubernetes) e R20 (Borg) e a tarefa F14.11. Por isso esta adaptação é a **A14.8**, o HRRN
+   é a **R21** e a revisão da D75 é a tarefa **F14.12**. A D75 item 4 (reserva planejada sobre a Throughput swap) é
+   cumprida pela A14.8 com a P18 corrigida; a A14.7 da outra sessão fica disponível como braço de comparação.
+3. **Campanha aprovada** (proposta da D75): 1 repetição, 8 cargas, um job H por vez (D72), 7 braços intercalados:
+   Idle eviction 10 s, Throughput swap (com P18), EDF / A14.3 / Residency-aware VLT / A14.2 em S6 `k_R`=2, A14.8 S=5.
+   `k_R` 1 e 4 depois, só nas cargas com fome. Antes: smoke `f14_d75_smoke_suite.tsv` (4 braços, H-unif, 180 s + 60 s).
