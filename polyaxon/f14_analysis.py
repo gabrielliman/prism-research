@@ -68,7 +68,7 @@ SPECS = {"t1": "S1:ttft=1,tpot=1000", "t2": "S1:ttft=2,tpot=1000", "t5": "S1:ttf
 
 
 def job_workload(job):
-    m = re.match(r"f14p-(\w+?)-r(\d+)([a-z]?)$", job)
+    m = re.match(r"f14(?:p|r2)-(\w+?)-r(\d+)([a-z]?)$", job)
     return (m.group(1), int(m.group(2)), m.group(3)) if m else None
 
 

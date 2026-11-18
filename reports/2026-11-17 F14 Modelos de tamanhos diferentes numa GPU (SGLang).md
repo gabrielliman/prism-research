@@ -203,7 +203,39 @@ de ~30 s, e quase nenhum tempo bloqueando pequenos. Desenho a aprovar.
 
 ## 10. Resultados a 2 req/s
 
-Campanha em andamento (jobs `f14r2-*-r1`, D74); esta seção será preenchida ao final.
+Os 5 braços da D73 × 8 cargas a 2 req/s (C10 a 0,1 req/s por modelo), 1 repetição, jobs `f14r2-*-r1` (2026-11-17
+17:32 a 2026-11-18 03:21 UTC), 40/40 níveis VALIDA. Tabelas completas: `reports/data/F14/f144_R2/tabela_padrao.md`.
+Uma repetição: triagem, sem IC.
+
+Média das 7 cargas H:
+
+| política | TTFT<1s | TTFT<5s | TPOT≤5×P95 | TPOT<100ms | S3 kA=5 | pior modelo S3 | TTFT p50 (s) | TTFT p90 (s) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Ociosidade 10 s | 68,4 | 76,3 | 99,5 | 97,8 | 75,0 | 31,3 | 0,9 | 93,7 |
+| + reserva k=0 | 60,0 | 65,0 | 99,9 | 99,2 | 66,7 | 21,4 | 7,1 | 75,8 |
+| + reserva k=2 | 61,2 | 66,4 | 99,1 | 97,8 | 67,7 | 27,2 | 7,0 | 62,4 |
+| Troca por vazão (com retenção) | 67,3 | 71,2 | 99,5 | 94,7 | 73,7 | 34,2 | 2,4 | 98,4 |
+| Prazo com residência + melhor encaixe | 48,1 | 54,5 | 99,1 | 94,9 | 59,8 | 43,0 | 7,4 | 38,1 |
+
+Por classe (S3 kA=5):
+
+| política | 1–3B | 4–8B | 9–30B | 32B |
+| --- | --- | --- | --- | --- |
+| Ociosidade 10 s | 60,8 | 56,0 | 57,0 | 75,7 |
+| + reserva k=0 | 35,7 | 40,5 | 71,7 | 94,0 |
+| + reserva k=2 | 40,9 | 47,4 | 69,6 | 81,0 |
+| Troca por vazão (com retenção) | 71,2 | 63,7 | 69,2 | 40,5 |
+| Prazo com residência + melhor encaixe | 54,0 | 56,7 | 39,9 | 58,5 |
+
+- O padrão de 4 req/s se repete com menos carga, mais fraco. A ociosidade 10 s ainda deixa modelos grandes com fome:
+  32B com 1,7% no C10 e 28% no uniforme, 14B com 0% em grandes populares 0,9 com rajadas.
+- A reserva k=0 mantém o 32B em ≥ 82,6% e o 14B em ≥ 52,7% em todas as cargas, e o custo nos pequenos cai pouco
+  (1–3B 60,8 → 35,7). Total −8,3 pontos (contra −11,8 a 4 req/s).
+- A troca por vazão quase empata no total com a ociosidade (73,7 contra 75,0) e segue abandonando o 32B (40,5%).
+- A política por prazo melhora com menos carga (59,8%) e tem o melhor pior modelo (43,0%), mas continua bem abaixo no
+  total.
+- A conclusão da seção 8 vale nas duas taxas; o custo da reserva aos pequenos não é efeito só da carga alta, o que
+  reforça o diagnóstico 7.1 (reserva parada).
 
 ## Reprodução
 
@@ -215,7 +247,7 @@ Campanha em andamento (jobs `f14r2-*-r1`, D74); esta seção será preenchida ao
 - Execução: `polyaxon/f4_driver.py` com `F4_MAX_WORKERS=20`; jobs e uuids em `reports/data/F14/campanha2/jobs.tsv`
   (repetição 1: `f14p-{g09,g21,real}-r1b`, `f14p-{unif,p09,p21,g09b,c10}-r1`; repetição 2: `f14p-*-r2`; bases
   `f14p-ded-*`), validação em `reports/data/F14/validador2/`.
-- Análise: `/mnt/scratch/scheduler/opt-env/bin/python polyaxon/f14_analysis.py <dest> reports/data/F14/validador2/f14p-*-r[12]*.csv`
+- Análise: `/mnt/scratch/scheduler/opt-env/bin/python polyaxon/f14_analysis.py <dest> reports/data/F14/validador2/f14p-*-r[12]*.csv` (2 req/s: `reports/data/F14/validador3/f14r2-*.csv` → `reports/data/F14/f144_R2/`; jobs e uuids em `reports/data/F14/campanha3/jobs.tsv`)
   → `reports/data/F14/f144_r12/` (`niveis.csv`, `classes.csv`, `modelos.csv`); tabelas:
   `polyaxon/f14_report_tables.py reports/data/F14/f144_r12 reports/data/F14/f144_r12/tabela_padrao.md`.
 - Diagnóstico: `polyaxon/f14_diag_stall.py /mnt/scratch/scheduler/prism-raw/F14/campanha2 <out.md>`,

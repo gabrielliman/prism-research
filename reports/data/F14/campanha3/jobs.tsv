@@ -1,0 +1,9 @@
+suffix	suite	uuid	submitted_utc	status	downloaded
+f14r2-g09-r1	polyaxon/configs/f14_camp_R2_g09_r1_suite.tsv	1cc1bf36f59d4ae68e95a0ebaa0d4aa9	2026-11-17 17:32	succeeded	1
+f14r2-g21-r1	polyaxon/configs/f14_camp_R2_g21_r1_suite.tsv	473c93d8ec8a433e9e1a5da7cd3b2277	2026-11-17 18:48	succeeded	1
+f14r2-real-r1	polyaxon/configs/f14_camp_R2_real_r1_suite.tsv	9564dedf8efe463eb63e3c9429073eab	2026-11-17 20:01	succeeded	1
+f14r2-g09b-r1	polyaxon/configs/f14_camp_R2_g09b_r1_suite.tsv	3fea19db86204a3087f3f55cc56cd478	2026-11-17 21:12	succeeded	1
+f14r2-unif-r1	polyaxon/configs/f14_camp_R2_unif_r1_suite.tsv	b621b792ff7643f795bd2d9ee2890193	2026-11-17 22:28	succeeded	1
+f14r2-p09-r1	polyaxon/configs/f14_camp_R2_p09_r1_suite.tsv	b5f238421b8849868c81c3f13a2d263f	2026-11-17 23:44	succeeded	1
+f14r2-p21-r1	polyaxon/configs/f14_camp_R2_p21_r1_suite.tsv	949778ce038748bfba184cba9ad267d9	2026-11-18 00:58	succeeded	1
+f14r2-c10-r1	polyaxon/configs/f14_camp_R2_C10_r1_suite.tsv	cae7223da05a4e6c85529724dcdbefd6	2026-11-18 02:08	succeeded	1
