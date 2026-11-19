@@ -13,6 +13,8 @@ Definitions (from the literature, nothing new):
   Hmean      = harmonic mean of the speedups 1/slowdown_m (Luo, Gummaraju & Franklin, ISPASS 2001) = 1/ANTT;
                higher is better, 1 = as fast as alone
   max        = largest slowdown_m in the run, the worst-treated model (Themis finish-time fairness, NSDI 2020, max rho)
+  TTFT p90/p99 over all requests sent (Gabriel 2026-11-19: always shown); an unserved request counts until the end
+               of the run (lower bound), as in the slowdown
 Per scenario, each cell is the mean [min–max] over the repetitions. Sources: the f14_analysis.py level extracts of the
 first campaign with the 32B (apresentacao/r12), the new campaign with the 32B (apresentacao/d76_parcial) and the
 no-32B campaign (n32/analise); the no-32B runs use the 15-model dedicated baselines (D77, declared limitation).
@@ -77,6 +79,7 @@ def runs(src):
         req = pd.read_csv(req_f[0])
         end = float((req.arrival + req.latency.where(req.status == "ok", 0)).max())
         req["t"] = req.latency.where(req.status == "ok", end - req.arrival)
+        ttft = req.ttft.where(req.status == "ok", end - req.arrival)  # unserved: until the end of the run (lower bound)
         ded = DED[r.cenário]
         w = mods[(mods.job == r.job) & (mods.config == r.config) & (mods.carga == r.carga)].set_index("modelo").pesos_gb
         sl = {}
@@ -87,11 +90,13 @@ def runs(src):
         s = pd.Series(sl)
         worst = s.idxmax()
         R.append({"src": src, "job": r.job, "config": r.config, "carga": r.carga, "antt": s.mean(),
+                  "ttft_p90": float(ttft.quantile(0.9)), "ttft_p99": float(ttft.quantile(0.99)),
                   "hmean": len(s) / s.sum(), "max": s.max(), "pior": SIZE.get(round(float(w[worst]), 1), worst)})
     return pd.DataFrame(R), pd.DataFrame(M)
 
 
 HEAD = ("| Política | Tipo | ANTT (média das desacelerações) | Hmean (= 1/ANTT) | Pior modelo (desaceleração máx.) | "
+        "TTFT p90 (s) | TTFT p99 (s) | "
         "1–3B | 4–8B | 14B | 32B |")
 
 
@@ -110,7 +115,8 @@ def scenario_table(R, M, src, w):
             cls.append(cell([u for u in v if pd.notna(u)]) + ("×" if any(pd.notna(u) for u in v) else ""))
         worst = "/".join(sorted(set(x.pior), key=list(SIZE.values()).index))
         L.append(f"| {NAME[a]} | {KIND.get(a, 'modificada')} | {cell(x.antt)}× | {cell(x.hmean, 2)} | "
-                 f"{cell(x['max'])}× ({worst}) | " + " | ".join(cls) + " |")
+                 f"{cell(x['max'])}× ({worst}) | "
+                 f"{cell(x.ttft_p90, 0)} | {cell(x.ttft_p99, 0)} | " + " | ".join(cls) + " |")
     return "\n".join(L)
 
 

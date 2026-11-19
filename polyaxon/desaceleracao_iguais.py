@@ -90,9 +90,11 @@ def one(args):
     for x in req:
         t[x["model"]].append(x["latency"] if x["status"] == "ok" else end - x["arrival"])
     sl = {m: float(np.mean(v)) / ded[m]["servico_medio_s"] for m, v in t.items()}
+    ttft = np.array([x["ttft"] if x["status"] == "ok" else end - x["arrival"] for x in req])  # unserved: lower bound
     s = pd.Series(sl)
     row = {"campanha": camp, "job": job, "carga": carga, "rep": rep, "config": cfg, "política": name(cfg),
-           "cenário": scen, "antt": s.mean(), "hmean": len(s) / s.sum(), "max": s.max(), "pior": s.idxmax(),
+           "cenário": scen, "antt": s.mean(), "ttft_p90": float(np.quantile(ttft, 0.9)),
+           "ttft_p99": float(np.quantile(ttft, 0.99)), "hmean": len(s) / s.sum(), "max": s.max(), "pior": s.idxmax(),
            "nao_atendidas": sum(x["status"] != "ok" for x in req), **slo}
     mods = [{"campanha": camp, "job": job, "carga": carga, "config": cfg, "modelo": m, "n": cnt[m], "slowdown": v}
             for m, v in sl.items()]
@@ -135,7 +137,7 @@ def spearman(a, b):
 def tables(R, X):
     L = ["# Desaceleração por modelo nas campanhas com modelos de tamanho igual (`polyaxon/desaceleracao_iguais.py`)", "",
          "ANTT = média das desacelerações por modelo contra o modelo sozinho (menor é melhor); pior = maior desaceleração; "
-         "SLO S1 = TTFT < 1 s e TPOT < 100 ms, % das requisições enviadas; S3k5 = prazo S3 kA=5 combinado (F6). "
+         "TTFT p90/p99 de todas as requisições enviadas (não atendida conta até o fim da execução); SLO S1 = TTFT < 1 s e TPOT < 100 ms, % das requisições enviadas; S3k5 = prazo S3 kA=5 combinado (F6). "
          "Cada célula: média [mín–máx] das repetições. Ordem das linhas: ANTT média.", ""]
     if not X.empty:
         ex = X.groupby(["campanha", "carga", "cenário"]).agg(niveis=("job", "size"), modelos=("modelos", "max"),
@@ -154,27 +156,30 @@ def tables(R, X):
         L += [f"## {camp}", ""]
         for w in loads + ["média"]:
             if w == "média":  # pooled: mean over workloads of the per-workload means; only arms present in all loads
-                g = C.groupby(["config", "carga"]).agg(antt=("antt", "mean"), mx=("max", "mean"),
+                g = C.groupby(["config", "carga"]).agg(antt=("antt", "mean"), mx=("max", "mean"), p90=("ttft_p90", "mean"),
+                                                       p99=("ttft_p99", "mean"),
                                                        **{s: (s, "mean") for s in slos}).reset_index()
                 full = g.groupby("config").carga.nunique() == len(loads)
                 g = g[g.config.isin(full[full].index)]
-                T = g.groupby("config").agg(antt=("antt", "mean"), mx=("mx", "mean"), **{s: (s, "mean") for s in slos})
+                T = g.groupby("config").agg(antt=("antt", "mean"), mx=("mx", "mean"), p90=("p90", "mean"),
+                                            p99=("p99", "mean"), **{s: (s, "mean") for s in slos})
                 T = T.sort_values("antt")
                 L += [f"### Média das {len(loads)} cargas ({', '.join(loads)})", "",
-                      "| política | código | ANTT | pior modelo | " + " | ".join(f"SLO {s}" for s in slos) + " |",
-                      "|" + " --- |" * (4 + len(slos))]
+                      "| política | código | ANTT | pior modelo | TTFT p90 (s) | TTFT p99 (s) | "
+                      + " | ".join(f"SLO {s}" for s in slos) + " |", "|" + " --- |" * (6 + len(slos))]
                 for cfg, r in T.iterrows():
-                    L.append(f"| {name(cfg)} | {cfg} | {num(r.antt)}× | {num(r.mx)}× | "
+                    L.append(f"| {name(cfg)} | {cfg} | {num(r.antt)}× | {num(r.mx)}× | {num(r.p90, 0)} | {num(r.p99, 0)} | "
                              + " | ".join(f"{100 * r[s]:.1f}" for s in slos) + " |")
             else:
                 W = C[C.carga == w]
                 T = W.groupby("config").agg(antt=("antt", "mean"), **{s: (s, "mean") for s in slos}).sort_values("antt")
                 L += [f"### {w} ({W.cenário.iloc[0]}, {W.rep.nunique()} rep.)", "",
-                      "| política | código | ANTT | Hmean | pior modelo | " + " | ".join(f"SLO {s}" for s in slos) + " |",
-                      "|" + " --- |" * (5 + len(slos))]
+                      "| política | código | ANTT | Hmean | pior modelo | TTFT p90 (s) | TTFT p99 (s) | "
+                      + " | ".join(f"SLO {s}" for s in slos) + " |", "|" + " --- |" * (7 + len(slos))]
                 for cfg in T.index:
                     x = W[W.config == cfg]
                     L.append(f"| {name(cfg)} | {cfg} | {cell(x.antt)}× | {cell(x.hmean, 2)} | {cell(x['max'])}× | "
+                             f"{cell(x.ttft_p90, 0)} | {cell(x.ttft_p99, 0)} | "
                              + " | ".join(cell(100 * x[s]) for s in slos) + " |")
             for s in slos:
                 b_antt, b_slo = T.antt.idxmin(), T[s].idxmax()
