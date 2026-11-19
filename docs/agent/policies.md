@@ -58,12 +58,7 @@ model resident for less). F4 values: `b=4`, `Δ_imp=30`, `T_min=10`. Tests: `tes
 Size-aware (F14, `policy/sizeaware.py`): `PRISM_HOLD_SWAP` (default **1**, D69: a model victims were evicted for
 holds the freed memory until it is activated; 0 = before D69), `PRISM_RESERVE` (A14.5 memory reservation with
 backfilling; `PRISM_RESERVE_KF`, `PRISM_RESERVE_TIMEOUT`, `PRISM_RESERVE_EVICT_IDLE`; idle/throughput only),
-`PRISM_VICTIM_BESTFIT` (A14.6 min-loss victim set; throughput/lvf), `PRISM_RESERVE_PLAN` (A14.7 planned
-reservation, D74 item 4: with `PRISM_RESERVE=1` and idle only; a starving model — oldest wait ≥ `PRISM_RESERVE_KF` ×
-Ĉ_rot — gets a reservation only if a best-fit victim set exists among all residents, busy ones included; the set is
-evicted in the grant cycle and the reservation holds only the shortfall; `PRISM_RESERVE_PLAN_PICK=first|top`,
-`PRISM_RESERVE_PLAN_GATE=1` value gate with `PRISM_SWAP_AGING_S`/`PRISM_SWAP_MARGIN`; decision-log notes
-`reservation_plan` and the eviction reason `planned reservation for <model>`). Tests: `tests/policy/test_sizeaware.py`.
+`PRISM_VICTIM_BESTFIT` (A14.6 min-loss victim set; throughput/lvf). Tests: `tests/policy/test_sizeaware.py`.
 
 Cross-cutting knobs: `PRISM_ACTIVATION_HEADROOM_GB` (default 0; extra GB beyond the weights needed to activate,
 which avoids the ovl_mix freeze), `PRISM_ACTIVATION_ACCOUNTING` (default 1 = R2.1; 0 = Prism as published),

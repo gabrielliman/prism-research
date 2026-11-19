@@ -120,9 +120,9 @@ Leia `PLANO_AGENTE.md` antes de começar. Regras principais:
 - [ ] F14.8 Triagem, 2 rep.: cada adaptação pareada com a versão sem adaptação, A0.2+A1 e A0.4; S3 `k_A`=5, S6 `k_R` ∈ {1, 2, 4}; smoke antes
 - [ ] F14.9 Confirmação, 5 rep., do que passar
 - [ ] F14.10 Relatório F14; [HUMANO] ordem das fases seguintes
-- [ ] F14.11 Reserva planejada A14.7 (D74 item 4; desenho aprovado 2026-11-18): implementação + testes (feito, `PRISM_RESERVE_PLAN`), smoke (`f14_a147_smoke_suite.tsv`), [HUMANO] campanha pareada com A0.2+A1 e A0.2+A1+A14.5 k_F=0 (7 cargas H + C10, 4 req/s, 2 rep.), análise e D75
-  - variantes a testar (Gabriel, 2026-11-18): escolha `first` e `top`; com e sem o portão de valor (estilo A0.4)
-  - depois: outros critérios de quem se qualifica para a reserva (além de espera ≥ k × Ĉ_rot), pedido do Gabriel em 2026-11-18
+- [x] F14.11 Reserva planejada A14.7 sobre a Idle eviction 10 s: implementada (commit `60c187e`), smoke `c95598d0` 6/6 VALIDA (parada sem saída 0–4% no 14B/32B contra ~80% da A14.5) — **descartada na D77** (a Idle eviction 10 s é a linha de base e não recebe adaptações); código revertido, ficam R19/R20, `f14_diag_stall.py` e os dados do smoke
+  - herdado pela A14.8: reter só o que falta (`PRISM_SWAP_HOLD_SHORTFALL`, D77 item 3)
+  - depois: outros critérios de quem conta como faminto (hoje espera ≥ S × Ĉ_rot na A14.8), pedido do Gabriel em 2026-11-18
 
 ## F12 — Redução do custo da troca (A13) · gate [HUMANO] · depois da F14 (ordem revista no gate da F14)
 - [ ] F12.1 Decomposição do custo da troca nos dados da F6.15 e da F14 (`swap_cost.py`), por política e tamanho; ordem de ataque
