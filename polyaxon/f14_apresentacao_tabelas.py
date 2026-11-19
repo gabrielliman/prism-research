@@ -152,6 +152,39 @@ def by_scenario(d, loads, cols, weights=None):
     return "\n".join(L)
 
 
+SIZE_LABEL = {2.3: "1B", 6.0: "3B", 14.2: "7B", 15.0: "8B", 27.5: "14B", 61.0: "32B"}
+
+
+def per_load_detail(d, src, arm, loads, classes=CLS):
+    """One policy, one row per scenario sorted by total (hardest first): request share per class, total and per-class
+    attainment (S6 kR=2), worst model (its size), Jain, models at 0%, TTFT p50/p90, deactivations; mean [min–max] over
+    the reps of the scenario."""
+    n, c, m = d.n[src], d.c[src], d.m[src]
+    rows = []
+    for w in loads:
+        x = n[(n.config == arm) & (n.carga == w)]
+        if x.empty:
+            continue
+        cx = c[(c.config == arm) & (c.carga == w)]
+        mx = m[(m.config == arm) & (m.carga == w) & (m.enviadas > 0)]
+        worst = []
+        for (job,), y in mx.groupby(["job"]):
+            low = y[y.S6k2_ttft == y.S6k2_ttft.min()]
+            worst.append("/".join(sorted({SIZE_LABEL.get(round(g, 1), f"{g:.1f} GB") for g in low.pesos_gb},
+                                         key=list(SIZE_LABEL.values()).index)))
+        sh = [100 * cx[cx.classe == k].fracao_req.mean() for k in classes]
+        share = " / ".join(num(v, 1 if v < 1 else 0) for v in sh)
+        per_cls = [cell(cx[(cx.classe == k) & (cx.enviadas > 0)].S6k2_ttft) for k in classes]
+        rows.append((x.S6k2_ttft.mean(), f"| {WN[w]} | {share} | {cell(x.S6k2_ttft)} | " + " | ".join(per_cls) +
+                     f" | {cell(x.pior)} ({', '.join(sorted(set(worst)))}) | {cell(x.jain, 1.0, 2)} | "
+                     f"{cell(x.zeros, 1.0)} | {cell(x.ttft_p50, 1.0, 1, ' s')} | {cell(x.ttft_p90, 1.0, 0, ' s')} | "
+                     f"{cell(x.trocas_desativacoes, 1.0, 0)} | {len(x)} |"))
+    head = ("| Cenário | % das requisições (" + " / ".join(CLS_LABEL[k] for k in classes) + ") | No prazo (2× troca) | "
+            + " | ".join(CLS_LABEL[k] for k in classes) + " | Pior modelo (qual) | Justiça (Jain) | Modelos a 0% | "
+            "TTFT p50 | TTFT p90 | Desativações | Execuções |")
+    return "\n".join([head, "|" + " --- |" * (head.count("|") - 1)] + [r for _, r in sorted(rows)])
+
+
 def tables(d):
     D3 = sorted(set(d.n["d76"].carga), key=list(WN).index)
     N3 = sorted(set(d.n["n32"].carga), key=list(WN).index)
@@ -164,6 +197,8 @@ def tables(d):
     T["base32"] = summary(d, S("r12", b_old, H7))  # slide 6
     T["base32_classe"] = by_class(d, C("r12", b_old, H7))
     T["base32_gbs"] = by_class_gbs(d, C("r12", b_old, H7))
+    T["idle32_cargas"] = per_load_detail(d, "r12", "A0.2_A1", H7 + ["c10"])
+    T["idle_n32_cargas"] = per_load_detail(d, "n32", "A0.2_A1", N3, CLS[:3])
     T["base_n32"] = summary(d, S("n32", b_n32, N3))  # slide 7
     T["base_n32_classe"] = by_class(d, C("n32", b_n32, N3), CLS[:3])
     T["base_n32_gbs"] = by_class_gbs(d, C("n32", b_n32, N3), CLS[:3])

@@ -161,6 +161,31 @@ Memória × tempo ÷ fração das requisições, por classe (1 = memória propor
 | Residency-aware VLT | 1,04 [0,39–3,43] | 4,68 [0,79–23,63] | 5,59 [0,37–25,80] | 15,83 [0,99–80,02] |
 <!-- /tabela -->
 
+**Idle eviction 10 s por cenário**, do mais difícil ao mais fácil (frações de requisições medidas; cada valor sobre as 2
+repetições do cenário; o controle de 8 modelos entra só aqui):
+
+<!-- tabela:idle32_cargas -->
+| Cenário | % das requisições (1–3B / 4–8B / 14B / 32B) | No prazo (2× troca) | 1–3B | 4–8B | 14B | 32B | Pior modelo (qual) | Justiça (Jain) | Modelos a 0% | TTFT p50 | TTFT p90 | Desativações | Execuções |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Grandes populares, moderado | 40 / 20 / 13 / 26 | 53,3 [52,7–53,9] | 32,7 [29,6–35,8] | 69,3 [59,8–78,9] | 0,0 | 100,0 | 0,0 (3B/14B) | 0,60 [0,56–0,63] | 3,5 [3,0–4,0] | 5,0 s [4,3–5,7] | 408 s [375–441] | 64 [61–68] | 2 |
+| Grandes populares, com rajadas | 43 / 17 / 14 / 27 | 55,4 | 46,4 [46,2–46,6] | 51,4 [50,7–52,0] | 0,0 | 100,0 | 0,0 (14B) | 0,75 [0,74–0,77] | 1,0 | 4,3 s | 307 s [304–311] | 80 [79–80] | 2 |
+| Controle (8 modelos) | 25 / 38 / 24 / 12 | 69,3 [68,0–70,6] | 79,4 [77,5–81,4] | 79,8 [77,2–82,3] | 76,8 [76,1–77,5] | 0,0 | 0,0 (32B) | 0,87 | 1,0 | 0,4 s [0,4–0,5] | 158 s | 43 [42–44] | 2 |
+| Uniforme | 74 / 13 / 7 / 7 | 71,9 [71,1–72,7] | 75,5 [74,2–76,9] | 76,1 [71,0–81,2] | 92,7 [86,7–98,8] | 0,0 | 0,0 (32B) | 0,85 | 1,0 | 0,2 s | 178 s [172–184] | 34 [32–37] | 2 |
+| Grandes populares, extremo | 9 / 10 / 15 / 67 | 74,7 [74,5–74,8] | 72,5 [71,1–74,0] | 19,2 [15,4–22,9] | 0,0 | 99,8 [99,7–100,0] | 0,0 (14B) | 0,75 [0,74–0,76] | 1,0 | 4,2 s [4,0–4,5] | 314 s [314–315] | 84 [83–84] | 2 |
+| Popularidade real | 3 / 8 / 84 / 4 | 95,0 | 95,9 | 94,0 | 100,0 | 0,0 | 0,0 (32B) | 0,93 | 1,0 | 0,2 s | 1 s | 86 | 2 |
+| Pequenos populares, moderado | 89 / 6 / 2 / 2 | 95,2 | 99,6 | 83,1 | 51,9 [50,9–52,8] | 0,0 | 0,0 (32B) | 0,91 | 1,0 | 0,1 s | 1 s | 76 [76–77] | 2 |
+| Pequenos populares, extremo | 99 / 0,6 / 0,2 / 0,4 | 99,7 | 99,8 | 100,0 | 75,0 | 88,9 | 75,0 (14B) | 0,99 | 0,0 | 0,0 s | 0 s | 124 [122–125] | 2 |
+<!-- /tabela -->
+
+- **O difícil é um modelo grande popular sem ser dominante.** Em grandes populares, moderado, o 32B fica residente o
+  tempo todo (100%), o 14B vai a 0% e sobra pouca memória para os 11 pequenos: total de 53%, 3–4 modelos a 0% por
+  execução e p90 de ~400 s. Com rajadas e no extremo o padrão se repete: o 14B a 0% e, no extremo, os 4–8B a 19%.
+- **Quando o 32B é pouco pedido** (uniforme, real, pequenos populares moderado, controle), ele é quem vai a 0%: sai da
+  GPU e não volta. O total ainda fica alto (69–95%), porque o resto da demanda cabe.
+- **Fácil é a demanda concentrada em modelos que ficam residentes:** popularidade real (84% no 14B) e pequenos
+  populares (89–99% nos 1–3B) passam de 95%. O 99,7% do topo do intervalo vem de pequenos populares, extremo, em que o
+  32B recebe só 9 requisições.
+
 - A *Idle eviction 10 s* atende mais no total, mas deixa algum modelo a 0% em **12 das 14 execuções** (as outras
   políticas: 1–3 execuções). O pior modelo médio de 10,7% esconde isso: é 0% em 12 execuções e 75% em 2 (pequenos
   populares, extremo, onde o pior modelo é um 14B com 4 requisições).
@@ -212,6 +237,19 @@ Memória × tempo ÷ fração das requisições, por classe (1 = memória propor
 | EDF (prazo 2× troca) | 0,63 [0,51–0,81] | 2,61 [1,30–4,67] | 4,99 [1,06–9,77] |
 | Residency-aware VLT (prazo 2× troca) | 0,62 [0,51–0,80] | 2,56 [1,10–4,66] | 5,03 [1,26–9,80] |
 <!-- /tabela -->
+
+**Idle eviction 10 s por cenário, sem o 32B** (do mais difícil ao mais fácil):
+
+<!-- tabela:idle_n32_cargas -->
+| Cenário | % das requisições (1–3B / 4–8B / 14B) | No prazo (2× troca) | 1–3B | 4–8B | 14B | Pior modelo (qual) | Justiça (Jain) | Modelos a 0% | TTFT p50 | TTFT p90 | Desativações | Execuções |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Uniforme | 79 / 14 / 7 | 76,2 | 83,7 | 50,4 | 45,0 | 23,3 (7B) | 0,93 | 0,0 | 0,2 s | 73 s | 40 | 1 |
+| Grandes populares, moderado | 48 / 25 / 27 | 83,4 | 65,9 | 99,2 | 100,0 | 11,0 (3B) | 0,86 | 0,0 | 0,3 s | 39 s | 79 | 1 |
+| Pequenos populares, moderado | 92 / 6 / 3 | 97,6 | 100,0 | 74,8 | 66,2 | 66,2 (14B) | 0,98 | 0,0 | 0,1 s | 0 s | 71 | 1 |
+<!-- /tabela -->
+
+- Sem o 32B, o cenário mais difícil passa a ser o uniforme (76%): os médios pouco pedidos são os mais mal atendidos
+  (o 7B com 23%, o 14B com 45%), mas nenhum modelo chega a 0%.
 
 Total por cenário:
 
@@ -669,9 +707,6 @@ mesmo job):
 ¹ Em jobs à parte (sem par no mesmo job com as linhas de base). ² Com a retenção da memória da troca e o vazamento
 corrigido.
 
-> **Nota do apresentador:** a tabela de cima é a resposta "sem o 32B": as linhas de base já não deixam ninguém sem
-> atendimento, e as modificações mudam pouco o total. As duas de baixo são o caso difícil: com o 32B, só a
-> *Throughput swap* não deixa nenhum modelo a 0%, e nenhuma modificação até agora melhora isso sem perder total.
 
 ---
 
@@ -694,64 +729,3 @@ corrigido.
    grandes baixam a justiça (reserva 0,55, *Starvation-aware Throughput swap* 0,72).
 6. **Políticas por prazo:** medir o prazo pelo tempo de troca corrigiu o alvo; descontar o tempo de troca na folga
    (*EDF with swap-time slack*) é a adaptação que mais ajuda com o 32B, mas elas continuam trocando demais.
-
-> **Nota do apresentador:** fechar com o que mudou desde a primeira versão: o teste sem o 32B mostrou que o problema
-> está concentrado num modelo que sozinho ocupa quase metade da GPU, e a contagem por modelo mostrou que as soluções
-> de reserva só trocavam quem passa fome.
-
----
-
-## 17. Próximos passos
-
-- **Terminar a campanha com o 32B** (5 cenários restantes: uniforme, pequenos populares 0,9 e 2,1, rajadas, controle)
-  e atualizar os slides 11, 13, 14 e 15.
-- **Reter só o que falta:** na *Starvation-aware Throughput swap*, o modelo da troca segura só a memória que ainda vai
-  faltar quando as vítimas saírem, e os pequenos usam o resto enquanto elas terminam (implementado e testado em
-  unidade; falta rodar).
-- **Outros critérios de fome** para decidir quem ganha a troca forçada (hoje: 5 trocas de espera).
-- **Decidir o tratamento do 32B:** aceitar que um modelo de quase meia GPU numa GPU sobrecarregada tem um custo que
-  nenhuma política divide bem, ou limitar quantas trocas forçadas ele pode causar por intervalo.
-
-> **Nota do apresentador:** apresentar como opções para decidir, não como plano fechado.
-
----
-
-## Apêndice: reprodução
-
-| Nome nesta apresentação | Código interno | Variáveis de ambiente (além das comuns) |
-| --- | --- | --- |
-| Idle eviction 10 s | A0.2+A1 | `PRISM_IDLE_THRESHOLD=10 PRISM_KV_RESERVE_REQS=4 PRISM_DEADLOCK_S=30 PRISM_MIN_RESIDENCY=10` |
-| Throughput swap | A0.4 (retenção D69; vazamento P18 corrigido na D75) | `PRISM_EVICTION=throughput PRISM_SWAP_PREEMPT=0 PRISM_ACTIVATION_HEADROOM_GB=0` + A1 |
-| EDF / Residency-aware VLT (prazo de 5× a carga) | A2.1 / A9.2 (S3 kA=5) | `PRISM_EVICTION=edf` / `PRISM_EVICTION=lvf PRISM_LVF_COST_AWARE=1`, `PRISM_OVL_SLO_SPEC=S3:kA=5,kD=5` + A1 |
-| EDF / Residency-aware VLT (prazo 2× troca) | A2.1 / A9.2 (S6 kR=2) | as mesmas com `PRISM_OVL_SLO_SPEC=S6:kR=2,kD=5` |
-| EDF with swap-time slack | A14.3 | EDF + `PRISM_EDF_COST_AWARE=1`, S6 kR=2 |
-| Size-aware residency-aware VLT | A14.2 | VLT + `PRISM_LVF_SIZE_AWARE=1`, S6 kR=2 |
-| Reserva de memória k = 0 / 2 | A14.5 (retirada, D80) | Idle eviction 10 s + `PRISM_RESERVE=1 PRISM_RESERVE_KF=0` (ou `2`) |
-| Reserva planejada | A14.7 (descartada, D80; código no commit `60c187e`) | smoke `c95598d0`, `reports/data/F14/a147/` |
-| Best-fit victims | A14.6 | `PRISM_VICTIM_BESTFIT=1` |
-| Starvation-aware Throughput swap | A14.8, versão final v3 (D79; as versões v1/D76 e v2/D78 ficaram nos jobs `f14n32-*-r1` e `f14n32v2-r1`) | Throughput swap + `PRISM_SWAP_AGING=hrrn PRISM_SWAP_STARVE_S=5` (código a partir de `100327c`) |
-| Prazo principal (2× troca) | S6 kR=2 | Ĉ_rot de `reports/registro/c_rot_f14.json` (`slo_metrics.py`) |
-| Sem o 32B | mistura `mix15p` sem o Qwen2.5-32B (D77) | `PRISM_H_WORKLOADS=polyaxon/configs/h_workloads_no32b.json` |
-
-- Comuns: `PRISM_CROT_FILE=reports/registro/c_rot_f14.json`, sem preempção (D68), sem folga fixa (D69). Suítes por
-  `polyaxon/f14_suites.sh` (`F14_ARMS`, `F14_REP`, `F14_TAG`, `F14_WORKLOADS`, `F14_EXTRA_ENV`).
-- Jobs (Polyaxon `kunumi/hpc4ai`):
-  - primeira campanha com o 32B: `f14p-{g09,g21,real}-r1b`, `f14p-{unif,p09,p21,g09b,c10}-r1`, `f14p-*-r2`
-    (`reports/data/F14/campanha2/jobs.tsv`, validação em `reports/data/F14/validador2/`);
-  - sem o 32B: `f14n32-{g09,unif,p09}-r1` (linhas de base e por prazo), `f14n32v3-r1` (*Starvation-aware Throughput
-    swap*; `f14n32v2-r1` e o braço A14.8 dos `f14n32-*-r1` são as versões anteriores, fora das tabelas)
-    (`reports/data/F14/n32/jobs*.tsv`, validação em `reports/data/F14/n32/validador/`); `f14n32-real-r1` fora (sem
-    sobrecarga, verificação V12);
-  - campanha nova com o 32B (em andamento): `f14d76-{g09,g21,real}-r1` (validação copiada em
-    `reports/data/F14/apresentacao/d76_validador/`).
-- Análise: `/mnt/scratch/scheduler/opt-env/bin/python polyaxon/f14_analysis.py <destino> <validador>.csv ...` para
-  cada campanha (destinos `reports/data/F14/apresentacao/r12`, `reports/data/F14/n32/analise`,
-  `reports/data/F14/apresentacao/d76_parcial`); tabelas desta apresentação:
-  `polyaxon/f14_apresentacao_tabelas.py reports/data/F14/apresentacao/tabelas.md "<esta apresentação>.md"` (preenche
-  as tabelas entre os marcadores `<!-- tabela:... -->`; média [mín–máx] sobre as execuções, justiça de Jain e memória ×
-  tempo por classe).
-- Diagnóstico da reserva parada: `polyaxon/f14_diag_stall.py`; ocupação da GPU por política:
-  `polyaxon/f14_diag_ocupacao.py`.
-- Decisões D62–D80 em `reports/registro/decisoes.md`; referências R1 (Prism), R5 (MuxServe), R11 (DeltaZip),
-  R14 (LMSYS-Chat-1M), R15 (backfilling), R19/R20 (preempção no Kubernetes e no Borg), R21 (HRRN) em
-  `reports/registro/referencias.md`.
