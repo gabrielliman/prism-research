@@ -121,7 +121,7 @@ Leia `PLANO_AGENTE.md` antes de começar. Regras principais:
 - [ ] F14.9 Confirmação, 5 rep., do que passar
 - [ ] F14.10 Relatório F14; [HUMANO] ordem das fases seguintes
 - [x] F14.11 Reserva planejada A14.7 sobre a Idle eviction 10 s: implementada (commit `60c187e`), smoke `c95598d0` 6/6 VALIDA (parada sem saída 0–4% no 14B/32B contra ~80% da A14.5) — **descartada na D77** (a Idle eviction 10 s é a linha de base e não recebe adaptações); código revertido, ficam R19/R20, `f14_diag_stall.py` e os dados do smoke
-  - herdado pela A14.8: reter só o que falta (`PRISM_SWAP_HOLD_SHORTFALL`, D77 item 3)
+  - herdado pela A14.8: reter só o que falta (`PRISM_SWAP_HOLD_SHORTFALL`, D77 item 3): implementado + testes (`HoldShortfall`); [ ] smoke e campanha pareada do braço `A14.8_S5_SF` contra `A14.8_S5` depois do resultado da campanha da D76 (cluster pausado)
   - depois: outros critérios de quem conta como faminto (hoje espera ≥ S × Ĉ_rot na A14.8), pedido do Gabriel em 2026-11-18
 - [ ] F14.12 Revisão da F14 (D75, 2026-11-18)
   - [x] P18 (Swap hold da Throughput swap vazava) corrigido + testes; errata no relatório e na apresentação da F14

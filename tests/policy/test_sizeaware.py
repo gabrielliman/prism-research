@@ -277,6 +277,58 @@ class HoldDoesNotLeak(_Env):
         self.assertEqual(_run(p, spec)[1], [])
 
 
+class HoldShortfall(_Env):
+    """D77 item 3 (PRISM_SWAP_HOLD_SHORTFALL): the 32B (needs 62 GB) was swapped in with a 14B victim (27.5 GB) still
+    finishing its batch; 40 GB are free and a 1B (3.3 GB) waits. Full hold: 40 - 62 < 0, the 1B waits. Shortfall hold:
+    the 32B holds 62 - 27.5 = 34.5 GB, so 5.5 GB are free beyond it and the 1B goes in now; when the 14B is gone its
+    27.5 GB are measured free and the hold is the full need again."""
+    SIZES = {"b3": "3B", "v14": "14B", "x32": "32B", "e1": "1B"}
+    SPEC = {"b3": (True, 2, 1.0), "v14": (True, 0, 0.0), "x32": (False, 3, 30.0), "e1": (False, 1, 5.0)}
+
+    def _go(self, victim_state, **env):
+        p = _policy("throughput", 40.0, self.SIZES, **env)
+        now = time.time()
+        p.first_request_time = now - 600
+        p.active_since["b3"] = now - 300
+        p._reserve("x32", now, {("v14", 0): 27.5})  # as after the throughput swap that evicted the 14B
+        queues, insts = _state(now, self.SPEC)
+        insts["v14"][0].state = victim_state
+        acts = p.gen_actions(queues, insts)
+        return p, [a.model_name for a in acts if type(a).__name__ == "ActivateAction"]
+
+    def test_full_hold_by_default(self):
+        _, act = self._go(st.ModelState.DEACTIVATING)
+        self.assertEqual(act, [])
+
+    def test_shortfall_lets_the_1b_in_while_the_victim_leaves(self):
+        p, act = self._go(st.ModelState.DEACTIVATING, PRISM_SWAP_HOLD_SHORTFALL="1")
+        self.assertEqual(act, ["e1"])
+        self.assertTrue(p._reserved("x32", time.time()))  # the 32B keeps its reservation
+
+    def test_full_need_once_the_victim_is_gone(self):
+        _, act = self._go(st.ModelState.INACTIVE, PRISM_SWAP_HOLD_SHORTFALL="1")
+        self.assertEqual(act, [])
+
+    def test_hold_gb(self):
+        p = _policy("throughput", 40.0, self.SIZES, PRISM_SWAP_HOLD_SHORTFALL="1")
+        p._reserve("x32", time.time(), {("v14", 0): 27.5, ("b3", 0): 6.0})
+        states = {("v14", 0): st.ModelState.DEACTIVATING, ("b3", 0): st.ModelState.INACTIVE}
+        self.assertEqual(p._hold_gb("x32", 62.0, states), (34.5, 27.5))
+        self.assertEqual(p._hold_gb("x32", 20.0, states), (0.0, 27.5))  # never negative
+
+    def test_victims_cleared_with_the_reservation(self):
+        p = _policy("throughput", 40.0, self.SIZES)
+        p._reserve("x32", time.time(), {("v14", 0): 27.5})
+        p._end_reservations(time.time(), {"x32"}, {"x32": mqt.ModelQueueTracker("x32")})
+        self.assertNotIn("x32", p.swap_victims)
+
+    def test_knob_only_with_the_throughput_swap_hold(self):
+        with self.assertRaises(ValueError):
+            _policy("idle", 40.0, self.SIZES, PRISM_SWAP_HOLD_SHORTFALL="1")
+        with self.assertRaises(ValueError):
+            _policy("throughput", 40.0, self.SIZES, PRISM_SWAP_HOLD_SHORTFALL="1", PRISM_HOLD_SWAP="0")
+
+
 class StarvationAwareSwap(_Env):
     """A14.8 (D75/D76): three busy 8B models with long queues hold the GPU; the 32B waits with one request. Its aged
     demand never beats the 8Bs' tokens/s, so the plain Throughput swap never brings it in; with the starvation bound

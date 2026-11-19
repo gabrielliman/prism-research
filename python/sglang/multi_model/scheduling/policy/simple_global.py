@@ -272,7 +272,13 @@ class SimpleGlobalPolicy(GlobalPolicy):
         self.VICTIM_BESTFIT = os.environ.get("PRISM_VICTIM_BESTFIT", "0") == "1"
         # D69: hold the memory for the model victims were evicted for until it is activated (default on)
         self.HOLD_SWAP = os.environ.get("PRISM_HOLD_SWAP", "1") == "1"
-        self.RESERVE = os.environ.get("PRISM_RESERVE", "0") == "1"
+        # D77 item 3 (from the dropped A14.7; R19): the swap target holds only its shortfall, its need minus the
+        # weights of its own victims still leaving (DEACTIVATING), so other models may use available + leaving - need
+        # while the victims finish their batch; that margin stays constant as they leave (default 0: the full need)
+        self.HOLD_SHORTFALL = os.environ.get("PRISM_SWAP_HOLD_SHORTFALL", "0") == "1"
+        if self.HOLD_SHORTFALL and not (self.HOLD_SWAP and self.EVICTION in ("throughput", "value")):
+            raise ValueError("PRISM_SWAP_HOLD_SHORTFALL=1 needs PRISM_HOLD_SWAP=1 and PRISM_EVICTION=throughput|value")
+        self.RESERVE =os.environ.get("PRISM_RESERVE", "0") == "1"
         self.RESERVE_EVICT_IDLE = os.environ.get("PRISM_RESERVE_EVICT_IDLE", "1") == "1"
         if self.RESERVE and self.EVICTION in ("edf", "lvf", "loss"):
             raise ValueError("PRISM_RESERVE=1 is for PRISM_EVICTION=idle|throughput (the deadline policies reserve "
@@ -325,6 +331,9 @@ class SimpleGlobalPolicy(GlobalPolicy):
         self.served_tput: Dict[str, float] = {}  # tokens/s each active model served over DEMAND_WINDOW
         self.swap_reservation_until: Dict[str, float] = {}
         self.swap_reservation_start: Dict[str, float] = {}  # F5.0f: when each reservation was made
+        # D77: the victims each swap reservation was made with, (model, instance) -> weights GB; set and cleared with
+        # the reservation itself (_reserve / _end_reservations), read only while it is reserved
+        self.swap_victims: Dict[str, Dict[Tuple[str, int], float]] = {}
         self._reservation_logged: Set[Tuple[str, float]] = set()  # (model, until) already reported as lapsed
         self.PRESSURE_MIN_IDLE = float(os.environ.get("PRISM_PRESSURE_MIN_IDLE", 2))
         self.PRESSURE_COOLDOWN = float(os.environ.get("PRISM_PRESSURE_COOLDOWN", 10))  # s between evictions for one model
@@ -757,7 +766,8 @@ class SimpleGlobalPolicy(GlobalPolicy):
                 self.dlog.note("starving_swap", model_name, gpu=gpu_id, sigma=round(sigma[model_name], 2),
                                victims=[c[3].model_name for c in picked], lost_tps=round(lost, 1))
             self.pressure_cooldown_until[model_name] = now + self.SWAP_RESERVATION
-            self._reserve(model_name, now)
+            self._reserve(model_name, now, {(c[3].model_name, c[3].instance_idx):
+                                            self.model_weights_info[c[3].model_name]["model_size"] for c in picked})
         return victims
 
     def _has_viable(self, model_name: str, queue: Optional[ModelQueueTracker], now: float) -> bool:
@@ -783,11 +793,22 @@ class SimpleGlobalPolicy(GlobalPolicy):
                       and not r.is_warmup)
         return slos[len(slos) // 2] if slos else None
 
-    def _reserve(self, model_name: str, now: float):
-        """Start a swap reservation for model_name (victims were evicted for it)."""
+    def _reserve(self, model_name: str, now: float, victims: Optional[Dict[Tuple[str, int], float]] = None):
+        """Start a swap reservation for model_name (victims were evicted for it; victims: instance -> weights GB)."""
         length = self.SWAP_RESERVATION if self.SWAP_RESERVATION_END == "timer" else self.SWAP_RESERVATION_MAX_S
         self.swap_reservation_until[model_name] = now + length
         self.swap_reservation_start[model_name] = now
+        self.swap_victims[model_name] = dict(victims or {})
+
+    def _hold_gb(self, model_name: str, need_gb: float, states: Dict[Tuple[str, int], "ModelState"]) -> Tuple[float, float]:
+        """D69 swap hold of a reserved model that does not fit yet: (GB held from the others, GB of its victims
+        still leaving). The full need, or with PRISM_SWAP_HOLD_SHORTFALL (D77) the need minus its victims' weights
+        while they are DEACTIVATING (an INACTIVE victim's memory is already measured free)."""
+        leaving = sum(gb for key, gb in self.swap_victims.get(model_name, {}).items()
+                      if states.get(key) == ModelState.DEACTIVATING)
+        if not self.HOLD_SHORTFALL:
+            return need_gb, leaving
+        return max(0.0, need_gb - leaving), leaving
 
     def _reserved(self, model_name: str, now: float) -> bool:
         return self.swap_reservation_until.get(model_name, 0) > now
@@ -806,6 +827,7 @@ class SimpleGlobalPolicy(GlobalPolicy):
                     self.dlog.note("reservation_dropped", name, reserved_s=now - self.swap_reservation_start[name])
                 del self.swap_reservation_until[name]
                 self.swap_reservation_start.pop(name, None)
+                self.swap_victims.pop(name, None)
 
     def _calculate_model_violation_stats(
         self,
@@ -1621,6 +1643,8 @@ class SimpleGlobalPolicy(GlobalPolicy):
         # whoever fits first (PRISM_HOLD_SWAP, default on; 0 = the previous behaviour)
         swap_hold: Dict[int, float] = defaultdict(float)
         own_hold: Dict[str, Tuple[int, float]] = {}  # holder -> (gpu, GB it holds)
+        inst_states = {(i.model_name, i.instance_idx): i.state
+                       for insts in model_instance_state_dict.values() for i in insts}
         for model_name in sorted_inactive_models:
             model_memory_required = self._activation_need_gb(model_name, model_queues.get(model_name))
             is_holder = model_name in holders
@@ -1635,10 +1659,12 @@ class SimpleGlobalPolicy(GlobalPolicy):
                     self._log_reservation(self.reservation.admit(holders[model_name], time.time()))
             elif self.HOLD_SWAP and self._reserved(model_name, now):
                 g = max(gpu_available_memory, key=lambda x: gpu_available_memory[x] - swap_hold[x])
-                swap_hold[g] += model_memory_required
-                own_hold[model_name] = (g, model_memory_required)
+                held, leaving = self._hold_gb(model_name, model_memory_required, inst_states)
+                swap_hold[g] += held
+                own_hold[model_name] = (g, held)
                 self.dlog.note("hold", model_name, gpu=g, need_gb=model_memory_required,
-                               available_gb=gpu_available_memory[g])
+                               available_gb=gpu_available_memory[g], held_gb=round(held, 2),
+                               victims_leaving_gb=round(leaving, 2))
 
             if target_gpu is not None:
                 activation_plan[(model_name, target_gpu)] = target_gpu

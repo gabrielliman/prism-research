@@ -70,6 +70,11 @@ A14.8 Starvation-aware Throughput swap (D76, throughput/value only; needs `PRISM
 (aging over the model's own Ĉ_rot instead of `PRISM_SWAP_AGING_S`), `PRISM_SWAP_STARVE_S=S` (> 0: a model waiting ≥ S ×
 Ĉ_rot(m) is swapped in without the throughput margin, least-loss victims, one per GPU in flight). Tests:
 `tests/policy/test_sizeaware.py` `StarvationAwareSwap`.
+`PRISM_SWAP_HOLD_SHORTFALL=1` (D77 item 3, throughput/value with the D69 swap hold; arm `A14.8_S5_SF`): a swap target
+that does not fit yet holds only its need minus the weights of its own victims still DEACTIVATING, so other models may
+use the memory beyond what it will need while the victims finish their batch (decision-log note `hold` gains `held_gb`,
+`victims_leaving_gb`). Tests: `HoldShortfall`. Idle eviction 10 s is the unmodified baseline (D77): no adaptation is
+built on it; A14.5 (`PRISM_RESERVE`) stays in the code only to reproduce F14 runs.
 
 Cross-cutting knobs: `PRISM_ACTIVATION_HEADROOM_GB` (default 0; extra GB beyond the weights needed to activate,
 which avoids the ovl_mix freeze), `PRISM_ACTIVATION_ACCOUNTING` (default 1 = R2.1; 0 = Prism as published),

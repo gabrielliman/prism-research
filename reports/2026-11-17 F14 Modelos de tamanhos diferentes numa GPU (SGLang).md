@@ -10,15 +10,27 @@
   1B e 3B (3 e 4,2 s contra 5,4 e 5,8 s), e sem as adaptações A14.2/A14.3 previstas. A queda delas não é conclusiva; a
   nova rodada usa o prazo S6 com a tabela da F14 e as adaptações (D75).
 
+## Errata (2026-11-19, D77)
+
+- **A reserva (A14.5) foi construída sobre a linha de base.** A *Idle eviction 10 s* é a linha de base deste estudo: ela
+  existe para mostrar que a regra do Prism (despejar só quem está ocioso) falha sob sobrecarga, e não recebe adaptações.
+  Os braços "+ Reservation k=0 / k=2" são, portanto, uma adaptação sobre a linha de base, não uma política candidata: os
+  números ficam como evidência de que reter memória para o modelo com fome acaba com a fome (e do custo de uma reserva
+  parada), mas a A14.5 sai das próximas campanhas e das conclusões sobre qual política adotar.
+- **Seção 9 (reserva planejada):** implementada sobre a *Idle eviction 10 s* como A14.7 e testada num smoke (job
+  `c95598d0`, 6/6 VALIDA: parada sem nenhum modelo saindo 0–4% no 14B/32B contra 78–84% da A14.5; `reports/data/F14/a147/`),
+  depois descartada pelo mesmo motivo. A reserva planejada segue na *Throughput swap*: A14.8 (D76) com a P18 corrigida, e
+  a ideia "reter só o que falta enquanto as vítimas saem" da A14.7 entra nela como `PRISM_SWAP_HOLD_SHORTFALL` (D77).
+
 ## Resumo
 
 - Numa H200 com 15 modelos de 1B a 32B (pesos 1,18× a memória), o **Idle eviction 10 s** (A0.2+A1) tem o
   maior atendimento total (75,0% no prazo relativo S3 kA=5, média de 7 cargas × 2 repetições), mas deixa o **32B com
   0%** em 4 de 8 cenários (os que pedem pouco o 32B) e o **14B com 0%** nos 3 em que o 32B é popular: a memória que se
   libera é sempre ocupada antes por modelos menores que também têm fila.
-- A **Memory reservation with backfilling** (A14.5) é o único mecanismo testado que acaba com essa fome (32B 85,9%,
-  14B 59,1% com `k_F` = 0), ao custo de ~metade do atendimento dos modelos de 1–3B (60,7% → 31,7%) e de 11,8 pontos no
-  total.
+- A **Memory reservation with backfilling** (A14.5), montada sobre a linha de base (ver errata D77), é o único mecanismo
+  testado que acaba com essa fome (32B 85,9%, 14B 59,1% com `k_F` = 0), ao custo de ~metade do atendimento dos modelos
+  de 1–3B (60,7% → 31,7%) e de 11,8 pontos no total.
 - O **Swap hold** (reter a memória para o modelo da troca, D69) não resolve a fome do 32B na *Throughput swap* (A0.4: 20,7%); o
   **Best-fit victims** (A14.6) muda pouco na A0.4 e ajuda a *Residency-aware VLT* (A9.2) no pior modelo.
 - As políticas **deadline-based** (A9.2, A2.1), as melhores com modelos iguais (F6), caem para 38–45% no total: mantêm
@@ -201,8 +213,12 @@ leva 5–11 s (contra ~1,5 s com o 8B na F6), e a própria troca atrasa os outro
 3. A reserva acaba com a fome em todos os cenários, mas hoje fica ~80% do tempo parada, bloqueando modelos que caberiam.
 4. As políticas *deadline-based*, vencedoras com modelos iguais, não servem para tamanhos diferentes no estado atual.
 5. **Alvo (D74): nenhum modelo com fome.** O candidato é a reserva; o defeito a corrigir é a espera passiva por vítimas.
+   (D77: o mecanismo da reserva segue na *Throughput swap*, A14.8; a A14.5 sobre a linha de base sai.)
 
 ## 9. Próximo passo proposto: reserva planejada
+
+_(D77: esta proposta foi implementada sobre a Idle eviction 10 s como A14.7 e descartada; segue na Throughput swap como
+A14.8 — ver errata.)_
 
 Antes de reservar, escolher o conjunto de vítimas pelo *Best-fit victims* (A14.6) **entre todos os residentes**, ocupados
 inclusive (perda de uma vítima = requisições na fila + taxa de chegada × Ĉ_rot dela), que libera a necessidade do
