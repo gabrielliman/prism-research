@@ -52,6 +52,23 @@ The reports are in Portuguese. Common words: *sobrecarga* = overload, *ociosidad
 | V1–V15, C-V1–C-V3 | Per-run validator checks / campaign checks (`PLANO_AGENTE.md` §3) |
 | VALIDA / INVALIDA_INFRA | Validator classification. Only VALIDA levels count |
 
+## Policy names (always in English, also in Portuguese reports; Gabriel 2026-11-18)
+
+| Canonical name | Code | Env (main knobs) |
+| --- | --- | --- |
+| Idle eviction 10 s | A0.2+A1 | `PRISM_IDLE_THRESHOLD=10` + A1 |
+| Throughput swap | A0.4 | `PRISM_EVICTION=throughput` |
+| Swap hold (mechanism: the memory freed for a swap target is held for it) | D69 | `PRISM_HOLD_SWAP=1` (default) |
+| EDF | A2.1 | `PRISM_EVICTION=edf` |
+| VLT (Virtual Lag Time) | A9.1 | `PRISM_EVICTION=lvf` |
+| Residency-aware VLT | A9.2 | `PRISM_EVICTION=lvf PRISM_LVF_COST_AWARE=1` |
+| Memory reservation with backfilling ("Reservation k=…") | A14.5 | `PRISM_RESERVE=1 PRISM_RESERVE_KF=k` |
+| Best-fit victims | A14.6 | `PRISM_VICTIM_BESTFIT=1` |
+| EDF with swap-time slack | A14.3 | `PRISM_EVICTION=edf PRISM_EDF_COST_AWARE=1` |
+| Size-aware residency-aware VLT | A14.2 | A9.2 + `PRISM_LVF_SIZE_AWARE=1` |
+| Starvation-aware Throughput swap | A14.8 | A0.4 + `PRISM_SWAP_AGING=hrrn PRISM_SWAP_STARVE_S=S` |
+| Deadline-based policies (family) | A2, A9 | — |
+
 ## IDs used across reports
 
 | Prefix | Meaning | Where defined |

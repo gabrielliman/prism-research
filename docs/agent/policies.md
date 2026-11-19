@@ -59,6 +59,17 @@ Size-aware (F14, `policy/sizeaware.py`): `PRISM_HOLD_SWAP` (default **1**, D69: 
 holds the freed memory until it is activated; 0 = before D69), `PRISM_RESERVE` (A14.5 memory reservation with
 backfilling; `PRISM_RESERVE_KF`, `PRISM_RESERVE_TIMEOUT`, `PRISM_RESERVE_EVICT_IDLE`; idle/throughput only),
 `PRISM_VICTIM_BESTFIT` (A14.6 min-loss victim set; throughput/lvf). Tests: `tests/policy/test_sizeaware.py`.
+P18 (2026-11-18): in the Throughput swap, a swap needs ≥ 1 victim and counts the free memory minus other swap
+targets' holds; swap targets are activated oldest reservation first. Before, a model blocked only by another's hold got
+a victimless reservation and took the held memory (F14 Throughput swap results for the 32B are affected).
+Deadline adaptations (F14, D75, `policy/deadline.py`; set `PRISM_CROT_FILE`, also used by the client for S6 deadlines):
+`PRISM_EDF_COST_AWARE=1` (A14.3 "EDF with swap-time slack", `PRISM_EVICTION=edf`), `PRISM_LVF_SIZE_AWARE=1` (A14.2
+"Size-aware residency-aware VLT", needs `PRISM_EVICTION=lvf PRISM_LVF_COST_AWARE=1`). Tests:
+`tests/policy/test_size_deadline.py`.
+A14.8 Starvation-aware Throughput swap (D76, throughput/value only; needs `PRISM_CROT_FILE`): `PRISM_SWAP_AGING=hrrn`
+(aging over the model's own Ĉ_rot instead of `PRISM_SWAP_AGING_S`), `PRISM_SWAP_STARVE_S=S` (> 0: a model waiting ≥ S ×
+Ĉ_rot(m) is swapped in without the throughput margin, least-loss victims, one per GPU in flight). Tests:
+`tests/policy/test_sizeaware.py` `StarvationAwareSwap`.
 
 Cross-cutting knobs: `PRISM_ACTIVATION_HEADROOM_GB` (default 0; extra GB beyond the weights needed to activate,
 which avoids the ovl_mix freeze), `PRISM_ACTIVATION_ACCOUNTING` (default 1 = R2.1; 0 = Prism as published),

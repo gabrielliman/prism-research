@@ -94,6 +94,15 @@ class Refs:
         self.ded = json.load(open(ded)) if os.path.exists(ded) else None
         self.cat = json.load(open(cat)) if os.path.exists(cat) else None
         self.rot = json.load(open(CROT)) if os.path.exists(CROT) else None
+        # D75: the S6 base is the swap-cost table the controller runs with (PRISM_CROT_FILE, relative to the repo
+        # root, e.g. reports/registro/c_rot_f14.json in F14), so the deadline the policy chases and the one measured
+        # are the same Ĉ_rot; overhead_s (S6P) falls back to the general table. Unset: c_rot.json as before.
+        own = os.environ.get("PRISM_CROT_FILE")
+        if own and CROT == ROOT / "reports" / "registro" / "c_rot.json":  # f14_analysis.py may set CROT itself
+            own = pathlib.Path(own) if os.path.isabs(own) else ROOT / own
+            table = json.load(open(own))
+            self.rot = {**(self.rot or {}), **table,
+                        "overhead_s": table.get("overhead_s", (self.rot or {}).get("overhead_s"))}
         info = json.load(open(MODEL_INFO))
         self.weights = {k: v["model_size"] for k, v in info.items()} | PROFILED
 

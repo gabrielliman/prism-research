@@ -123,6 +123,13 @@ Leia `PLANO_AGENTE.md` antes de começar. Regras principais:
 - [x] F14.11 Reserva planejada A14.7 sobre a Idle eviction 10 s: implementada (commit `60c187e`), smoke `c95598d0` 6/6 VALIDA (parada sem saída 0–4% no 14B/32B contra ~80% da A14.5) — **descartada na D77** (a Idle eviction 10 s é a linha de base e não recebe adaptações); código revertido, ficam R19/R20, `f14_diag_stall.py` e os dados do smoke
   - herdado pela A14.8: reter só o que falta (`PRISM_SWAP_HOLD_SHORTFALL`, D77 item 3)
   - depois: outros critérios de quem conta como faminto (hoje espera ≥ S × Ĉ_rot na A14.8), pedido do Gabriel em 2026-11-18
+- [ ] F14.12 Revisão da F14 (D75, 2026-11-18)
+  - [x] P18 (Swap hold da Throughput swap vazava) corrigido + testes; errata no relatório e na apresentação da F14
+  - [x] A14.3 EDF with swap-time slack e A14.2 Size-aware residency-aware VLT construídas + testes; prazo S6 com a tabela da F14 no cliente (`PRISM_CROT_FILE`); braços S6 em `f14_suites.sh`
+  - [x] desenho da A14.8 aprovado (D76; Starvation-aware Throughput swap: HRRN + limite de fome S)
+  - [x] A14.8 implementada + testes (D76)
+  - [x] smoke `f14_d75_smoke_suite.tsv` (job `0ea0a529`, 4/4 VALIDA; P18 sem vazamento, S6 = 2 × Ĉ_rot por modelo; A14.8 só disparou com σ = 16,5: residência mínima de 20 s das vítimas, ver `reports/data/F14/d75smoke/smoke_check.txt`)
+  - [ ] campanha aprovada (D76): 7 braços × 8 cargas, 1 rep., S6 `k_R`=2; depois relatório
 
 ## F12 — Redução do custo da troca (A13) · gate [HUMANO] · depois da F14 (ordem revista no gate da F14)
 - [ ] F12.1 Decomposição do custo da troca nos dados da F6.15 e da F14 (`swap_cost.py`), por política e tamanho; ordem de ataque

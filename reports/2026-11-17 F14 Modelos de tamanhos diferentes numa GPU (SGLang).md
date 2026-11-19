@@ -1,17 +1,27 @@
 # F14 — Modelos de tamanhos diferentes numa GPU: fome por tamanho e adaptações ao tamanho, SGLang (2026-11-17)
 
+## Errata (2026-11-18, D75)
+
+- **Throughput swap e o 32B (seção 6, conclusão 2):** a frase "raramente escolhe trazer o 32B" está errada. Nos logs
+  (`f14p-unif-r2`, braço A0.4) o 32B foi alvo de 28 das 49 trocas; ele passa fome porque a Swap hold vazava (P18 em
+  `reports/erros.md`): modelos bloqueados só pela retenção ganhavam uma reserva sem vítimas e tomavam a memória retida
+  para o 32B. Os números da Throughput swap nesta fase medem esse defeito, corrigido em 2026-11-18.
+- **Políticas *deadline-based* (seções 6 e 7.2):** rodaram com o prazo S3 `k_A`=5, menor que o tempo de troca medido de
+  1B e 3B (3 e 4,2 s contra 5,4 e 5,8 s), e sem as adaptações A14.2/A14.3 previstas. A queda delas não é conclusiva; a
+  nova rodada usa o prazo S6 com a tabela da F14 e as adaptações (D75).
+
 ## Resumo
 
-- Numa H200 com 15 modelos de 1B a 32B (pesos 1,18× a memória), o **despejo por ociosidade de 10 s** (A0.2+A1) tem o
+- Numa H200 com 15 modelos de 1B a 32B (pesos 1,18× a memória), o **Idle eviction 10 s** (A0.2+A1) tem o
   maior atendimento total (75,0% no prazo relativo S3 kA=5, média de 7 cargas × 2 repetições), mas deixa o **32B com
   0%** em 4 de 8 cenários (os que pedem pouco o 32B) e o **14B com 0%** nos 3 em que o 32B é popular: a memória que se
   libera é sempre ocupada antes por modelos menores que também têm fila.
-- A **reserva de memória com preenchimento** (A14.5) é o único mecanismo testado que acaba com essa fome (32B 85,9%,
+- A **Memory reservation with backfilling** (A14.5) é o único mecanismo testado que acaba com essa fome (32B 85,9%,
   14B 59,1% com `k_F` = 0), ao custo de ~metade do atendimento dos modelos de 1–3B (60,7% → 31,7%) e de 11,8 pontos no
   total.
-- **Reter a memória para o modelo da troca** (D69) não resolve a fome do 32B na troca por vazão (A0.4: 20,7%); o
-  **melhor encaixe** de vítimas (A14.6) muda pouco na A0.4 e ajuda a política por prazo (A9.2) no pior modelo.
-- As **políticas por prazo** (A9.2, A2.1), as melhores com modelos iguais (F6), caem para 38–45% no total: mantêm
+- O **Swap hold** (reter a memória para o modelo da troca, D69) não resolve a fome do 32B na *Throughput swap* (A0.4: 20,7%); o
+  **Best-fit victims** (A14.6) muda pouco na A0.4 e ajuda a *Residency-aware VLT* (A9.2) no pior modelo.
+- As políticas **deadline-based** (A9.2, A2.1), as melhores com modelos iguais (F6), caem para 38–45% no total: mantêm
   12,6–16,8 GB da GPU em transição o tempo todo.
 - **Diagnóstico da reserva:** ~80% do tempo em que uma reserva segura memória ela está parada — falta memória, nada
   está carregando e nenhum modelo é despejado para ela, porque ela só despeja ociosos e os residentes estão ocupados.
@@ -65,13 +75,13 @@ desativações por nível).
 
 | Política | Código | O que faz |
 | --- | --- | --- |
-| Ociosidade 10 s | A0.2+A1 | despeja um modelo ocioso há 10 s; ativa quem tem fila e cabe; A1 = reserva de KV para 4 requisições + piso de 5% do kvcached, saída de impasse 30 s, residência mínima 10 s |
-| + reserva k=0 / k=2 | A0.2+A1+A14.5 | um modelo com fila que não cabe e esperou ≥ k × Ĉ_rot ganha uma reserva por GPU (estado explícito nenhuma → segurando → admitindo); os demais só usam a memória além dela; ociosos despejados na hora pelo melhor encaixe |
-| Troca por vazão (com retenção) | A0.4 | despeja os de menor vazão por GB para trazer quem tem fila; a memória liberada fica retida para o modelo da troca (D69) |
-| + melhor encaixe | A0.4+A14.6 | vítimas = conjunto de menor perda que libera o necessário (enumeração exata) |
-| Prazo com residência | A9.2 | prioriza o modelo mais atrasado em relação ao prazo, descontando o custo de troca (vencedora da F6) |
-| + melhor encaixe | A9.2+A14.6 | idem com vítimas pelo melhor encaixe |
-| EDF entre modelos | A2.1 | prazo mais cedo primeiro |
+| Idle eviction 10 s | A0.2+A1 | despeja um modelo ocioso há 10 s; ativa quem tem fila e cabe; A1 = reserva de KV para 4 requisições + piso de 5% do kvcached, saída de impasse 30 s, residência mínima 10 s |
+| + Reservation k=0 / k=2 | A0.2+A1+A14.5 | um modelo com fila que não cabe e esperou ≥ k × Ĉ_rot ganha uma reserva por GPU (estado explícito nenhuma → segurando → admitindo); os demais só usam a memória além dela; ociosos despejados na hora pelo *Best-fit victims* |
+| Throughput swap (with Swap hold) | A0.4 | despeja os de menor vazão por GB para trazer quem tem fila; a memória liberada fica retida para o modelo da troca (D69) |
+| + Best-fit victims | A0.4+A14.6 | vítimas = conjunto de menor perda que libera o necessário (enumeração exata) |
+| Residency-aware VLT | A9.2 | prioriza o modelo mais atrasado em relação ao prazo, descontando o custo de troca (vencedora da F6) |
+| + Best-fit victims | A9.2+A14.6 | idem com vítimas pelo *Best-fit victims* |
+| EDF | A2.1 | prazo mais cedo primeiro |
 
 Todas sem preempção (D68), sem folga fixa (D69), com a tabela Ĉ_rot da F14 (`reports/registro/c_rot_f14.json`).
 
@@ -93,27 +103,27 @@ indicadas):
 
 | política | reps | TTFT<1s | <2s | <5s | TPOT≤2×P95 | ≤5×P95 | 1s e 5×P95 | TPOT<100ms | S3 kA=5 | S6 kR=1 | pior modelo S3 | TTFT p50 (s) | TTFT p90 (s) | desativações |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Ociosidade 10 s | 2 | 65.2 | 68.1 | 72.5 | 60.6 | 99.3 | 65.1 | 88.8 | 75.0 | 75.0 | 7.9 | 2.0 | 172.8 | 78.3 |
-| Ociosidade 10 s + reserva k=0 | 2 | 53.1 | 55.3 | 59.1 | 73.7 | 97.0 | 53.0 | 91.1 | 63.2 | 61.9 | 12.5 | 27.9 | 184.9 | 50.4 |
-| Ociosidade 10 s + reserva k=2 | 2 | 52.8 | 55.2 | 58.6 | 69.6 | 97.1 | 52.7 | 89.6 | 63.4 | 62.0 | 15.2 | 25.4 | 180.2 | 50.6 |
-| Troca por vazão (com retenção) | 2 | 59.0 | 60.0 | 62.1 | 59.0 | 98.5 | 58.6 | 89.5 | 64.3 | 63.4 | 19.1 | 26.2 | 179.6 | 67.1 |
-| Troca por vazão + melhor encaixe | 1 | 60.0 | 60.9 | 62.5 | 59.6 | 98.3 | 59.5 | 91.0 | 63.7 | 63.6 | 18.4 | 28.3 | 203.7 | 63.9 |
-| Prazo com residência + melhor encaixe | 2 | 37.5 | 38.6 | 40.9 | 66.5 | 96.6 | 37.4 | 84.3 | 42.8 | 42.8 | 27.0 | 33.1 | 87.6 | 77.8 |
-| Prazo com residência | 1 | 33.0 | 34.2 | 37.4 | 64.7 | 96.6 | 32.9 | 83.9 | 37.9 | 38.9 | 21.1 | 38.0 | 78.3 | 105.1 |
-| EDF entre modelos | 1 | 38.6 | 39.9 | 43.4 | 65.1 | 96.8 | 38.6 | 85.9 | 45.2 | 45.5 | 22.3 | 25.4 | 106.6 | 89.9 |
+| Idle eviction 10 s | 2 | 65.2 | 68.1 | 72.5 | 60.6 | 99.3 | 65.1 | 88.8 | 75.0 | 75.0 | 7.9 | 2.0 | 172.8 | 78.3 |
+| Idle eviction 10 s + Reservation k=0 | 2 | 53.1 | 55.3 | 59.1 | 73.7 | 97.0 | 53.0 | 91.1 | 63.2 | 61.9 | 12.5 | 27.9 | 184.9 | 50.4 |
+| Idle eviction 10 s + Reservation k=2 | 2 | 52.8 | 55.2 | 58.6 | 69.6 | 97.1 | 52.7 | 89.6 | 63.4 | 62.0 | 15.2 | 25.4 | 180.2 | 50.6 |
+| Throughput swap (with Swap hold) | 2 | 59.0 | 60.0 | 62.1 | 59.0 | 98.5 | 58.6 | 89.5 | 64.3 | 63.4 | 19.1 | 26.2 | 179.6 | 67.1 |
+| Throughput swap + Best-fit victims | 1 | 60.0 | 60.9 | 62.5 | 59.6 | 98.3 | 59.5 | 91.0 | 63.7 | 63.6 | 18.4 | 28.3 | 203.7 | 63.9 |
+| Residency-aware VLT + Best-fit victims | 2 | 37.5 | 38.6 | 40.9 | 66.5 | 96.6 | 37.4 | 84.3 | 42.8 | 42.8 | 27.0 | 33.1 | 87.6 | 77.8 |
+| Residency-aware VLT | 1 | 33.0 | 34.2 | 37.4 | 64.7 | 96.6 | 32.9 | 83.9 | 37.9 | 38.9 | 21.1 | 38.0 | 78.3 | 105.1 |
+| EDF | 1 | 38.6 | 39.9 | 43.4 | 65.1 | 96.8 | 38.6 | 85.9 | 45.2 | 45.5 | 22.3 | 25.4 | 106.6 | 89.9 |
 
 ### 6.1 Por classe de tamanho (S3 kA=5) e memória × tempo contra requisições
 
 | política | 1–3B | 4–8B | 9–30B | 32B | GB·s/req 1–3B | 4–8B | 9–30B | 32B |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Ociosidade 10 s | 60.7 | 66.8 | 44.8 | 55.5 | 1.11 | 4.47 | 4.71 | 12.89 |
-| + reserva k=0 | 31.7 | 32.8 | 59.1 | 85.9 | 0.45 | 3.28 | 5.41 | 17.06 |
-| + reserva k=2 | 33.2 | 39.8 | 56.9 | 74.1 | 0.47 | 3.55 | 5.40 | 17.09 |
-| Troca por vazão (com retenção) | 70.9 | 60.0 | 44.0 | 20.7 | 1.65 | 5.55 | 7.52 | 10.14 |
-| Troca por vazão + melhor encaixe | 72.3 | 64.8 | 41.8 | 22.8 | 1.78 | 5.51 | 7.07 | 10.68 |
-| Prazo com residência + melhor encaixe | 47.1 | 46.2 | 31.8 | 41.9 | 1.22 | 4.98 | 7.00 | 16.80 |
-| Prazo com residência | 44.2 | 42.7 | 34.7 | 29.8 | 1.04 | 4.68 | 5.59 | 15.83 |
-| EDF entre modelos | 50.8 | 49.6 | 34.6 | 26.6 | 1.07 | 5.13 | 6.98 | 15.55 |
+| Idle eviction 10 s | 60.7 | 66.8 | 44.8 | 55.5 | 1.11 | 4.47 | 4.71 | 12.89 |
+| + Reservation k=0 | 31.7 | 32.8 | 59.1 | 85.9 | 0.45 | 3.28 | 5.41 | 17.06 |
+| + Reservation k=2 | 33.2 | 39.8 | 56.9 | 74.1 | 0.47 | 3.55 | 5.40 | 17.09 |
+| Throughput swap (with Swap hold) | 70.9 | 60.0 | 44.0 | 20.7 | 1.65 | 5.55 | 7.52 | 10.14 |
+| Throughput swap + Best-fit victims | 72.3 | 64.8 | 41.8 | 22.8 | 1.78 | 5.51 | 7.07 | 10.68 |
+| Residency-aware VLT + Best-fit victims | 47.1 | 46.2 | 31.8 | 41.9 | 1.22 | 4.98 | 7.00 | 16.80 |
+| Residency-aware VLT | 44.2 | 42.7 | 34.7 | 29.8 | 1.04 | 4.68 | 5.59 | 15.83 |
+| EDF | 50.8 | 49.6 | 34.6 | 26.6 | 1.07 | 5.13 | 6.98 | 15.55 |
 
 GB·s/req = fração de pesos × tempo residente da classe ÷ fração das requisições da classe (visão DRF, R17): o 32B usa
 10–17 vezes mais memória·tempo do que a sua parte da demanda; a reserva tira memória dos pequenos (1,11 → 0,45).
@@ -122,7 +132,7 @@ GB·s/req = fração de pesos × tempo residente da classe ÷ fração das requi
 
 32B no prazo relativo, média das 2 repetições (% das requisições que vão para o 32B entre parênteses):
 
-| Cenário | Ociosidade 10 s | + reserva k=0 | + reserva k=2 | Troca por vazão | Prazo + melhor encaixe |
+| Cenário | Idle eviction 10 s | + Reservation k=0 | + Reservation k=2 | Throughput swap | Residency-aware VLT + Best-fit victims |
 | --- | --- | --- | --- | --- | --- |
 | Uniforme (7%) | 0 | 62 | 51 | 0 | 29 |
 | Pequenos populares 0,9 (2%) | 0 | 60 | 51 | 5 | 45 |
@@ -133,17 +143,17 @@ GB·s/req = fração de pesos × tempo residente da classe ÷ fração das requi
 | Grandes populares 2,1 (66%) | 100 | 99 | 96 | 22 | 6 |
 | Pequenos populares 2,1 (0,2%) | 89 | 100 | 89 | 83 | 100 |
 
-Quando o 32B é popular, quem fica com 0% na ociosidade 10 s é o 14B (grandes populares 0,9, com rajadas e 2,1); a
+Quando o 32B é popular, quem fica com 0% na *Idle eviction 10 s* é o 14B (grandes populares 0,9, com rajadas e 2,1); a
 reserva o leva a 34–53% (k=0).
 
-### 6.3 Pareado contra a ociosidade 10 s (mesmo job; 14 pares H)
+### 6.3 Pareado contra a *Idle eviction 10 s* (mesmo job; 14 pares H)
 
 | política | total S3 | 32B S3 | 1–3B S3 |
 | --- | --- | --- | --- |
-| + reserva k=0 | −11,8 [−36, +0] (1/14 acima) | +30,4 [−6, +86] (8/14) | −29,0 [−50, −1] (0/14) |
-| + reserva k=2 | −11,5 [−28, +1] (1/14) | +18,7 [−31, +62] (7/14) | −27,5 [−49, −0] (0/14) |
-| Troca por vazão | −10,7 [−46, +7] (4/14) | −34,7 [−97, +24] (3/14) | +10,2 [−7, +47] (8/14) |
-| Prazo + melhor encaixe | −32,2 [−68, −3] (0/14) | −13,6 [−94, +52] (8/14) | −13,6 [−42, +14] (2/14) |
+| + Reservation k=0 | −11,8 [−36, +0] (1/14 acima) | +30,4 [−6, +86] (8/14) | −29,0 [−50, −1] (0/14) |
+| + Reservation k=2 | −11,5 [−28, +1] (1/14) | +18,7 [−31, +62] (7/14) | −27,5 [−49, −0] (0/14) |
+| Throughput swap | −10,7 [−46, +7] (4/14) | −34,7 [−97, +24] (3/14) | +10,2 [−7, +47] (8/14) |
+| Residency-aware VLT + Best-fit victims | −32,2 [−68, −3] (0/14) | −13,6 [−94, +52] (8/14) | −13,6 [−42, +14] (2/14) |
 
 Média dos pares, [mínimo, máximo] e quantos pares acima de zero. Nos 6 pares sem ganho do 32B ele já estava em ~100%.
 
@@ -167,34 +177,34 @@ reserva do 32B com 24,7 GB livres, quatro 3B com fila precisando de 13,9 GB cada
 despejo). Dois terços das reservas são de modelos pequenos, que param do mesmo jeito. Por isso `k_F` = 2 quase não
 alivia os pequenos: o custo vem da reserva parada, não do momento em que ela começa.
 
-### 7.2 Por que as políticas por prazo caem
+### 7.2 Por que as políticas *deadline-based* caem
 
 `polyaxon/f14_diag_ocupacao.py` (`reports/data/F14/diag/ocupacao.md`), média no tempo:
 
 | política | pesos residentes (GB) | modelos residentes | GB em transição | residentes sem requisição | fora da GPU com fila |
 | --- | --- | --- | --- | --- | --- |
-| Ociosidade 10 s | 71,9 | 6,6 | 0,4 | 1,7 | 4,0 |
-| + reserva k=0 | 76,2 | 4,5 | 0,4 | 1,0 | 8,0 |
-| Troca por vazão | 66,4 | 8,0 | 6,2 | 2,9 | 2,7 |
-| Prazo + melhor encaixe | 63,1 | 5,9 | 12,6 | 2,3 | 5,7 |
-| Prazo com residência | 56,8 | 5,4 | 16,8 | 1,9 | 5,5 |
-| EDF entre modelos | 59,9 | 5,7 | 14,7 | 2,0 | 5,3 |
+| Idle eviction 10 s | 71,9 | 6,6 | 0,4 | 1,7 | 4,0 |
+| + Reservation k=0 | 76,2 | 4,5 | 0,4 | 1,0 | 8,0 |
+| Throughput swap | 66,4 | 8,0 | 6,2 | 2,9 | 2,7 |
+| Residency-aware VLT + Best-fit victims | 63,1 | 5,9 | 12,6 | 2,3 | 5,7 |
+| Residency-aware VLT | 56,8 | 5,4 | 16,8 | 1,9 | 5,5 |
+| EDF | 59,9 | 5,7 | 14,7 | 2,0 | 5,3 |
 
-As políticas por prazo mantêm 13–17 GB em carga/descarga o tempo todo: dão a vez ao modelo mais atrasado, cada troca
+As políticas *deadline-based* mantêm 13–17 GB em carga/descarga o tempo todo: dão a vez ao modelo mais atrasado, cada troca
 leva 5–11 s (contra ~1,5 s com o 8B na F6), e a própria troca atrasa os outros, que viram os próximos.
 
 ## 8. Conclusões
 
-1. Com tamanhos diferentes surge fome por tamanho: o despejo por ociosidade deixa sem atendimento o maior modelo que
+1. Com tamanhos diferentes surge fome por tamanho: a *Idle eviction 10 s* deixa sem atendimento o maior modelo que
    não fica ocupado o tempo todo (32B pouco pedido, ou 14B quando o 32B ocupa a GPU).
-2. Reter a memória da troca não basta; a troca por vazão raramente escolhe trazer o 32B.
+2. O *Swap hold* (reter a memória da troca) não basta; a *Throughput swap* raramente escolhe trazer o 32B.
 3. A reserva acaba com a fome em todos os cenários, mas hoje fica ~80% do tempo parada, bloqueando modelos que caberiam.
-4. As políticas por prazo, vencedoras com modelos iguais, não servem para tamanhos diferentes no estado atual.
+4. As políticas *deadline-based*, vencedoras com modelos iguais, não servem para tamanhos diferentes no estado atual.
 5. **Alvo (D74): nenhum modelo com fome.** O candidato é a reserva; o defeito a corrigir é a espera passiva por vítimas.
 
 ## 9. Próximo passo proposto: reserva planejada
 
-Antes de reservar, escolher o conjunto de vítimas pelo melhor encaixe (A14.6) **entre todos os residentes**, ocupados
+Antes de reservar, escolher o conjunto de vítimas pelo *Best-fit victims* (A14.6) **entre todos os residentes**, ocupados
 inclusive (perda de uma vítima = requisições na fila + taxa de chegada × Ĉ_rot dela), que libera a necessidade do
 modelo; despejar o conjunto de uma vez (sem preempção: o lote em execução termina, a fila volta) e reservar só essa
 memória. Sem conjunto possível, não reservar. Reservar só para quem espera além de k × Ĉ_rot (fome), não para todo
@@ -211,28 +221,28 @@ Média das 7 cargas H:
 
 | política | TTFT<1s | TTFT<5s | TPOT≤5×P95 | TPOT<100ms | S3 kA=5 | pior modelo S3 | TTFT p50 (s) | TTFT p90 (s) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Ociosidade 10 s | 68,4 | 76,3 | 99,5 | 97,8 | 75,0 | 31,3 | 0,9 | 93,7 |
-| + reserva k=0 | 60,0 | 65,0 | 99,9 | 99,2 | 66,7 | 21,4 | 7,1 | 75,8 |
-| + reserva k=2 | 61,2 | 66,4 | 99,1 | 97,8 | 67,7 | 27,2 | 7,0 | 62,4 |
-| Troca por vazão (com retenção) | 67,3 | 71,2 | 99,5 | 94,7 | 73,7 | 34,2 | 2,4 | 98,4 |
-| Prazo com residência + melhor encaixe | 48,1 | 54,5 | 99,1 | 94,9 | 59,8 | 43,0 | 7,4 | 38,1 |
+| Idle eviction 10 s | 68,4 | 76,3 | 99,5 | 97,8 | 75,0 | 31,3 | 0,9 | 93,7 |
+| + Reservation k=0 | 60,0 | 65,0 | 99,9 | 99,2 | 66,7 | 21,4 | 7,1 | 75,8 |
+| + Reservation k=2 | 61,2 | 66,4 | 99,1 | 97,8 | 67,7 | 27,2 | 7,0 | 62,4 |
+| Throughput swap (with Swap hold) | 67,3 | 71,2 | 99,5 | 94,7 | 73,7 | 34,2 | 2,4 | 98,4 |
+| Residency-aware VLT + Best-fit victims | 48,1 | 54,5 | 99,1 | 94,9 | 59,8 | 43,0 | 7,4 | 38,1 |
 
 Por classe (S3 kA=5):
 
 | política | 1–3B | 4–8B | 9–30B | 32B |
 | --- | --- | --- | --- | --- |
-| Ociosidade 10 s | 60,8 | 56,0 | 57,0 | 75,7 |
-| + reserva k=0 | 35,7 | 40,5 | 71,7 | 94,0 |
-| + reserva k=2 | 40,9 | 47,4 | 69,6 | 81,0 |
-| Troca por vazão (com retenção) | 71,2 | 63,7 | 69,2 | 40,5 |
-| Prazo com residência + melhor encaixe | 54,0 | 56,7 | 39,9 | 58,5 |
+| Idle eviction 10 s | 60,8 | 56,0 | 57,0 | 75,7 |
+| + Reservation k=0 | 35,7 | 40,5 | 71,7 | 94,0 |
+| + Reservation k=2 | 40,9 | 47,4 | 69,6 | 81,0 |
+| Throughput swap (with Swap hold) | 71,2 | 63,7 | 69,2 | 40,5 |
+| Residency-aware VLT + Best-fit victims | 54,0 | 56,7 | 39,9 | 58,5 |
 
-- O padrão de 4 req/s se repete com menos carga, mais fraco. A ociosidade 10 s ainda deixa modelos grandes com fome:
+- O padrão de 4 req/s se repete com menos carga, mais fraco. A *Idle eviction 10 s* ainda deixa modelos grandes com fome:
   32B com 1,7% no C10 e 28% no uniforme, 14B com 0% em grandes populares 0,9 com rajadas.
 - A reserva k=0 mantém o 32B em ≥ 82,6% e o 14B em ≥ 52,7% em todas as cargas, e o custo nos pequenos cai pouco
   (1–3B 60,8 → 35,7). Total −8,3 pontos (contra −11,8 a 4 req/s).
-- A troca por vazão quase empata no total com a ociosidade (73,7 contra 75,0) e segue abandonando o 32B (40,5%).
-- A política por prazo melhora com menos carga (59,8%) e tem o melhor pior modelo (43,0%), mas continua bem abaixo no
+- A *Throughput swap* quase empata no total com a *Idle eviction 10 s* (73,7 contra 75,0) e segue abandonando o 32B (40,5%).
+- A *Residency-aware VLT* melhora com menos carga (59,8%) e tem o melhor pior modelo (43,0%), mas continua bem abaixo no
   total.
 - A conclusão da seção 8 vale nas duas taxas; o custo da reserva aos pequenos não é efeito só da carga alta, o que
   reforça o diagnóstico 7.1 (reserva parada).

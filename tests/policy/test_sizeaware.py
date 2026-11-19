@@ -253,6 +253,79 @@ class HoldForSwapTarget(_Env):
         self.assertEqual(_run(p, self.SPEC)[1][0], "x32")  # 80 GB: the 32B first, the 1B also fits after it
 
 
+class HoldDoesNotLeak(_Env):
+    """P18 (F14 A0.4 logs): a model blocked only by the 32B's hold got a victimless swap reservation and, placed
+    first in the next cycle, took the memory held for the 32B."""
+    SIZES = HoldForSwapTarget.SIZES
+
+    def test_blocked_model_gets_no_reservation(self):
+        p = _policy("throughput", 40.0, self.SIZES)
+        p._reserve("x32", time.time())
+        dea, act = _run(p, HoldForSwapTarget.SPEC)
+        self.assertEqual((dea, act), ([], []))
+        self.assertFalse(p._reserved("e1", time.time()))
+
+    def test_older_reservation_keeps_the_memory(self):
+        # the 1B comes first in the queue order and also holds a (later) reservation: the 32B's is older, so the
+        # 32B still goes first and the 1B may not take the memory being freed for it
+        # e1's requests are past their 7 s SLO and x32's are not, so by violation rate e1 would go first
+        spec = {"e1": (False, 3, 60.0), "b3": (True, 2, 1.0), "x32": (False, 1, 3.0)}
+        p = _policy("throughput", 40.0, self.SIZES)
+        now = time.time()
+        p._reserve("x32", now - 60)
+        p._reserve("e1", now - 1)
+        self.assertEqual(_run(p, spec)[1], [])
+
+
+class StarvationAwareSwap(_Env):
+    """A14.8 (D75/D76): three busy 8B models with long queues hold the GPU; the 32B waits with one request. Its aged
+    demand never beats the 8Bs' tokens/s, so the plain Throughput swap never brings it in; with the starvation bound
+    S, once it waited S × Ĉ_rot(32B) (11.2 s in the F14 table) it is swapped in anyway."""
+    SIZES = {"a8": "8B", "b8": "8B", "c8": "8B", "x32": "32B"}
+    CROT = {"PRISM_CROT_FILE": "reports/registro/c_rot_f14.json"}
+
+    def spec(self, wait32=120.0, wait_a=1.0):
+        return {"a8": (True, 20, wait_a), "b8": (True, 20, 1.0), "c8": (True, 20, 1.0), "x32": (False, 1, wait32)}
+
+    def _go(self, spec=None, **env):
+        p = _policy("throughput", 40.0, self.SIZES, **{**self.CROT, **env})
+        return p, _run(p, spec or self.spec())
+
+    def test_plain_throughput_swap_never_brings_it(self):
+        self.assertEqual(self._go()[1], ([], []))
+
+    def test_starving_model_is_swapped_in(self):
+        p, (dea, act) = self._go(PRISM_SWAP_STARVE_S="5")
+        self.assertEqual(sorted(dea), ["a8", "b8"])  # two 8Bs free the missing ~30 GB with the least loss
+        self.assertTrue(p._reserved("x32", time.time()))
+        self.assertEqual(p.starve_inflight, {"x32": 0})
+
+    def test_not_yet_starving(self):
+        self.assertEqual(self._go(self.spec(wait32=30.0), PRISM_SWAP_STARVE_S="5")[1], ([], []))  # 30 < 5 × 11.2
+
+    def test_starving_victim_is_protected(self):
+        _, (dea, _) = self._go(self.spec(wait_a=60.0), PRISM_SWAP_STARVE_S="5")  # a8's queue: 60 s > 5 × 6.6 s
+        self.assertNotIn("a8", dea)
+        self.assertEqual(sorted(dea), ["b8", "c8"])
+
+    def test_one_starving_swap_per_gpu(self):
+        # a starving 14B's swap is already filling the GPU: the 32B waits for it instead of evicting more
+        p = _policy("throughput", 40.0, {**self.SIZES, "y14": "14B"}, PRISM_SWAP_STARVE_S="5", **self.CROT)
+        p.starve_inflight = {"y14": 0}
+        p._reserve("y14", time.time() - 5)
+        self.assertEqual(_run(p, {**self.spec(), "y14": (False, 1, 200.0)})[0], [])
+
+    def test_hrrn_aging_scales_with_own_swap_time(self):
+        p = _policy("throughput", 40.0, self.SIZES, PRISM_SWAP_AGING="hrrn", **self.CROT)
+        queues, _ = _state(time.time(), {"x32": (False, 1, 112.43)})
+        base = 1250 / p.DEMAND_WINDOW
+        self.assertAlmostEqual(p._aged_demand(queues["x32"], time.time(), "x32") / base, 11.0, places=1)
+
+    def test_knobs_only_for_throughput(self):
+        with self.assertRaises(ValueError):
+            _policy("idle", 40.0, self.SIZES, PRISM_SWAP_STARVE_S="5", **self.CROT)
+
+
 class HoldInDeadlinePlace(unittest.TestCase):
     def test_reserved_model_holds_in_place(self):
         from sglang.multi_model.scheduling.policy import deadline as dl

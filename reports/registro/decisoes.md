@@ -1116,3 +1116,61 @@ A9.2 sem A14.6 e A0.4+A14.6 (dominados ou equivalentes na repetição 1). 8 jobs
    `polyaxon/configs/f14_camp_R2_queue_r1.tsv`, jobs `f14r2-*-r1`, estado em `reports/data/F14/campanha3/jobs.tsv`.
    As bases dedicadas continuam as da D71 (R = 4).
 6. **Relatório da F14 e integração no `scheduling-research`:** autorizados.
+
+## D75 — Revisão da F14: políticas *deadline-based* com prazo pelo tempo de troca (A14.2, A14.3), P18 na Throughput swap, nomes em inglês, reserva planejada sobre a Throughput swap (2026-11-18, Gabriel)
+
+Contexto (revisão da apresentação de 2026-11-17 pelo Gabriel): (1) as adaptações *deadline-based* planejadas (A14.2, A14.3)
+não foram construídas (D65–D67 as trocaram por A14.5/A14.6) e as políticas por prazo só rodaram na repetição 1; (2) todas
+perseguiram o prazo S3 `k_A`=5 (5 × Ĉ_at: 3 s no 1B, 4,2 s no 3B), menor que o tempo de troca medido sem preempção
+(`c_rot_f14.json`: 1B 5,4 s, 3B 5,8 s, 8B 6,6 s, 14B 8,7 s, 32B 11,2 s), então para 11 dos 15 modelos toda requisição que
+precisa de troca já nasce perdida; o S6 (`k_R` × Ĉ_rot, previsto na F14.8) só foi calculado como métrica, e o cliente lia
+`c_rot.json` da F5 (sem 1B), o que impedia rodar S6 nas cargas H.
+
+1. **Construir A14.3 e A14.2** (feito, `policy/deadline.py`, testes `tests/policy/test_size_deadline.py`):
+   - **A14.3 EDF with swap-time slack** (`PRISM_EDF_COST_AWARE=1`): a folga de um modelo inativo que não cabe na memória
+     livre usa o seu Ĉ_rot(m) em vez de Ĉ_at(m); uma vítima só é aceita se o seu prazo viável mais cedo, depois de esperar
+     o próprio Ĉ_rot(v) para voltar, continua mais tarde que o do modelo que entra.
+   - **A14.2 Size-aware residency-aware VLT** (`PRISM_LVF_SIZE_AWARE=1`, sobre a A9.2): troca só se o ganho supera a
+     **soma** dos custos das vítimas (não o custo de cada uma), com o conjunto de menor custo total (Best-fit victims).
+   - Prazo das políticas *deadline-based* = **S6** (`PRISM_OVL_SLO_SPEC=S6:kR=k,kD=5`) com a tabela da F14:
+     `slo_metrics.py` passa a usar `PRISM_CROT_FILE` quando definido (a mesma tabela do controlador).
+2. **P18** (`reports/erros.md`): a Swap hold da Throughput swap vazava (reserva sem vítimas para quem só estava bloqueado
+   pela retenção de outro, que depois passava à frente). Corrigido em `simple_global.py`. Os resultados da Throughput swap
+   na F14 para o 32B medem o vazamento; a conclusão 2 do relatório da F14 ("raramente escolhe trazer o 32B") está errada
+   (errata no relatório).
+3. **Nomes das políticas em inglês** em relatórios, apresentações, tabelas e scripts (regra 7 do CLAUDE.md, lista em
+   `docs/agent/glossary.md`); relatórios anteriores à F14 ficam como estão.
+4. **Reserva planejada sobre a Throughput swap** (não sobre a Idle eviction 10 s). Com a P18 corrigida, a Throughput swap
+   já escolhe um conjunto de vítimas (inclusive ocupadas), despeja de uma vez e retém a memória: é a reserva planejada
+   da seção 9 do relatório da F14. Falta o gatilho de fome, que é o item 5.
+5. **Throughput swap ciente da fome (A14.8) — proposta do agente, desenho a aprovar.** O Gabriel pediu uma adaptação que
+   aumente o valor de um modelo quanto mais ele passa fome. Hoje o valor de quem espera é a demanda envelhecida
+   `D_m = fila_tokens/30 s × (1 + espera_m/30 s)` e a troca acontece se `D_m > 1,2 × tokens/s perdidos das vítimas`.
+   Proposta, em duas partes:
+   - **Envelhecimento pela razão de resposta (HRRN, R21):** a fome do modelo é medida em trocas dele mesmo,
+     `σ_m = espera_m / Ĉ_rot(m)`, e o valor passa a `V_m = D_m × (1 + σ_m)`: cresce sem limite com a espera, na escala
+     do custo de trazer aquele modelo (o mesmo princípio de `(espera + serviço) / serviço` do HRRN).
+   - **Promoção com limite de fome S (como a reserva da cabeça da fila no EASY backfilling, R15):** quando `σ_m ≥ S`, o
+     modelo está com fome e a troca para ele deixa de depender da margem de vazão: vítimas = conjunto de menor perda
+     (Best-fit victims, ocupadas incluídas, sem modelos também com fome), despejo de uma vez, Swap hold até ativar; uma
+     promoção por GPU de cada vez, na ordem de quem começou a passar fome primeiro. Isso limita a espera a cerca de
+     `S × Ĉ_rot(m)` + saída das vítimas + carga (alvo D74: nenhum modelo com fome).
+   - Knobs propostos: `PRISM_SWAP_AGING=fixed|hrrn` e `PRISM_SWAP_STARVE_S` (0 = desligado); níveis S ∈ {5, 10}
+     (32B: ~56 s / ~112 s; 1B: ~27 s / ~54 s). Implementação só depois do OK do Gabriel.
+
+## D76 — A14.8 aprovada e implementada; campanha de 7 braços aprovada; numeração separada da A14.7 de outra sessão (2026-11-18, Gabriel: "i approve")
+
+1. **Desenho da D75 item 5 aprovado** e implementado como **A14.8 Starvation-aware Throughput swap**
+   (`simple_global.py`; testes `tests/policy/test_sizeaware.py` `StarvationAwareSwap`, 7):
+   `PRISM_SWAP_AGING=hrrn` (demanda × (1 + espera / Ĉ_rot(m)), R21) e `PRISM_SWAP_STARVE_S=S` (σ_m = espera / Ĉ_rot(m)
+   ≥ S: troca sem a margem de vazão, vítimas de menor perda entre todos os residentes exceto os também com fome, uma
+   troca de faminto por GPU em curso, o que começou a passar fome primeiro vem antes; nota `starving_swap` no
+   `decisions.jsonl`). Só com `PRISM_EVICTION=throughput|value`.
+2. **Numeração:** outra sessão (ramo `worktree-f14-a147-reserva-planejada`, commits `60c187e`..`139823f`) implementou em
+   paralelo a **A14.7 = reserva planejada sobre a Idle eviction 10 s** (`PRISM_RESERVE_PLAN`, pedida na D74 antes da
+   D75 item 4) e registrou R19 (Kubernetes) e R20 (Borg) e a tarefa F14.11. Por isso esta adaptação é a **A14.8**, o HRRN
+   é a **R21** e a revisão da D75 é a tarefa **F14.12**. A D75 item 4 (reserva planejada sobre a Throughput swap) é
+   cumprida pela A14.8 com a P18 corrigida; a A14.7 da outra sessão fica disponível como braço de comparação.
+3. **Campanha aprovada** (proposta da D75): 1 repetição, 8 cargas, um job H por vez (D72), 7 braços intercalados:
+   Idle eviction 10 s, Throughput swap (com P18), EDF / A14.3 / Residency-aware VLT / A14.2 em S6 `k_R`=2, A14.8 S=5.
+   `k_R` 1 e 4 depois, só nas cargas com fome. Antes: smoke `f14_d75_smoke_suite.tsv` (4 braços, H-unif, 180 s + 60 s).

@@ -56,9 +56,9 @@ CLASSES = [("1-3B", 0, 7.0), ("4-8B", 7.0, 17.0), ("9-30B", 17.0, 57.0), ("31-70
 CLASS_ORDER = [c for c, _, _ in CLASSES]
 MIN_REQS = 20
 ARMS = ["A0.2_A1", "A0.4", "A9.2", "A2.1", "A0.2_A1_R0", "A0.2_A1_R2", "A0.4_BF", "A9.2_BF"]
-NAMES = {"A0.2_A1": "A0.2+A1 (ociosidade 10 s)", "A0.4": "A0.4 (troca por vazão)", "A9.2": "A9.2 (VLT residência)",
-         "A2.1": "A2.1 (EDF)", "A0.2_A1_R0": "A0.2+A1 + A14.5 reserva kF=0", "A0.2_A1_R2": "A0.2+A1 + A14.5 reserva kF=2",
-         "A0.4_BF": "A0.4 + A14.6 melhor encaixe", "A9.2_BF": "A9.2 + A14.6 melhor encaixe"}
+NAMES = {"A0.2_A1": "A0.2+A1 (Idle eviction 10 s)", "A0.4": "A0.4 (Throughput swap)", "A9.2": "A9.2 (Residency-aware VLT)",
+         "A2.1": "A2.1 (EDF)", "A0.2_A1_R0": "A0.2+A1 + A14.5 Reservation kF=0", "A0.2_A1_R2": "A0.2+A1 + A14.5 Reservation kF=2",
+         "A0.4_BF": "A0.4 + A14.6 Best-fit victims", "A9.2_BF": "A9.2 + A14.6 Best-fit victims"}
 ORDER = ["unif", "g09", "g21", "p09", "p21", "real", "g09b", "c10"]
 WNAME = {"unif": "H-unif", "g09": "H-G-0,9", "g21": "H-G-2,1", "p09": "H-P-0,9", "p21": "H-P-2,1", "real": "H-real",
          "g09b": "H-G-0,9 rajadas", "c10": "C10"}

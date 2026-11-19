@@ -19,10 +19,10 @@ TITLE = sys.argv[sys.argv.index("--title") + 1] if "--title" in sys.argv else "T
 n = pd.read_csv(D + "niveis.csv")
 c = pd.read_csv(D + "classes.csv")
 ARMS = ["A0.2_A1", "A0.2_A1_R0", "A0.2_A1_R2", "A0.4", "A0.4_BF", "A9.2_BF", "A9.2", "A2.1"]
-NAME = {"A0.2_A1": "Ociosidade 10 s", "A0.2_A1_R0": "Ociosidade 10 s + reserva k=0",
-        "A0.2_A1_R2": "Ociosidade 10 s + reserva k=2", "A0.4": "Troca por vazão (com retenção)",
-        "A0.4_BF": "Troca por vazão + melhor encaixe", "A9.2_BF": "Prazo com residência + melhor encaixe",
-        "A9.2": "Prazo com residência", "A2.1": "EDF entre modelos"}
+NAME = {"A0.2_A1": "Idle eviction 10 s", "A0.2_A1_R0": "Idle eviction 10 s + Reservation k=0",
+        "A0.2_A1_R2": "Idle eviction 10 s + Reservation k=2", "A0.4": "Throughput swap (with Swap hold)",
+        "A0.4_BF": "Throughput swap + Best-fit victims", "A9.2_BF": "Residency-aware VLT + Best-fit victims",
+        "A9.2": "Residency-aware VLT", "A2.1": "EDF"}
 WN = {"unif": "Uniforme", "g09": "Grandes populares 0,9", "g21": "Grandes populares 2,1", "p09": "Pequenos populares 0,9",
       "p21": "Pequenos populares 2,1", "real": "Popularidade real", "g09b": "Grandes populares 0,9 com rajadas",
       "c10": "Controle de tamanhos (C10)"}
