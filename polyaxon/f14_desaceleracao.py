@@ -29,23 +29,27 @@ import pandas as pd
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 D = ROOT / "reports" / "data" / "F14"
-SRC = {"r12": D / "apresentacao" / "r12", "d76": D / "apresentacao" / "d76_parcial", "n32": D / "n32" / "analise"}
+SRC = {"r12": D / "apresentacao" / "r12", "d76": D / "apresentacao" / "d76_parcial", "n32": D / "n32" / "analise",
+       "d82": D / "d82" / "analise"}  # D82 base: f14_analysis.py reports/data/F14/d82/analise <validador>/*.csv
+SRC = {k: v for k, v in SRC.items() if (v / "niveis.csv").exists()}
 DED = json.load(open(ROOT / "reports" / "registro" / "latencia_ded.json"))
 NAME = {"A0.2_A1": "Idle eviction 10 s", "A0.4": "Throughput swap", "A2.1": "EDF", "A9.2": "Residency-aware VLT",
         "A0.2_A1_R0": "Idle eviction 10 s + reserva k = 0", "A0.2_A1_R2": "Idle eviction 10 s + reserva k = 2",
         "A0.4_BF": "Throughput swap + Best-fit victims", "A9.2_BF": "Residency-aware VLT + Best-fit victims",
         "A2.1_S6k2": "EDF (prazo 2× troca)", "A14.3_S6k2": "EDF with swap-time slack",
         "A9.2_S6k2": "Residency-aware VLT (prazo 2× troca)", "A14.2_S6k2": "Size-aware residency-aware VLT",
-        "A14.8_S5_v3": "Starvation-aware Throughput swap"}
+        "A14.8_S5_v3": "Starvation-aware Throughput swap", "A14.9": "Max-slowdown swap"}
 KIND = {"A0.2_A1": "base (Prism)", "A0.4": "base", "A2.1": "base", "A9.2": "base", "A2.1_S6k2": "base",
         "A9.2_S6k2": "base"}
 ARMS = {"r12": ["A0.2_A1", "A0.4", "A2.1", "A9.2", "A0.2_A1_R0", "A0.2_A1_R2", "A0.4_BF", "A9.2_BF"],
         "d76": ["A0.2_A1", "A0.4", "A2.1_S6k2", "A9.2_S6k2", "A14.3_S6k2", "A14.2_S6k2", "A14.8_S5_v3"],
-        "n32": ["A0.2_A1", "A0.4", "A2.1_S6k2", "A9.2_S6k2", "A14.3_S6k2", "A14.2_S6k2", "A14.8_S5_v3"]}
-CAMP = {"r12": "primeira campanha", "d76": "campanha nova", "n32": "sem o 32B"}
+        "n32": ["A0.2_A1", "A0.4", "A2.1_S6k2", "A9.2_S6k2", "A14.3_S6k2", "A14.2_S6k2", "A14.8_S5_v3"],
+        "d82": ["A0.2_A1", "A0.4", "A2.1_S6k2", "A9.2_S6k2", "A14.3_S6k2", "A14.9"]}
+CAMP = {"r12": "primeira campanha", "d76": "campanha nova", "n32": "sem o 32B", "d82": "base D82"}
 WN = {"unif": "Uniforme", "g09": "Grandes populares, moderado", "g21": "Grandes populares, extremo",
       "p09": "Pequenos populares, moderado", "p21": "Pequenos populares, extremo", "real": "Popularidade real",
-      "g09b": "Grandes populares, com rajadas", "c10": "Controle (8 modelos)"}
+      "g09b": "Grandes populares, com rajadas", "c10": "Controle (8 modelos)", "c1n10": "C1n10 (10 × 8B)",
+      "t1": "T1 (12 × 8B)"}
 SIZE = {2.3: "1B", 6.0: "3B", 14.2: "7B", 15.0: "8B", 27.5: "14B", 61.0: "32B"}
 CLS = [("1–3B", 0, 7), ("4–8B", 7, 17), ("14B", 17, 57), ("32B", 57, 1e9)]
 

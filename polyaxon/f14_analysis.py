@@ -58,7 +58,8 @@ CLASS_ORDER = [c for c, _, _ in CLASSES]
 MIN_REQS = 20
 ARMS = ["A0.2_A1", "A0.4", "A9.2", "A2.1", "A0.2_A1_R0", "A0.2_A1_R2", "A0.4_BF", "A9.2_BF",
         # D75-D79: deadline-based at S6 kR=2, their size adaptations, A14.8 by version (v1 D76, v2 D78, v3 D79)
-        "A2.1_S6k2", "A14.3_S6k2", "A9.2_S6k2", "A14.2_S6k2", "A14.8_S5_v1", "A14.8_S5_v2", "A14.8_S5_v3"]
+        "A2.1_S6k2", "A14.3_S6k2", "A9.2_S6k2", "A14.2_S6k2", "A14.8_S5_v1", "A14.8_S5_v2", "A14.8_S5_v3",
+        "A14.9"]  # D82: Max-slowdown swap
 NAMES = {"A0.2_A1": "A0.2+A1 (Idle eviction 10 s)", "A0.4": "A0.4 (Throughput swap)", "A9.2": "A9.2 (Residency-aware VLT)",
          "A2.1": "A2.1 (EDF)", "A0.2_A1_R0": "A0.2+A1 + A14.5 Reservation kF=0", "A0.2_A1_R2": "A0.2+A1 + A14.5 Reservation kF=2",
          "A0.4_BF": "A0.4 + A14.6 Best-fit victims", "A9.2_BF": "A9.2 + A14.6 Best-fit victims",
@@ -66,10 +67,12 @@ NAMES = {"A0.2_A1": "A0.2+A1 (Idle eviction 10 s)", "A0.4": "A0.4 (Throughput sw
          "A9.2_S6k2": "A9.2 (Residency-aware VLT) S6 kR=2", "A14.2_S6k2": "A14.2 (Size-aware residency-aware VLT) S6 kR=2",
          "A14.8_S5_v1": "A14.8 v1 (Starvation-aware Throughput swap) S=5",
          "A14.8_S5_v2": "A14.8 v2 (Starvation-aware Throughput swap) S=5",
-         "A14.8_S5_v3": "A14.8 v3 (Starvation-aware Throughput swap) S=5"}
-ORDER = ["unif", "g09", "g21", "p09", "p21", "real", "g09b", "c10"]
+         "A14.8_S5_v3": "A14.8 v3 (Starvation-aware Throughput swap) S=5",
+         "A14.9": "A14.9 (Max-slowdown swap)"}
+ORDER = ["unif", "g09", "g21", "p09", "p21", "real", "g09b", "c10", "c1n10", "t1"]
+NOT_H = {"c10", "c1n10", "t1"}  # D82: C1n10 (10 x 8B) and T1 (12 x 8B) are equal-size workloads, not H
 WNAME = {"unif": "H-unif", "g09": "H-G-0,9", "g21": "H-G-2,1", "p09": "H-P-0,9", "p21": "H-P-2,1", "real": "H-real",
-         "g09b": "H-G-0,9 rajadas", "c10": "C10"}
+         "g09b": "H-G-0,9 rajadas", "c10": "C10", "c1n10": "C1n10 (10 × 8B)", "t1": "T1 (12 × 8B)"}
 SPECS = {"t1": "S1:ttft=1,tpot=1000", "t2": "S1:ttft=2,tpot=1000", "t5": "S1:ttft=5,tpot=1000",
          "S1Dk2": "S1D:ttft=1,kD=2", "S1Dk5": "S1D:ttft=1,kD=5", "S1": "S1:ttft=1,tpot=0.1",
          "S3k5": "S3:kA=5,kD=5", "S6k1": "S6:kR=1,kD=5", "S6k2": "S6:kR=2,kD=5"}
@@ -78,7 +81,7 @@ SPECS = {"t1": "S1:ttft=1,tpot=1000", "t2": "S1:ttft=2,tpot=1000", "t5": "S1:ttf
 def job_workload(job):
     """(workload, rep, suffix) from the job name; workload None for jobs holding several workloads (f14n32v2/v3:
     one line per workload, the workload is taken from each level's step)."""
-    m = re.match(r"f14(?:p|r2|n32|d76)-(\w+?)-r(\d+)([a-z]?)$", job)
+    m = re.match(r"f14(?:p|r2|n32|d76|d82)-(\w+?)-r(\d+)([a-z]?)$", job)
     if m:
         return (m.group(1), int(m.group(2)), m.group(3))
     m = re.match(r"f14n32v\d-r(\d+)$", job)
@@ -232,7 +235,7 @@ def report(dest, rows, classes):
             vals = [fmt(float(np.nanmean([r[k] for r in ar])), bool(p)) for k, _, p in cols]
             L.append(f"| {NAMES[a]} | " + " | ".join(vals) + " |")
         L.append("")
-    hs = [r for r in rows if r["carga"] != "c10"]
+    hs = [r for r in rows if r["carga"] not in NOT_H]
     # pooled means only over workloads where every arm ran (a cut campaign leaves some arms without some workloads)
     arms_all = {r["config"] for r in hs}
     full = sorted(w for w in {r["carga"] for r in hs} if {r["config"] for r in hs if r["carga"] == w} == arms_all)
