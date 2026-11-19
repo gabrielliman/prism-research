@@ -1349,3 +1349,12 @@ problema se concentra no 32B; forçar justiça para o modelo grande custa muitos
    pontos a 5×P95; o combinado 1 s + 5×P95 muda ≤ 0,7 ponto; TTFT, S3/S6 e a desaceleração não mudam. Tabelas da
    apresentação de 2026-11-17 regeneradas; o relatório da F14 (2026-11-17) precisa de errata nas colunas de TPOT
    (pendente de OK).
+
+## D83 — Sem limites de aceitação fixados antes da base nova; errata do relatório da F14 (2026-11-19, Gabriel)
+
+1. A comparação da *Max-slowdown swap* (A14.9) com as outras políticas na base nova (D82 item 4) é julgada **depois** das
+   execuções, por ANTT, pior modelo, TTFT p90/p99, vazão e trocas, sem limites de piora fixados antes (Gabriel: "we will
+   decide whats best or worst after running"). Isto substitui o "critério de aceitação a definir antes" da D82 item 2.
+2. Errata D82 escrita no relatório `2026-11-17 F14 Modelos de tamanhos diferentes numa GPU (SGLang).md` (base de TPOT
+   do 7B/14B/32B); tabelas das seções 6 e 10 corrigidas, com os valores antigos na errata; `reports/data/F14/f144_r12/`
+   e `f144_R2/` refeitos com a base corrigida.

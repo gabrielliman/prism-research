@@ -135,10 +135,10 @@ Leia `PLANO_AGENTE.md` antes de começar. Regras principais:
   - [x] poda (D81 item 6): fica A14.3; A14.2 em reavaliação; A14.6 e A14.8 paradas; braço `A14.8_S5_SF` retirado
   - [ ] desaceleração nos resultados com modelos de tamanho igual (F6.0, F6.15, F6.16; F5 se houver base) e comparação de rankings com a visão por SLO
   - [x] [HUMANO] nota de desenho da política guiada pela desaceleração + base nova — **aprovadas na D82** (A14.9 Max-slowdown swap; 6 braços × g09, g21, g09b, real, C1n10, T1 × 2 rep.; sem cargas sem o 32B; TTFT p90/p99 sempre)
-  - [x] correção dos rótulos das bases dedicadas da F14 (D82 item 6); [ ] errata no relatório da F14 (colunas de TPOT), pendente de OK
+  - [x] correção dos rótulos das bases dedicadas da F14 (D82 item 6); [x] errata no relatório da F14 (D83)
   - [x] A14.9 implementada + testes (`tests/policy/test_slowdown.py`); estimativa do tempo sozinho conferida offline (razão mediana 0,85)
   - [ ] smoke `f14_a149_smoke_suite.tsv` (job `517057cc`) e `polyaxon/f14_a149_smoke_check.py`
-  - [ ] [HUMANO] limites de aceitação (piora de TTFT p99 e de vazão contra a melhor linha de base) antes da base nova
+  - [x] limites de aceitação: não fixados antes; decisão depois das execuções (D83)
   - [ ] base nova (`F14_TAG=D82`, `PRISM_OVL_DRAIN=3600`); relatório (oferecer)
 
 ## F12 — Redução do custo da troca (A13) · gate [HUMANO] · depois da F14 (ordem revista no gate da F14)

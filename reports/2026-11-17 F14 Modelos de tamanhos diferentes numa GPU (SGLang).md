@@ -22,6 +22,34 @@
   depois descartada pelo mesmo motivo. A reserva planejada segue na *Throughput swap*: A14.8 (D76) com a P18 corrigida, e
   a ideia "reter só o que falta enquanto as vítimas saem" da A14.7 entra nela como `PRISM_SWAP_HOLD_SHORTFALL` (D80).
 
+## Errata (2026-11-19, D82)
+
+- **Base de TPOT dos modelos 7B, 14B e 32B (colunas "TPOT≤2×P95", "≤5×P95" e "1s e 5×P95").** Em
+  `reports/registro/latencia_ded.json`, nos cenários `ovl_h_*`, o 7B (model_13) e o 14B (model_14) estavam rotulados como
+  Qwen2.5-32B (rótulo vazio no `ovl_h_g09b`). As medidas de cada modelo estavam certas, mas o P95 agrupado de "modelos
+  idênticos" (D21), que é a base destas colunas, juntava 7B + 14B + 32B: no g09, 47,7 ms para os três, contra 19,5 ms do
+  7B, 31,9 ms do 14B e 53,1 ms do 32B. O prazo de TPOT ficou folgado demais para o 7B e o 14B e um pouco apertado para o
+  32B. Corrigido com `polyaxon/fix_ded_labels_f14.py` (cada um desses modelos é único na mistura, então a base agrupada
+  passa a ser a dele); análises refeitas em `reports/data/F14/f144_r12/` e `f144_R2/`. **As tabelas das seções 6 e 10
+  já trazem os valores corrigidos.** Antes → depois, média das 7 cargas H:
+
+  | política (4 req/s) | TPOT≤2×P95 | ≤5×P95 | 1s e 5×P95 |
+  | --- | --- | --- | --- |
+  | Idle eviction 10 s | 60,6 → 57,8 | 99,3 → 99,0 | 65,1 → 65,1 |
+  | Idle eviction 10 s + Reservation k=0 | 73,7 → 72,0 | 97,0 → 96,5 | 53,0 → 53,0 |
+  | Idle eviction 10 s + Reservation k=2 | 69,6 → 67,7 | 97,1 → 96,6 | 52,7 → 52,7 |
+  | Throughput swap (with Swap hold) | 59,0 → 56,9 | 98,5 → 97,4 | 58,6 → 58,6 |
+  | Throughput swap + Best-fit victims | 59,6 → 57,4 | 98,3 → 96,8 | 59,5 → 59,5 |
+  | Residency-aware VLT + Best-fit victims | 66,5 → 63,4 | 96,6 → 95,5 | 37,4 → 37,4 |
+  | Residency-aware VLT | 64,7 → 61,3 | 96,6 → 96,2 | 32,9 → 32,9 |
+  | EDF | 65,1 → 61,8 | 96,8 → 95,9 | 38,6 → 38,6 |
+
+  A 2 req/s (seção 10), "TPOT≤5×P95": *Idle eviction 10 s* 99,5 → 99,0; k=0 99,9 → 99,8; k=2 99,1 → 98,9; *Throughput
+  swap* 99,5 (igual); *Residency-aware VLT + Best-fit victims* 99,1 → 99,0. A ordem das políticas não muda em nenhuma
+  coluna, e as colunas de TTFT, S3/S6, pior modelo, TTFT p50/p90 e desativações não mudam; nenhuma conclusão depende
+  destas colunas. A desaceleração por modelo (apresentação de 2026-11-19) usa o tempo de resposta de cada modelo e não
+  foi afetada.
+
 ## Resumo
 
 - Numa H200 com 15 modelos de 1B a 32B (pesos 1,18× a memória), o **Idle eviction 10 s** (A0.2+A1) tem o
@@ -115,14 +143,14 @@ indicadas):
 
 | política | reps | TTFT<1s | <2s | <5s | TPOT≤2×P95 | ≤5×P95 | 1s e 5×P95 | TPOT<100ms | S3 kA=5 | S6 kR=1 | pior modelo S3 | TTFT p50 (s) | TTFT p90 (s) | desativações |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Idle eviction 10 s | 2 | 65.2 | 68.1 | 72.5 | 60.6 | 99.3 | 65.1 | 88.8 | 75.0 | 75.0 | 7.9 | 2.0 | 172.8 | 78.3 |
-| Idle eviction 10 s + Reservation k=0 | 2 | 53.1 | 55.3 | 59.1 | 73.7 | 97.0 | 53.0 | 91.1 | 63.2 | 61.9 | 12.5 | 27.9 | 184.9 | 50.4 |
-| Idle eviction 10 s + Reservation k=2 | 2 | 52.8 | 55.2 | 58.6 | 69.6 | 97.1 | 52.7 | 89.6 | 63.4 | 62.0 | 15.2 | 25.4 | 180.2 | 50.6 |
-| Throughput swap (with Swap hold) | 2 | 59.0 | 60.0 | 62.1 | 59.0 | 98.5 | 58.6 | 89.5 | 64.3 | 63.4 | 19.1 | 26.2 | 179.6 | 67.1 |
-| Throughput swap + Best-fit victims | 1 | 60.0 | 60.9 | 62.5 | 59.6 | 98.3 | 59.5 | 91.0 | 63.7 | 63.6 | 18.4 | 28.3 | 203.7 | 63.9 |
-| Residency-aware VLT + Best-fit victims | 2 | 37.5 | 38.6 | 40.9 | 66.5 | 96.6 | 37.4 | 84.3 | 42.8 | 42.8 | 27.0 | 33.1 | 87.6 | 77.8 |
-| Residency-aware VLT | 1 | 33.0 | 34.2 | 37.4 | 64.7 | 96.6 | 32.9 | 83.9 | 37.9 | 38.9 | 21.1 | 38.0 | 78.3 | 105.1 |
-| EDF | 1 | 38.6 | 39.9 | 43.4 | 65.1 | 96.8 | 38.6 | 85.9 | 45.2 | 45.5 | 22.3 | 25.4 | 106.6 | 89.9 |
+| Idle eviction 10 s | 2 | 65.2 | 68.1 | 72.5 | 57.8 | 99.0 | 65.1 | 88.8 | 75.0 | 75.0 | 7.9 | 2.0 | 172.8 | 78.3 |
+| Idle eviction 10 s + Reservation k=0 | 2 | 53.1 | 55.3 | 59.1 | 72.0 | 96.5 | 53.0 | 91.1 | 63.2 | 61.9 | 12.5 | 27.9 | 184.9 | 50.4 |
+| Idle eviction 10 s + Reservation k=2 | 2 | 52.8 | 55.2 | 58.6 | 67.7 | 96.6 | 52.7 | 89.6 | 63.4 | 62.0 | 15.2 | 25.4 | 180.2 | 50.6 |
+| Throughput swap (with Swap hold) | 2 | 59.0 | 60.0 | 62.1 | 56.9 | 97.4 | 58.6 | 89.5 | 64.3 | 63.4 | 19.1 | 26.2 | 179.6 | 67.1 |
+| Throughput swap + Best-fit victims | 1 | 60.0 | 60.9 | 62.5 | 57.4 | 96.8 | 59.5 | 91.0 | 63.7 | 63.6 | 18.4 | 28.3 | 203.7 | 63.9 |
+| Residency-aware VLT + Best-fit victims | 2 | 37.5 | 38.6 | 40.9 | 63.4 | 95.5 | 37.4 | 84.3 | 42.8 | 42.8 | 27.0 | 33.1 | 87.6 | 77.8 |
+| Residency-aware VLT | 1 | 33.0 | 34.2 | 37.4 | 61.3 | 96.2 | 32.9 | 83.9 | 37.9 | 38.9 | 21.1 | 38.0 | 78.3 | 105.1 |
+| EDF | 1 | 38.6 | 39.9 | 43.4 | 61.8 | 95.9 | 38.6 | 85.9 | 45.2 | 45.5 | 22.3 | 25.4 | 106.6 | 89.9 |
 
 ### 6.1 Por classe de tamanho (S3 kA=5) e memória × tempo contra requisições
 
@@ -237,11 +265,11 @@ Média das 7 cargas H:
 
 | política | TTFT<1s | TTFT<5s | TPOT≤5×P95 | TPOT<100ms | S3 kA=5 | pior modelo S3 | TTFT p50 (s) | TTFT p90 (s) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Idle eviction 10 s | 68,4 | 76,3 | 99,5 | 97,8 | 75,0 | 31,3 | 0,9 | 93,7 |
-| + Reservation k=0 | 60,0 | 65,0 | 99,9 | 99,2 | 66,7 | 21,4 | 7,1 | 75,8 |
-| + Reservation k=2 | 61,2 | 66,4 | 99,1 | 97,8 | 67,7 | 27,2 | 7,0 | 62,4 |
+| Idle eviction 10 s | 68,4 | 76,3 | 99,0 | 97,8 | 75,0 | 31,3 | 0,9 | 93,7 |
+| + Reservation k=0 | 60,0 | 65,0 | 99,8 | 99,2 | 66,7 | 21,4 | 7,1 | 75,8 |
+| + Reservation k=2 | 61,2 | 66,4 | 98,9 | 97,8 | 67,7 | 27,2 | 7,0 | 62,4 |
 | Throughput swap (with Swap hold) | 67,3 | 71,2 | 99,5 | 94,7 | 73,7 | 34,2 | 2,4 | 98,4 |
-| Residency-aware VLT + Best-fit victims | 48,1 | 54,5 | 99,1 | 94,9 | 59,8 | 43,0 | 7,4 | 38,1 |
+| Residency-aware VLT + Best-fit victims | 48,1 | 54,5 | 99,0 | 94,9 | 59,8 | 43,0 | 7,4 | 38,1 |
 
 Por classe (S3 kA=5):
 
