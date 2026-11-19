@@ -159,9 +159,7 @@ Cada célula: média [mín–máx] sobre as execuções; prazo principal = 2× o
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Idle eviction 10 s | 85,8 [76,2–97,6] | 77,3 [66,9–92,8] | 82,2 [72,0–95,2] | 77,2 [66,8–92,8] | 33,5 [11,0–66,2] | 0,92 [0,86–0,98] | 0,0 | 0 de 3 | 0,2 s [0,1–0,3] | 38 s [0–73] | 63 [40–79] |
 | Throughput swap | 80,7 [69,6–94,6] | 70,9 [53,3–90,6] | 75,1 [61,1–92,2] | 70,8 [53,2–90,5] | 44,0 [38,9–52,9] | 0,96 [0,94–0,98] | 0,0 | 0 de 3 | 0,3 s [0,1–0,6] | 23 s [1–37] | 53 [28–82] |
-| Starvation-aware Throughput swap v1 | 77,6 [57,7–95,1] | 65,0 [39,6–89,8] | 69,4 [46,3–91,9] | 65,0 [39,5–89,8] | 46,4 [35,3–57,1] | 0,96 [0,96–0,97] | 0,0 | 0 de 3 | 2,5 s [0,1–7,3] | 25 s [1–45] | 85 [41–124] |
-| Starvation-aware Throughput swap v2 | 78,6 [64,2–95,2] | 67,3 [48,5–90,3] | 71,8 [55,1–92,5] | 67,2 [48,5–90,2] | 52,6 [49,6–58,6] | 0,97 [0,96–0,98] | 0,0 | 0 de 3 | 0,6 s [0,1–1,5] | 25 s [1–42] | 75 [43–104] |
-| Starvation-aware Throughput swap v3 | 81,3 [71,2–95,7] | 69,9 [55,3–91,8] | 74,2 [61,5–93,4] | 69,9 [55,2–91,8] | 49,9 [47,3–51,4] | 0,97 [0,96–0,98] | 0,0 | 0 de 3 | 0,3 s [0,1–0,5] | 23 s [0–37] | 77 [40–108] |
+| Starvation-aware Throughput swap | 81,3 [71,2–95,7] | 69,9 [55,3–91,8] | 74,2 [61,5–93,4] | 69,9 [55,2–91,8] | 49,9 [47,3–51,4] | 0,97 [0,96–0,98] | 0,0 | 0 de 3 | 0,3 s [0,1–0,5] | 23 s [0–37] | 77 [40–108] |
 
 ## p4_n32_classe
 
@@ -169,9 +167,7 @@ Cada célula: média [mín–máx] sobre as execuções; prazo principal = 2× o
 | --- | --- | --- | --- |
 | Idle eviction 10 s | 83,2 [65,9–100,0] | 74,8 [50,4–99,2] | 70,4 [45,0–100,0] |
 | Throughput swap | 85,1 [71,2–97,4] | 55,9 [48,1–62,2] | 62,5 [40,4–77,9] |
-| Starvation-aware Throughput swap v1 | 85,8 [71,8–98,4] | 56,1 [54,8–58,5] | 48,5 [35,3–60,0] |
-| Starvation-aware Throughput swap v2 | 85,1 [74,0–98,1] | 58,6 [52,8–62,2] | 56,1 [49,6–66,2] |
-| Starvation-aware Throughput swap v3 | 86,0 [75,3–98,8] | 58,7 [53,1–64,5] | 62,2 [48,5–70,3] |
+| Starvation-aware Throughput swap | 86,0 [75,3–98,8] | 58,7 [53,1–64,5] | 62,2 [48,5–70,3] |
 
 ## p4_n32_gbs
 
@@ -179,17 +175,15 @@ Cada célula: média [mín–máx] sobre as execuções; prazo principal = 2× o
 | --- | --- | --- | --- |
 | Idle eviction 10 s | 0,64 [0,61–0,66] | 2,28 [1,41–3,85] | 4,32 [1,25–8,20] |
 | Throughput swap | 0,72 [0,61–0,87] | 2,14 [0,96–3,71] | 4,23 [1,26–8,38] |
-| Starvation-aware Throughput swap v1 | 0,70 [0,56–0,89] | 2,32 [1,13–4,00] | 4,62 [1,08–9,63] |
-| Starvation-aware Throughput swap v2 | 0,70 [0,58–0,87] | 2,31 [1,11–4,09] | 4,31 [1,13–8,48] |
-| Starvation-aware Throughput swap v3 | 0,68 [0,59–0,84] | 2,25 [1,06–3,73] | 4,53 [1,22–9,15] |
+| Starvation-aware Throughput swap | 0,68 [0,59–0,84] | 2,25 [1,06–3,73] | 4,53 [1,22–9,15] |
 
 ## p4_n32_cenario
 
-| Cenário | Idle eviction 10 s | Throughput swap | Starvation-aware Throughput swap v1 | Starvation-aware Throughput swap v2 | Starvation-aware Throughput swap v3 |
-| --- | --- | --- | --- | --- | --- |
-| Uniforme | 76,2 | 77,9 | 79,8 | 76,6 | 76,9 |
-| Grandes populares, moderado | 83,4 | 69,6 | 57,7 | 64,2 | 71,2 |
-| Pequenos populares, moderado | 97,6 | 94,6 | 95,1 | 95,2 | 95,7 |
+| Cenário | Idle eviction 10 s | Throughput swap | Starvation-aware Throughput swap |
+| --- | --- | --- | --- |
+| Uniforme | 76,2 | 77,9 | 76,9 |
+| Grandes populares, moderado | 83,4 | 69,6 | 71,2 |
+| Pequenos populares, moderado | 97,6 | 94,6 | 95,7 |
 
 ## p4_32
 
@@ -197,11 +191,11 @@ Cada célula: média [mín–máx] sobre as execuções; prazo principal = 2× o
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Idle eviction 10 s | 74,8 [54,1–95,7] | 59,8 [43,3–90,0] | 69,5 [51,2–94,6] | 59,8 [43,3–89,8] | 0,0 | 0,75 [0,58–0,93] | 2,0 [1,0–4,0] | 3 de 3 | 1,6 s [0,2–3,2] | 253 s [1–443] | 78 [62–88] |
 | Throughput swap | 46,3 [22,8–84,3] | 33,6 [9,3–68,7] | 39,0 [13,8–77,5] | 33,6 [9,3–68,6] | 15,3 [7,4–25,2] | 0,84 [0,77–0,92] | 0,0 | 0 de 3 | 42,9 s [0,3–84,2] | 103 s [28–152] | 74 [57–94] |
-| Starvation-aware Throughput swap v3 | 28,3 [11,8–43,8] | 17,9 [7,4–26,2] | 20,5 [8,6–30,6] | 17,9 [7,4–26,2] | 3,3 [0,0–9,9] | 0,72 [0,54–0,89] | 2,0 [0,0–3,0] | 2 de 3 | 52,4 s [26,1–87,6] | 116 s [60–179] | 68 [56–86] |
+| Starvation-aware Throughput swap | 28,3 [11,8–43,8] | 17,9 [7,4–26,2] | 20,5 [8,6–30,6] | 17,9 [7,4–26,2] | 3,3 [0,0–9,9] | 0,72 [0,54–0,89] | 2,0 [0,0–3,0] | 2 de 3 | 52,4 s [26,1–87,6] | 116 s [60–179] | 68 [56–86] |
 
 ## p4_32_32b
 
-| Cenário (% das requisições para ele) | Idle eviction 10 s | Throughput swap | Starvation-aware Throughput swap v3 |
+| Cenário (% das requisições para ele) | Idle eviction 10 s | Throughput swap | Starvation-aware Throughput swap |
 | --- | --- | --- | --- |
 | Grandes populares, moderado (26,3%) | 100,0 | 7,4 | 9,9 |
 | Grandes populares, extremo (66,6%) | 100,0 | 21,5 | 4,9 |
@@ -209,7 +203,7 @@ Cada célula: média [mín–máx] sobre as execuções; prazo principal = 2× o
 
 ## p4_32_14b
 
-| Cenário (% das requisições para ele) | Idle eviction 10 s | Throughput swap | Starvation-aware Throughput swap v3 |
+| Cenário (% das requisições para ele) | Idle eviction 10 s | Throughput swap | Starvation-aware Throughput swap |
 | --- | --- | --- | --- |
 | Grandes populares, moderado (13,4%) | 0,0 | 16,3 | 21,6 |
 | Grandes populares, extremo (14,7%) | 0,0 | 16,7 | 10,9 |
@@ -263,9 +257,7 @@ Cada célula: média [mín–máx] sobre as execuções; prazo principal = 2× o
 | Residency-aware VLT (prazo 2× troca) | base | 70,3 [56,4–83,2] | 54,4 [35,7–70,0] | 60,3 [43,0–75,1] | 54,4 [35,7–70,0] | 54,0 [42,9–69,0] | 0,99 [0,98–1,00] | 0,0 | 0 de 3 | 3,2 s [0,2–9,3] | 31 s [18–42] | 103 [86–129] |
 | EDF with swap-time slack | modificada | 72,9 [56,7–88,0] | 55,4 [33,9–75,5] | 61,1 [40,2–80,7] | 55,4 [33,8–75,5] | 56,0 [45,3–61,7] | 0,98 [0,97–0,99] | 0,0 | 0 de 3 | 3,5 s [0,1–10,0] | 30 s [15–44] | 97 [81–109] |
 | Size-aware residency-aware VLT | modificada | 74,1 [68,3–79,9] | 59,8 [54,3–66,5] | 66,6 [60,8–73,9] | 59,7 [54,2–66,4] | 51,7 [47,0–59,5] | 0,96 [0,95–0,98] | 0,0 | 0 de 3 | 0,3 s [0,2–0,4] | 29 s [25–36] | 90 [85–95] |
-| Starvation-aware Throughput swap v1 | modificada | 77,6 [57,7–95,1] | 65,0 [39,6–89,8] | 69,4 [46,3–91,9] | 65,0 [39,5–89,8] | 46,4 [35,3–57,1] | 0,96 [0,96–0,97] | 0,0 | 0 de 3 | 2,5 s [0,1–7,3] | 25 s [1–45] | 85 [41–124] |
-| Starvation-aware Throughput swap v2 ¹ | modificada | 78,6 [64,2–95,2] | 67,3 [48,5–90,3] | 71,8 [55,1–92,5] | 67,2 [48,5–90,2] | 52,6 [49,6–58,6] | 0,97 [0,96–0,98] | 0,0 | 0 de 3 | 0,6 s [0,1–1,5] | 25 s [1–42] | 75 [43–104] |
-| Starvation-aware Throughput swap v3 ¹ | modificada | 81,3 [71,2–95,7] | 69,9 [55,3–91,8] | 74,2 [61,5–93,4] | 69,9 [55,2–91,8] | 49,9 [47,3–51,4] | 0,97 [0,96–0,98] | 0,0 | 0 de 3 | 0,3 s [0,1–0,5] | 23 s [0–37] | 77 [40–108] |
+| Starvation-aware Throughput swap ¹ | modificada | 81,3 [71,2–95,7] | 69,9 [55,3–91,8] | 74,2 [61,5–93,4] | 69,9 [55,2–91,8] | 49,9 [47,3–51,4] | 0,97 [0,96–0,98] | 0,0 | 0 de 3 | 0,3 s [0,1–0,5] | 23 s [0–37] | 77 [40–108] |
 
 ## final_d76
 
@@ -277,7 +269,7 @@ Cada célula: média [mín–máx] sobre as execuções; prazo principal = 2× o
 | Residency-aware VLT (prazo 2× troca) | base | 29,8 [12,7–42,1] | 14,8 [5,8–22,2] | 18,7 [7,7–26,5] | 14,8 [5,8–22,2] | 11,9 [0,0–21,3] | 0,85 [0,75–0,91] | 0,3 [0,0–1,0] | 1 de 3 | 54,2 s [20,9–108,9] | 111 s [46–169] | 77 [69–82] |
 | EDF with swap-time slack | modificada | 40,6 [16,9–58,1] | 21,2 [6,4–31,3] | 25,5 [7,7–36,0] | 21,2 [6,4–31,3] | 1,5 [0,0–4,5] | 0,86 [0,76–0,93] | 0,7 [0,0–1,0] | 2 de 3 | 24,5 s [13,4–44,2] | 181 s [39–305] | 94 [71–124] |
 | Size-aware residency-aware VLT | modificada | 24,4 [14,4–36,2] | 15,6 [7,2–27,0] | 18,6 [10,2–30,4] | 15,6 [7,2–27,0] | 6,6 [0,0–19,7] | 0,79 [0,64–0,90] | 1,3 [0,0–3,0] | 2 de 3 | 72,3 s [42,1–126,5] | 132 s [89–171] | 62 [50–72] |
-| Starvation-aware Throughput swap v3 | modificada | 28,3 [11,8–43,8] | 17,9 [7,4–26,2] | 20,5 [8,6–30,6] | 17,9 [7,4–26,2] | 3,3 [0,0–9,9] | 0,72 [0,54–0,89] | 2,0 [0,0–3,0] | 2 de 3 | 52,4 s [26,1–87,6] | 116 s [60–179] | 68 [56–86] |
+| Starvation-aware Throughput swap | modificada | 28,3 [11,8–43,8] | 17,9 [7,4–26,2] | 20,5 [8,6–30,6] | 17,9 [7,4–26,2] | 3,3 [0,0–9,9] | 0,72 [0,54–0,89] | 2,0 [0,0–3,0] | 2 de 3 | 52,4 s [26,1–87,6] | 116 s [60–179] | 68 [56–86] |
 
 ## final_r12
 

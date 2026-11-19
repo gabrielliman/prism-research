@@ -241,11 +241,9 @@ Total por cenário:
 | 1 | O modelo grande e pouco pedido nunca volta à GPU | *Idle eviction 10 s*: 32B e 14B com 0% | Reserva de memória (e reserva planejada) |
 | 2 | A memória liberada para o modelo grande é ocupada por outros | *Throughput swap*: as trocas para o 32B se perdem | Retenção da memória da troca, depois correção de um vazamento |
 | 3 | A troca tira o modelo errado (o 32B para trazer um 1B) | *Throughput swap*, *Residency-aware VLT* | Escolha do conjunto de vítimas por melhor encaixe |
-| 4 | O modelo que entrega poucos tokens por GB nunca é escolhido | *Throughput swap*: 32B a 21,8% | *Starvation-aware Throughput swap* (3 versões) |
+| 4 | O modelo que entrega poucos tokens por GB nunca é escolhido | *Throughput swap*: 32B a 21,8% | *Starvation-aware Throughput swap* |
 | 5 | O prazo é menor que o tempo de troca, e a política troca sem parar | EDF, *Residency-aware VLT* | Prazo pelo tempo de troca + duas adaptações ao tamanho |
 
-> **Nota do apresentador:** os próximos slides seguem sempre o mesmo formato: o problema com o dado que o mostra, o
-> que fizemos, e o resultado. Nem toda tentativa funcionou; as que não funcionaram ficam, porque explicam o que falta.
 
 ---
 
@@ -279,8 +277,6 @@ E o 14B, quando o 32B é popular:
 - Quem fica com fome não é "o maior", é **o maior entre os que não ficam ocupados o tempo todo**: com o 32B popular,
   é o 14B (os 27,5 GB dele nunca aparecem livres de uma vez).
 
-> **Nota do apresentador:** o zero não é "atendido devagar": as requisições simplesmente não são atendidas durante os
-> 10 minutos. E acontece no caso mais comum na prática, o modelo grande pouco usado.
 
 ---
 
@@ -439,8 +435,7 @@ a mais, depois menos vítimas.
 - O melhor encaixe virou peça das adaptações seguintes (a troca forçada da *Starvation-aware Throughput swap* e a
   *Size-aware residency-aware VLT* usam o mesmo conjunto de menor perda).
 
-> **Nota do apresentador:** não é a solução da fome, mas evita o pior erro de escolha. Ele importa mais nas políticas
-> que trocam muito.
+
 
 ---
 
@@ -450,31 +445,26 @@ a mais, depois menos vítimas.
 32B entrega poucos tokens por GB e precisa de muitas vítimas: a conta quase nunca fecha para ele (32B a 21,8% com o
 32B na mistura; sem o 32B, a classe 4–8B fica em 55,9%).
 
-**O que fizemos: *Starvation-aware Throughput swap*** — a mesma política, com duas peças:
+**O que fizemos: *Starvation-aware Throughput swap*** — a mesma política, com quatro peças:
 - **Envelhecimento pela própria troca:** o valor de quem espera cresce com a espera medida em "trocas dele"
   (espera ÷ tempo de trazê-lo), como no escalonamento por razão de resposta (HRRN), que evita a fome de trabalhos longos.
-- **Limite de fome:** passou de 5 trocas de espera, o modelo está com fome e a troca para ele **não depende mais da
-  conta de tokens/s**: as vítimas são o conjunto de menor perda (ocupados inclusive, nunca outro modelo com fome), saem
-  de uma vez e a memória fica retida para ele. Uma troca forçada por GPU de cada vez, quem passou fome primeiro antes.
+- **Troca forçada para quem passa fome:** passou de 5 trocas de espera, o modelo está com fome e a troca para ele **não
+  depende mais da conta de tokens/s**: as vítimas são o conjunto de menor perda (ocupados inclusive, com pelo menos
+  10 s na GPU, nunca outro modelo com fome), saem de uma vez e a memória fica retida para ele. Uma troca forçada por GPU
+  de cada vez; quem passou fome primeiro vem antes.
+- **O modelo com fome segura a GPU:** enquanto a troca forçada ainda não é possível, ele reserva a sua necessidade de
+  memória e nenhuma troca comum nova começa naquela GPU (como a reserva da cabeça da fila no *backfilling*).
+- **Proteção de quem entrou por fome:** o modelo trazido por troca forçada não pode ser tirado por outra troca forçada
+  até atender as requisições que esperavam, por no máximo 5 trocas de tempo.
 
-Três versões, cada uma corrigindo o que o teste curto da anterior mostrou:
-
-| Versão | O que mudou | O que o teste mostrou |
-| --- | --- | --- |
-| v1 | o desenho acima | a troca forçada do 32B só saiu com 16,5 trocas de espera (devia ser 5): só aceitava vítimas com 20 s na GPU, e as trocas comuns renovavam os residentes antes disso |
-| v2 | o modelo com fome **segura a GPU** (nenhuma troca comum nova começa nela) até a troca forçada ser possível; vítimas com 10 s de GPU | troca forçada 11–25 s depois de entrar em fome; mas as trocas forçadas passaram a tirar umas às outras (o 32B saiu 20 s depois de carregar) |
-| v3 | quem entra por troca forçada fica **protegido** até atender as requisições que esperavam (no máximo 5 trocas de tempo) | proteção funciona; troca forçada do 32B ~5 s depois de entrar em fome |
-
-**Resultado sem o 32B** (3 cenários; a v1 no mesmo job das linhas de base, a v2 e a v3 em jobs à parte):
+**Resultado sem o 32B** (3 cenários; em jobs à parte das linhas de base):
 
 <!-- tabela:p4_n32 -->
 | Política | No prazo (2× troca) | TTFT < 1 s | TTFT < 5 s | 1 s e tpot | Pior modelo | Justiça (Jain) | Modelos a 0% por execução | Execuções com modelo a 0% | TTFT p50 | TTFT p90 | Desativações |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Idle eviction 10 s | 85,8 [76,2–97,6] | 77,3 [66,9–92,8] | 82,2 [72,0–95,2] | 77,2 [66,8–92,8] | 33,5 [11,0–66,2] | 0,92 [0,86–0,98] | 0,0 | 0 de 3 | 0,2 s [0,1–0,3] | 38 s [0–73] | 63 [40–79] |
 | Throughput swap | 80,7 [69,6–94,6] | 70,9 [53,3–90,6] | 75,1 [61,1–92,2] | 70,8 [53,2–90,5] | 44,0 [38,9–52,9] | 0,96 [0,94–0,98] | 0,0 | 0 de 3 | 0,3 s [0,1–0,6] | 23 s [1–37] | 53 [28–82] |
-| Starvation-aware Throughput swap v1 | 77,6 [57,7–95,1] | 65,0 [39,6–89,8] | 69,4 [46,3–91,9] | 65,0 [39,5–89,8] | 46,4 [35,3–57,1] | 0,96 [0,96–0,97] | 0,0 | 0 de 3 | 2,5 s [0,1–7,3] | 25 s [1–45] | 85 [41–124] |
-| Starvation-aware Throughput swap v2 | 78,6 [64,2–95,2] | 67,3 [48,5–90,3] | 71,8 [55,1–92,5] | 67,2 [48,5–90,2] | 52,6 [49,6–58,6] | 0,97 [0,96–0,98] | 0,0 | 0 de 3 | 0,6 s [0,1–1,5] | 25 s [1–42] | 75 [43–104] |
-| Starvation-aware Throughput swap v3 | 81,3 [71,2–95,7] | 69,9 [55,3–91,8] | 74,2 [61,5–93,4] | 69,9 [55,2–91,8] | 49,9 [47,3–51,4] | 0,97 [0,96–0,98] | 0,0 | 0 de 3 | 0,3 s [0,1–0,5] | 23 s [0–37] | 77 [40–108] |
+| Starvation-aware Throughput swap | 81,3 [71,2–95,7] | 69,9 [55,3–91,8] | 74,2 [61,5–93,4] | 69,9 [55,2–91,8] | 49,9 [47,3–51,4] | 0,97 [0,96–0,98] | 0,0 | 0 de 3 | 0,3 s [0,1–0,5] | 23 s [0–37] | 77 [40–108] |
 <!-- /tabela -->
 
 Por classe e por cenário:
@@ -484,9 +474,7 @@ Por classe e por cenário:
 | --- | --- | --- | --- |
 | Idle eviction 10 s | 83,2 [65,9–100,0] | 74,8 [50,4–99,2] | 70,4 [45,0–100,0] |
 | Throughput swap | 85,1 [71,2–97,4] | 55,9 [48,1–62,2] | 62,5 [40,4–77,9] |
-| Starvation-aware Throughput swap v1 | 85,8 [71,8–98,4] | 56,1 [54,8–58,5] | 48,5 [35,3–60,0] |
-| Starvation-aware Throughput swap v2 | 85,1 [74,0–98,1] | 58,6 [52,8–62,2] | 56,1 [49,6–66,2] |
-| Starvation-aware Throughput swap v3 | 86,0 [75,3–98,8] | 58,7 [53,1–64,5] | 62,2 [48,5–70,3] |
+| Starvation-aware Throughput swap | 86,0 [75,3–98,8] | 58,7 [53,1–64,5] | 62,2 [48,5–70,3] |
 <!-- /tabela -->
 
 Memória × tempo ÷ fração das requisições, por classe (1 = memória proporcional à demanda):
@@ -496,17 +484,15 @@ Memória × tempo ÷ fração das requisições, por classe (1 = memória propor
 | --- | --- | --- | --- |
 | Idle eviction 10 s | 0,64 [0,61–0,66] | 2,28 [1,41–3,85] | 4,32 [1,25–8,20] |
 | Throughput swap | 0,72 [0,61–0,87] | 2,14 [0,96–3,71] | 4,23 [1,26–8,38] |
-| Starvation-aware Throughput swap v1 | 0,70 [0,56–0,89] | 2,32 [1,13–4,00] | 4,62 [1,08–9,63] |
-| Starvation-aware Throughput swap v2 | 0,70 [0,58–0,87] | 2,31 [1,11–4,09] | 4,31 [1,13–8,48] |
-| Starvation-aware Throughput swap v3 | 0,68 [0,59–0,84] | 2,25 [1,06–3,73] | 4,53 [1,22–9,15] |
+| Starvation-aware Throughput swap | 0,68 [0,59–0,84] | 2,25 [1,06–3,73] | 4,53 [1,22–9,15] |
 <!-- /tabela -->
 
 <!-- tabela:p4_n32_cenario -->
-| Cenário | Idle eviction 10 s | Throughput swap | Starvation-aware Throughput swap v1 | Starvation-aware Throughput swap v2 | Starvation-aware Throughput swap v3 |
-| --- | --- | --- | --- | --- | --- |
-| Uniforme | 76,2 | 77,9 | 79,8 | 76,6 | 76,9 |
-| Grandes populares, moderado | 83,4 | 69,6 | 57,7 | 64,2 | 71,2 |
-| Pequenos populares, moderado | 97,6 | 94,6 | 95,1 | 95,2 | 95,7 |
+| Cenário | Idle eviction 10 s | Throughput swap | Starvation-aware Throughput swap |
+| --- | --- | --- | --- |
+| Uniforme | 76,2 | 77,9 | 76,9 |
+| Grandes populares, moderado | 83,4 | 69,6 | 71,2 |
+| Pequenos populares, moderado | 97,6 | 94,6 | 95,7 |
 <!-- /tabela -->
 
 **Resultado com o 32B** (3 cenários prontos da campanha nova, mesmo job):
@@ -516,13 +502,13 @@ Memória × tempo ÷ fração das requisições, por classe (1 = memória propor
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Idle eviction 10 s | 74,8 [54,1–95,7] | 59,8 [43,3–90,0] | 69,5 [51,2–94,6] | 59,8 [43,3–89,8] | 0,0 | 0,75 [0,58–0,93] | 2,0 [1,0–4,0] | 3 de 3 | 1,6 s [0,2–3,2] | 253 s [1–443] | 78 [62–88] |
 | Throughput swap | 46,3 [22,8–84,3] | 33,6 [9,3–68,7] | 39,0 [13,8–77,5] | 33,6 [9,3–68,6] | 15,3 [7,4–25,2] | 0,84 [0,77–0,92] | 0,0 | 0 de 3 | 42,9 s [0,3–84,2] | 103 s [28–152] | 74 [57–94] |
-| Starvation-aware Throughput swap v3 | 28,3 [11,8–43,8] | 17,9 [7,4–26,2] | 20,5 [8,6–30,6] | 17,9 [7,4–26,2] | 3,3 [0,0–9,9] | 0,72 [0,54–0,89] | 2,0 [0,0–3,0] | 2 de 3 | 52,4 s [26,1–87,6] | 116 s [60–179] | 68 [56–86] |
+| Starvation-aware Throughput swap | 28,3 [11,8–43,8] | 17,9 [7,4–26,2] | 20,5 [8,6–30,6] | 17,9 [7,4–26,2] | 3,3 [0,0–9,9] | 0,72 [0,54–0,89] | 2,0 [0,0–3,0] | 2 de 3 | 52,4 s [26,1–87,6] | 116 s [60–179] | 68 [56–86] |
 <!-- /tabela -->
 
 O 32B e o 14B por cenário:
 
 <!-- tabela:p4_32_32b -->
-| Cenário (% das requisições para ele) | Idle eviction 10 s | Throughput swap | Starvation-aware Throughput swap v3 |
+| Cenário (% das requisições para ele) | Idle eviction 10 s | Throughput swap | Starvation-aware Throughput swap |
 | --- | --- | --- | --- |
 | Grandes populares, moderado (26,3%) | 100,0 | 7,4 | 9,9 |
 | Grandes populares, extremo (66,6%) | 100,0 | 21,5 | 4,9 |
@@ -530,22 +516,20 @@ O 32B e o 14B por cenário:
 <!-- /tabela -->
 
 <!-- tabela:p4_32_14b -->
-| Cenário (% das requisições para ele) | Idle eviction 10 s | Throughput swap | Starvation-aware Throughput swap v3 |
+| Cenário (% das requisições para ele) | Idle eviction 10 s | Throughput swap | Starvation-aware Throughput swap |
 | --- | --- | --- | --- |
 | Grandes populares, moderado (13,4%) | 0,0 | 16,3 | 21,6 |
 | Grandes populares, extremo (14,7%) | 0,0 | 16,7 | 10,9 |
 | Popularidade real (84,2%) | 100,0 | 88,0 | 41,2 |
 <!-- /tabela -->
 
-- Sem o 32B, cada versão melhorou a anterior; a v3 empata com a *Throughput swap* no total (81,3 contra 80,7) e
-  melhora um pouco os médios, sem deixar ninguém a 0%.
-- **Com o 32B, a v3 piora:** −18 pontos no total, justiça menor (Jain 0,72 contra 0,84) e 2 modelos pequenos a 0% por execução (no extremo e na popularidade
-  real). Cada troca forçada do 32B tira muitos modelos de uma vez (11 numa das trocas de um teste curto); eles voltam a esperar, entram
+- Sem o 32B, empata com a *Throughput swap* no total (81,3 contra 80,7) e melhora um pouco os médios, sem deixar
+  ninguém a 0% (rodou num job à parte, sem par no mesmo job com as linhas de base).
+- **Com o 32B, piora:** −18 pontos no total, justiça menor (Jain 0,72 contra 0,84) e 2 modelos pequenos a 0% por execução (no extremo e na popularidade
+  real). Cada troca forçada do 32B tira muitos modelos de uma vez; eles voltam a esperar, entram
   em fome por sua vez, e a GPU passa a girar em trocas forçadas.
 
-> **Nota do apresentador:** a ideia da reserva planejada funciona na *Throughput swap* quando os tamanhos são
-> próximos. Com o 32B, cada troca forçada custa caro demais para os outros e cria mais fome do que resolve. Os outros
-> 5 cenários com o 32B ainda estão rodando; o pior caso (32B popular) é o que já está pronto.
+
 
 ---
 
@@ -618,9 +602,6 @@ Memória × tempo ÷ fração das requisições, por classe (1 = memória propor
   para 65%: troca menos e segura os modelos grandes, de novo a fome mudando de lado.
 - Nenhum modelo a 0% sem o 32B; com o 32B, as adaptações deixam 0,7–1,3 modelos pequenos a 0% por execução.
 
-> **Nota do apresentador:** o prazo novo corrigiu um defeito de medida, não da política: com ele, as políticas por
-> prazo deixam de perseguir requisições já perdidas. Mas elas continuam trocando demais quando o 32B está na
-> mistura: cada troca dele custa 11 s e várias vítimas.
 
 ---
 
@@ -637,9 +618,7 @@ Memória × tempo ÷ fração das requisições, por classe (1 = memória propor
 | Residency-aware VLT (prazo 2× troca) | base | 70,3 [56,4–83,2] | 54,4 [35,7–70,0] | 60,3 [43,0–75,1] | 54,4 [35,7–70,0] | 54,0 [42,9–69,0] | 0,99 [0,98–1,00] | 0,0 | 0 de 3 | 3,2 s [0,2–9,3] | 31 s [18–42] | 103 [86–129] |
 | EDF with swap-time slack | modificada | 72,9 [56,7–88,0] | 55,4 [33,9–75,5] | 61,1 [40,2–80,7] | 55,4 [33,8–75,5] | 56,0 [45,3–61,7] | 0,98 [0,97–0,99] | 0,0 | 0 de 3 | 3,5 s [0,1–10,0] | 30 s [15–44] | 97 [81–109] |
 | Size-aware residency-aware VLT | modificada | 74,1 [68,3–79,9] | 59,8 [54,3–66,5] | 66,6 [60,8–73,9] | 59,7 [54,2–66,4] | 51,7 [47,0–59,5] | 0,96 [0,95–0,98] | 0,0 | 0 de 3 | 0,3 s [0,2–0,4] | 29 s [25–36] | 90 [85–95] |
-| Starvation-aware Throughput swap v1 | modificada | 77,6 [57,7–95,1] | 65,0 [39,6–89,8] | 69,4 [46,3–91,9] | 65,0 [39,5–89,8] | 46,4 [35,3–57,1] | 0,96 [0,96–0,97] | 0,0 | 0 de 3 | 2,5 s [0,1–7,3] | 25 s [1–45] | 85 [41–124] |
-| Starvation-aware Throughput swap v2 ¹ | modificada | 78,6 [64,2–95,2] | 67,3 [48,5–90,3] | 71,8 [55,1–92,5] | 67,2 [48,5–90,2] | 52,6 [49,6–58,6] | 0,97 [0,96–0,98] | 0,0 | 0 de 3 | 0,6 s [0,1–1,5] | 25 s [1–42] | 75 [43–104] |
-| Starvation-aware Throughput swap v3 ¹ | modificada | 81,3 [71,2–95,7] | 69,9 [55,3–91,8] | 74,2 [61,5–93,4] | 69,9 [55,2–91,8] | 49,9 [47,3–51,4] | 0,97 [0,96–0,98] | 0,0 | 0 de 3 | 0,3 s [0,1–0,5] | 23 s [0–37] | 77 [40–108] |
+| Starvation-aware Throughput swap ¹ | modificada | 81,3 [71,2–95,7] | 69,9 [55,3–91,8] | 74,2 [61,5–93,4] | 69,9 [55,2–91,8] | 49,9 [47,3–51,4] | 0,97 [0,96–0,98] | 0,0 | 0 de 3 | 0,3 s [0,1–0,5] | 23 s [0–37] | 77 [40–108] |
 <!-- /tabela -->
 
 **Com o 32B, campanha nova** (3 dos 8 cenários: grandes populares 0,9 e 2,1, popularidade real; 1 repetição, todas no
@@ -654,7 +633,7 @@ mesmo job):
 | Residency-aware VLT (prazo 2× troca) | base | 29,8 [12,7–42,1] | 14,8 [5,8–22,2] | 18,7 [7,7–26,5] | 14,8 [5,8–22,2] | 11,9 [0,0–21,3] | 0,85 [0,75–0,91] | 0,3 [0,0–1,0] | 1 de 3 | 54,2 s [20,9–108,9] | 111 s [46–169] | 77 [69–82] |
 | EDF with swap-time slack | modificada | 40,6 [16,9–58,1] | 21,2 [6,4–31,3] | 25,5 [7,7–36,0] | 21,2 [6,4–31,3] | 1,5 [0,0–4,5] | 0,86 [0,76–0,93] | 0,7 [0,0–1,0] | 2 de 3 | 24,5 s [13,4–44,2] | 181 s [39–305] | 94 [71–124] |
 | Size-aware residency-aware VLT | modificada | 24,4 [14,4–36,2] | 15,6 [7,2–27,0] | 18,6 [10,2–30,4] | 15,6 [7,2–27,0] | 6,6 [0,0–19,7] | 0,79 [0,64–0,90] | 1,3 [0,0–3,0] | 2 de 3 | 72,3 s [42,1–126,5] | 132 s [89–171] | 62 [50–72] |
-| Starvation-aware Throughput swap v3 | modificada | 28,3 [11,8–43,8] | 17,9 [7,4–26,2] | 20,5 [8,6–30,6] | 17,9 [7,4–26,2] | 3,3 [0,0–9,9] | 0,72 [0,54–0,89] | 2,0 [0,0–3,0] | 2 de 3 | 52,4 s [26,1–87,6] | 116 s [60–179] | 68 [56–86] |
+| Starvation-aware Throughput swap | modificada | 28,3 [11,8–43,8] | 17,9 [7,4–26,2] | 20,5 [8,6–30,6] | 17,9 [7,4–26,2] | 3,3 [0,0–9,9] | 0,72 [0,54–0,89] | 2,0 [0,0–3,0] | 2 de 3 | 52,4 s [26,1–87,6] | 116 s [60–179] | 68 [56–86] |
 <!-- /tabela -->
 
 **Com o 32B, primeira campanha, os mesmos 3 cenários** (2 repetições; EDF e VLT 1 repetição, prazo de 5× a carga):
@@ -709,10 +688,10 @@ corrigido.
    10 s*.
 4. **Sem o 32B, a escolha volta a ser a de sempre, total contra justiça:** *Idle eviction 10 s* com o maior total
    (85,8%) e o pior modelo mais baixo (33,5%); EDF com o melhor pior modelo (59,5%) e 11 pontos a menos no total;
-   *Starvation-aware Throughput swap v3* no meio (81,3% e 49,9%).
+   *Starvation-aware Throughput swap* no meio (81,3% e 49,9%).
 5. **Justiça:** sem o 32B, todas ficam com Jain ≥ 0,92 e as políticas por prazo chegam a 0,98–0,99; com o 32B, a
    mais justa fica em 0,84–0,86 (*Throughput swap*, EDF e *Residency-aware VLT*) e as modificações que protegem os
-   grandes baixam a justiça (reserva 0,55, *Starvation-aware Throughput swap v3* 0,72).
+   grandes baixam a justiça (reserva 0,55, *Starvation-aware Throughput swap* 0,72).
 6. **Políticas por prazo:** medir o prazo pelo tempo de troca corrigiu o alvo; descontar o tempo de troca na folga
    (*EDF with swap-time slack*) é a adaptação que mais ajuda com o 32B, mas elas continuam trocando demais.
 
@@ -750,7 +729,7 @@ corrigido.
 | Reserva de memória k = 0 / 2 | A14.5 (retirada, D80) | Idle eviction 10 s + `PRISM_RESERVE=1 PRISM_RESERVE_KF=0` (ou `2`) |
 | Reserva planejada | A14.7 (descartada, D80; código no commit `60c187e`) | smoke `c95598d0`, `reports/data/F14/a147/` |
 | Best-fit victims | A14.6 | `PRISM_VICTIM_BESTFIT=1` |
-| Starvation-aware Throughput swap v1 / v2 / v3 | A14.8 (D76 / D78 / D79) | Throughput swap + `PRISM_SWAP_AGING=hrrn PRISM_SWAP_STARVE_S=5` (a versão é a do código do job) |
+| Starvation-aware Throughput swap | A14.8, versão final v3 (D79; as versões v1/D76 e v2/D78 ficaram nos jobs `f14n32-*-r1` e `f14n32v2-r1`) | Throughput swap + `PRISM_SWAP_AGING=hrrn PRISM_SWAP_STARVE_S=5` (código a partir de `100327c`) |
 | Prazo principal (2× troca) | S6 kR=2 | Ĉ_rot de `reports/registro/c_rot_f14.json` (`slo_metrics.py`) |
 | Sem o 32B | mistura `mix15p` sem o Qwen2.5-32B (D77) | `PRISM_H_WORKLOADS=polyaxon/configs/h_workloads_no32b.json` |
 
@@ -759,7 +738,8 @@ corrigido.
 - Jobs (Polyaxon `kunumi/hpc4ai`):
   - primeira campanha com o 32B: `f14p-{g09,g21,real}-r1b`, `f14p-{unif,p09,p21,g09b,c10}-r1`, `f14p-*-r2`
     (`reports/data/F14/campanha2/jobs.tsv`, validação em `reports/data/F14/validador2/`);
-  - sem o 32B: `f14n32-{g09,unif,p09}-r1` (v1 e linhas de base), `f14n32v2-r1`, `f14n32v3-r1`
+  - sem o 32B: `f14n32-{g09,unif,p09}-r1` (linhas de base e por prazo), `f14n32v3-r1` (*Starvation-aware Throughput
+    swap*; `f14n32v2-r1` e o braço A14.8 dos `f14n32-*-r1` são as versões anteriores, fora das tabelas)
     (`reports/data/F14/n32/jobs*.tsv`, validação em `reports/data/F14/n32/validador/`); `f14n32-real-r1` fora (sem
     sobrecarga, verificação V12);
   - campanha nova com o 32B (em andamento): `f14d76-{g09,g21,real}-r1` (validação copiada em

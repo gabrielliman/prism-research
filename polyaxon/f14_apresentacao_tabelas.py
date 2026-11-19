@@ -32,7 +32,7 @@ NAME = {"A0.2_A1": "Idle eviction 10 s", "A0.4": "Throughput swap", "A2.1": "EDF
         "A2.1_S6k2": "EDF (prazo 2× troca)", "A14.3_S6k2": "EDF with swap-time slack",
         "A9.2_S6k2": "Residency-aware VLT (prazo 2× troca)", "A14.2_S6k2": "Size-aware residency-aware VLT",
         "A14.8_S5_v1": "Starvation-aware Throughput swap v1", "A14.8_S5_v2": "Starvation-aware Throughput swap v2",
-        "A14.8_S5_v3": "Starvation-aware Throughput swap v3"}
+        "A14.8_S5_v3": "Starvation-aware Throughput swap"}
 WN = {"unif": "Uniforme", "g09": "Grandes populares, moderado", "g21": "Grandes populares, extremo",
       "p09": "Pequenos populares, moderado", "p21": "Pequenos populares, extremo", "real": "Popularidade real",
       "g09b": "Grandes populares, com rajadas", "c10": "Controle (8 modelos)"}
@@ -183,7 +183,7 @@ def tables(d):
     T["p2_32b"] = by_scenario(d, D3, pc, 61.0)
     T["p2_14b"] = by_scenario(d, D3, pc, 27.5)
     T["bestfit"] = summary(d, S("r12", ["A0.4", "A0.4_BF", "A9.2", "A9.2_BF"], H7, True))  # slide 12
-    sa = ["A0.2_A1", "A0.4", "A14.8_S5_v1", "A14.8_S5_v2", "A14.8_S5_v3"]  # slide 13
+    sa = ["A0.2_A1", "A0.4", "A14.8_S5_v3"]  # slide 13 (one change: the final version, D79)
     T["p4_n32"] = summary(d, S("n32", sa, N3))
     T["p4_n32_classe"] = by_class(d, C("n32", sa, N3), CLS[:3])
     T["p4_n32_gbs"] = by_class_gbs(d, C("n32", sa, N3), CLS[:3])
@@ -209,8 +209,6 @@ def tables(d):
                                  (NAME["A9.2_S6k2"], "n32", "A9.2_S6k2", N3, False, B),
                                  (NAME["A14.3_S6k2"], "n32", "A14.3_S6k2", N3, False, M),
                                  (NAME["A14.2_S6k2"], "n32", "A14.2_S6k2", N3, False, M),
-                                 (NAME["A14.8_S5_v1"], "n32", "A14.8_S5_v1", N3, False, M),
-                                 (NAME["A14.8_S5_v2"] + " ¹", "n32", "A14.8_S5_v2", N3, False, M),
                                  (NAME["A14.8_S5_v3"] + " ¹", "n32", "A14.8_S5_v3", N3, False, M)], tipo=True)
     T["final_d76"] = summary(d, [(NAME["A0.2_A1"], "d76", "A0.2_A1", D3, False, BP),
                                  (NAME["A0.4"], "d76", "A0.4", D3, False, B + " ²"),
