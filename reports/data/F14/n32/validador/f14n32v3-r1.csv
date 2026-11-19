@@ -1,0 +1,4 @@
+level,root,uuid,source,status,failed,motivo,t0_utc,sinal_infra,t1_frozen_s,V1,V2,V3,V4,V5,V6,V7,V8,V9,V10,V11,V12,V13,V14,V15
+outputs/A14.8_S5_g09/ovl_h_g09/rate4,/mnt/scratch/scheduler/prism-raw/F14/n32/f14n32v3-r1,23839daf4c514e3584c3565095ee213d,f14n32v3-r1/outputs/A14.8_S5_g09/ovl_h_g09/rate4,VALIDA,,,2026-11-19 04:07:35,,0,OK,OK,OK,OK,OK,N/A,OK,OK,OK,OK,OK,OK,OK,OK,OK
+outputs/A14.8_S5_p09/ovl_h_p09/rate4,/mnt/scratch/scheduler/prism-raw/F14/n32/f14n32v3-r1,23839daf4c514e3584c3565095ee213d,f14n32v3-r1/outputs/A14.8_S5_p09/ovl_h_p09/rate4,VALIDA,,,2026-11-19 04:20:53,,0,OK,OK,OK,OK,OK,N/A,OK,OK,OK,OK,OK,OK,OK,OK,OK
+outputs/A14.8_S5_unif/ovl_h_unif/rate4,/mnt/scratch/scheduler/prism-raw/F14/n32/f14n32v3-r1,23839daf4c514e3584c3565095ee213d,f14n32v3-r1/outputs/A14.8_S5_unif/ovl_h_unif/rate4,VALIDA,,,2026-11-19 04:33:59,,0,OK,OK,OK,OK,OK,N/A,OK,OK,OK,OK,OK,OK,OK,OK,OK
