@@ -49,27 +49,53 @@ def _crot_f14():
 
 sm.CROT = _crot_f14()
 HW = json.load(open(ROOT / "polyaxon" / "configs" / "h_workloads.json"))["workloads"]
-for _w in HW.values():  # weights of the mix15p models not in model_info.json (BF16, f14_popularity.py)
-    for _m in _w["models"]:
-        sm.PROFILED.setdefault(_m["path"], _m["weights_gb"])
+for _f in ("h_workloads.json", "h_workloads_no32b.json"):  # weights of the mix15p models not in model_info.json
+    for _w in json.load(open(ROOT / "polyaxon" / "configs" / _f))["workloads"].values():
+        for _m in _w["models"]:
+            sm.PROFILED.setdefault(_m["path"], _m["weights_gb"])
 CLASSES = [("1-3B", 0, 7.0), ("4-8B", 7.0, 17.0), ("9-30B", 17.0, 57.0), ("31-70B", 57.0, 1e9)]  # by weights GB
 CLASS_ORDER = [c for c, _, _ in CLASSES]
 MIN_REQS = 20
-ARMS = ["A0.2_A1", "A0.4", "A9.2", "A2.1", "A0.2_A1_R0", "A0.2_A1_R2", "A0.4_BF", "A9.2_BF"]
+ARMS = ["A0.2_A1", "A0.4", "A9.2", "A2.1", "A0.2_A1_R0", "A0.2_A1_R2", "A0.4_BF", "A9.2_BF",
+        # D75-D79: deadline-based at S6 kR=2, their size adaptations, A14.8 by version (v1 D76, v2 D78, v3 D79)
+        "A2.1_S6k2", "A14.3_S6k2", "A9.2_S6k2", "A14.2_S6k2", "A14.8_S5_v1", "A14.8_S5_v2", "A14.8_S5_v3"]
 NAMES = {"A0.2_A1": "A0.2+A1 (Idle eviction 10 s)", "A0.4": "A0.4 (Throughput swap)", "A9.2": "A9.2 (Residency-aware VLT)",
          "A2.1": "A2.1 (EDF)", "A0.2_A1_R0": "A0.2+A1 + A14.5 Reservation kF=0", "A0.2_A1_R2": "A0.2+A1 + A14.5 Reservation kF=2",
-         "A0.4_BF": "A0.4 + A14.6 Best-fit victims", "A9.2_BF": "A9.2 + A14.6 Best-fit victims"}
+         "A0.4_BF": "A0.4 + A14.6 Best-fit victims", "A9.2_BF": "A9.2 + A14.6 Best-fit victims",
+         "A2.1_S6k2": "A2.1 (EDF) S6 kR=2", "A14.3_S6k2": "A14.3 (EDF with swap-time slack) S6 kR=2",
+         "A9.2_S6k2": "A9.2 (Residency-aware VLT) S6 kR=2", "A14.2_S6k2": "A14.2 (Size-aware residency-aware VLT) S6 kR=2",
+         "A14.8_S5_v1": "A14.8 v1 (Starvation-aware Throughput swap) S=5",
+         "A14.8_S5_v2": "A14.8 v2 (Starvation-aware Throughput swap) S=5",
+         "A14.8_S5_v3": "A14.8 v3 (Starvation-aware Throughput swap) S=5"}
 ORDER = ["unif", "g09", "g21", "p09", "p21", "real", "g09b", "c10"]
 WNAME = {"unif": "H-unif", "g09": "H-G-0,9", "g21": "H-G-2,1", "p09": "H-P-0,9", "p21": "H-P-2,1", "real": "H-real",
          "g09b": "H-G-0,9 rajadas", "c10": "C10"}
 SPECS = {"t1": "S1:ttft=1,tpot=1000", "t2": "S1:ttft=2,tpot=1000", "t5": "S1:ttft=5,tpot=1000",
          "S1Dk2": "S1D:ttft=1,kD=2", "S1Dk5": "S1D:ttft=1,kD=5", "S1": "S1:ttft=1,tpot=0.1",
-         "S3k5": "S3:kA=5,kD=5", "S6k1": "S6:kR=1,kD=5"}
+         "S3k5": "S3:kA=5,kD=5", "S6k1": "S6:kR=1,kD=5", "S6k2": "S6:kR=2,kD=5"}
 
 
 def job_workload(job):
-    m = re.match(r"f14(?:p|r2)-(\w+?)-r(\d+)([a-z]?)$", job)
-    return (m.group(1), int(m.group(2)), m.group(3)) if m else None
+    """(workload, rep, suffix) from the job name; workload None for jobs holding several workloads (f14n32v2/v3:
+    one line per workload, the workload is taken from each level's step)."""
+    m = re.match(r"f14(?:p|r2|n32|d76)-(\w+?)-r(\d+)([a-z]?)$", job)
+    if m:
+        return (m.group(1), int(m.group(2)), m.group(3))
+    m = re.match(r"f14n32v\d-r(\d+)$", job)
+    return (None, int(m.group(1)), "") if m else None
+
+
+def arm_of(job, cfg):
+    """Arm label: A14.8 by version (f14n32-* = v1 (D76); f14n32v2 = v2 (D78); f14n32v3 and f14d76-* = v3 (D79)), the
+    workload suffix of the f14n32v2/v3 line names dropped."""
+    if not cfg.startswith("A14.8_S5"):
+        return cfg
+    v = "v2" if job.startswith("f14n32v2") else "v3" if job.startswith(("f14n32v3", "f14d76")) else "v1"
+    return f"A14.8_S5_{v}"
+
+
+def step_workload(step):
+    return "c10" if step == "ovl_sizes" else step.replace("ovl_h_", "")
 
 
 def size_class(w):
@@ -105,7 +131,8 @@ def level(args):
     refs = sm.Refs()
     out, cfg_name, step, lvl = extract(v, dest)
     job = pathlib.Path(v["root"]).name
-    w = job_workload(job)[0]
+    w = job_workload(job)[0] or step_workload(step)
+    cfg_name = arm_of(job, cfg_name)
     reqs, ev, conf = sm.load_level(out)
     sc = sm.ded_scenario(out)
     path = {m["model_name"]: m["model_path"] for m in conf}
@@ -129,7 +156,8 @@ def level(args):
     row |= {"tpot_2xP95": ev_res["S1Dk2"]["so_tpot"], "tpot_5xP95": ev_res["S1Dk5"]["so_tpot"],
             "comb_1s_5xP95": ev_res["S1Dk5"]["comb"], "tpot_100ms": ev_res["S1"]["so_tpot"], "tpot_p50": ev_res["S1"]["tpot_p50"],
             "S3k5_ttft": ev_res["S3k5"]["so_ttft"], "S3k5_comb": ev_res["S3k5"]["comb"],
-            "S6k1_ttft": ev_res["S6k1"]["so_ttft"], "S6k1_comb": ev_res["S6k1"]["comb"]}
+            "S6k1_ttft": ev_res["S6k1"]["so_ttft"], "S6k1_comb": ev_res["S6k1"]["comb"],
+            "S6k2_ttft": ev_res["S6k2"]["so_ttft"], "S6k2_comb": ev_res["S6k2"]["comb"]}
     pm = ev_res["S3k5"]["por_modelo"]
     att = {m: pm[m]["so_ttft"] for m in pm}
     big = [m for m in pm if pm[m]["enviadas"] >= MIN_REQS]
@@ -146,6 +174,7 @@ def level(args):
                        "fracao_gbs": gbs[m] / tot_gbs, "atendidas": len(ms) / len(mr) if mr else math.nan,
                        "S3k5_ttft": pm[m]["so_ttft"] if m in pm else math.nan,
                        "S6k1_ttft": ev_res["S6k1"]["por_modelo"].get(m, {}).get("so_ttft", math.nan),
+                       "S6k2_ttft": ev_res["S6k2"]["por_modelo"].get(m, {}).get("so_ttft", math.nan),
                        "ttft_5s": ev_res["t5"]["por_modelo"].get(m, {}).get("so_ttft", math.nan),
                        "comb_1s_5xP95": ev_res["S1Dk5"]["por_modelo"].get(m, {}).get("comb", math.nan),
                        "ttft_p50": float(np.percentile(ms, 50)) if ms else math.nan,
@@ -162,7 +191,7 @@ def level(args):
             return sum(x[k] * x["enviadas"] for x in mm if not math.isnan(x[k])) / ne if ne else math.nan
         classes.append({**key, "classe": c, "modelos": len(mm), "enviadas": ne, "fracao_req": ne / n,
                         "fracao_gbs": sum(x["fracao_gbs"] for x in mm), "atendidas": len(cs) / ne if ne else math.nan,
-                        "S3k5_ttft": wavg("S3k5_ttft"), "S6k1_ttft": wavg("S6k1_ttft"), "ttft_5s": wavg("ttft_5s"),
+                        "S3k5_ttft": wavg("S3k5_ttft"), "S6k1_ttft": wavg("S6k1_ttft"), "S6k2_ttft": wavg("S6k2_ttft"), "ttft_5s": wavg("ttft_5s"),
                         "comb_1s_5xP95": wavg("comb_1s_5xP95"),
                         "ttft_p50": float(np.percentile(cs, 50)) if cs else math.nan,
                         "ttft_p90": float(np.percentile(cs, 90)) if cs else math.nan})
@@ -184,12 +213,12 @@ def fmt(x, pct=True):
 
 
 def report(dest, rows, classes):
-    L = ["# F14.4 — Resumo da repetição 1 (mix15p, R = 4 req/s; C10 a 0,2 req/s por modelo)", "",
+    L = [f"# F14 — Resumo ({', '.join(sorted({r['job'] for r in rows}))})", "",
          "Gerado por `polyaxon/f14_analysis.py`. Uma repetição: sem intervalo de confiança (triagem, D70). Atendimento "
          "em % de todas as requisições enviadas; TTFT em s das atendidas.", ""]
     cols = [("ttft_1s", "TTFT<1s", 1), ("ttft_2s", "<2s", 1), ("ttft_5s", "<5s", 1), ("tpot_2xP95", "TPOT 2×P95", 1),
             ("tpot_5xP95", "TPOT 5×P95", 1), ("comb_1s_5xP95", "comb 1s+5×P95", 1), ("tpot_100ms", "TPOT 100ms", 1),
-            ("S3k5_ttft", "S3 kA5", 1), ("S6k1_ttft", "S6 kR1", 1), ("pior_classe_S3k5", "pior classe S3", 1),
+            ("S3k5_ttft", "S3 kA5", 1), ("S6k1_ttft", "S6 kR1", 1), ("S6k2_ttft", "S6 kR2", 1), ("pior_classe_S3k5", "pior classe S3", 1),
             (f"pior_modelo_S3k5_n{MIN_REQS}", f"pior modelo S3 (≥{MIN_REQS})", 1), ("pior_modelo_S3k5", "pior modelo S3 (todos)", 1),
             ("ttft_p50", "TTFT p50", 0), ("ttft_p90", "TTFT p90", 0), ("trocas_desativacoes", "desativações", 0)]
 
@@ -204,7 +233,7 @@ def report(dest, rows, classes):
             L.append(f"| {NAMES[a]} | " + " | ".join(vals) + " |")
         L.append("")
     hs = [r for r in rows if r["carga"] != "c10"]
-    table(hs, "Média das 7 cargas H")
+    table(hs, f"Média das {len({r['carga'] for r in hs})} cargas H")
     for w in ORDER:
         table([r for r in rows if r["carga"] == w], WNAME[w])
     L.extend(["## Por classe de tamanho, média das 7 cargas H (S3 kA=5 TTFT; fração de GB·s contra fração de requisições)", "",
@@ -237,6 +266,7 @@ def main():
             print(f"skipped {job}: {sum(r['status'] != 'VALIDA' for r in rows)} invalid levels")
             continue
         w, rep, suf = jw
+        w = w or job  # several workloads in one job: keep it as its own entry
         if (w, rep) not in jobs or suf > jobs[(w, rep)][0]:
             jobs[(w, rep)] = (suf, job, rows)
     tasks = [(v, dest) for _, _, rows in jobs.values() for v in rows]
