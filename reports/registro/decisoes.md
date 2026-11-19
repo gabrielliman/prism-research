@@ -1311,3 +1311,41 @@ problema se concentra no 32B; forçar justiça para o modelo grande custa muitos
    forçadas do 32B). O braço `A14.8_S5_SF` (D80 item 3, nunca rodado) saiu de `f14_suites.sh`; `PRISM_SWAP_HOLD_SHORTFALL`,
    `PRISM_VICTIM_BESTFIT` e `PRISM_SWAP_AGING=hrrn` ficam no código (padrão desligado) só para reproduzir a F14. Daqui em
    diante, rodar só o necessário para avaliar o que ficou e a política nova, não campanhas completas.
+
+## D82 — Max-slowdown swap aprovada para teste; caudas de TTFT sempre; base nova sem cargas sem o 32B; fim do corte de 300 s nas suítes novas; correção dos rótulos das bases dedicadas da F14 (2026-11-19, Gabriel)
+
+1. **Sem a coluna ρ da Themis** (desaceleração ÷ N_avg, a fatia exclusiva 1/N estimada como na §4.3.1 da R22). Medido:
+   N_avg de 3 a 9 modelos por carga (real ≈ 3–4, extremo ≈ 4–5, moderado ≈ 7–8, uniforme ≈ 9); nenhuma política chega a
+   ρ ≤ 1. Não muda a ordem dentro de uma carga (N_avg varia 15–40% entre os modelos de uma carga); não entra.
+2. **Max-slowdown swap (A14.9) aprovada para implementar e testar** (desenho da D81 item 3, na estrutura da *EDF with
+   swap-time slack*). Risco declarado: a política otimiza a própria métrica de avaliação (já visto na A14.3: melhor ANTT
+   em grandes populares, pior p99 de TTFT entre as que trocam, 450–554 s contra 184–220 s da *Throughput swap*). Por
+   isso ela é julgada também por métricas que não otimiza: TTFT p90 e p99, vazão (tokens de saída/s; R24: ANTT sempre
+   com uma métrica de vazão) e número de trocas. **Critério de aceitação: limites de piora de p99 e de vazão contra a
+   melhor linha de base a definir pelo Gabriel antes da base nova**; o smoke pode rodar antes.
+3. **TTFT p90 e p99 sempre**, ao lado da ANTT e do pior modelo, em toda tabela de comparação (contadas sobre todas as
+   requisições enviadas; não atendida conta até o fim da execução). Feito em `f14_desaceleracao.py` e
+   `desaceleracao_iguais.py` (commit `98173cc`).
+4. **Sem cargas sem o 32B na base nova:** as execuções `f14n32-*` não repetem as requisições da base dedicada de 15
+   modelos (a contagem por modelo difere em todos os modelos; conferido), então a desaceleração delas é aproximada; sem o
+   32B as políticas ficam todas em 8–18×. A generalização para tamanhos parecidos fica com C1n10 e T1 (base dedicada
+   exata). **Base nova:** 6 braços (*Idle eviction 10 s*, *Throughput swap*, EDF 2× troca, *EDF with swap-time slack*,
+   *Residency-aware VLT* 2× troca, *Max-slowdown swap*) × g09, g21, g09b, real, C1n10, T1 × 2 rep.; a *Size-aware
+   residency-aware VLT* fica fora (contra a sua base: 3 cenários melhor, 4 pior, 1 empate).
+5. **Corte de 300 s depois da última chegada (`PRISM_OVL_DRAIN`):** requisição pendente no prazo (duração + 300 s) vira
+   "não atendida", e a desaceleração passa a ser só um limite inferior. Conferido: **nenhuma requisição foi cortada** na
+   F14 (164 níveis) nem na F6 (411 níveis); a mais perto terminou em 844 s de 900 s (EDF, g21). Na F5, 31 338 cortadas em
+   42 níveis, todas nos braços que congelam (A0.1, A0.4p) e em 2 níveis isolados (A0.1+A1, A0.4). O `overload_load.py`
+   já termina quando todas as requisições acabam, então o prazo só pesa quando há pendentes. **Suítes novas:**
+   `PRISM_OVL_DRAIN=3600` (só limite de segurança contra nível travado; ~15× a maior cauda vista, 245 s depois da última
+   chegada); as suítes antigas ficam com 300 s (reprodução). Nível com requisição cortada pelo prazo é declarado na
+   análise.
+6. **Correção dos rótulos das bases dedicadas da F14** (`polyaxon/fix_ded_labels_f14.py`): em `latencia_ded.json`, nos
+   cenários `ovl_h_*`, model_13/model_14 (Qwen2.5-7B/14B) estavam rotulados como Qwen2.5-32B (vazio no `ovl_h_g09b`). As
+   medidas por modelo estavam certas, mas os campos agrupados (`pool_*`, D21: modelos idênticos pelo `model_path`)
+   juntavam 7B + 14B + 32B (ex.: P95 de TPOT agrupado 47,7 ms contra 19,5 ms do 7B no g09). Correção exata: rótulos do
+   `h_workloads.json` e, para modelo único no cenário, `pool_*` = os valores do próprio modelo (183 campos). **Efeito**
+   (reanálise de r12, d76 e n32): colunas só de TPOT caem em média 2–6 pontos a 2×P95 (até −17 num nível) e 0,7–1,5
+   pontos a 5×P95; o combinado 1 s + 5×P95 muda ≤ 0,7 ponto; TTFT, S3/S6 e a desaceleração não mudam. Tabelas da
+   apresentação de 2026-11-17 regeneradas; o relatório da F14 (2026-11-17) precisa de errata nas colunas de TPOT
+   (pendente de OK).
