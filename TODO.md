@@ -137,7 +137,7 @@ Leia `PLANO_AGENTE.md` antes de começar. Regras principais:
   - [x] [HUMANO] nota de desenho da política guiada pela desaceleração + base nova — **aprovadas na D82** (A14.9 Max-slowdown swap; 6 braços × g09, g21, g09b, real, C1n10, T1 × 2 rep.; sem cargas sem o 32B; TTFT p90/p99 sempre)
   - [x] correção dos rótulos das bases dedicadas da F14 (D82 item 6); [x] errata no relatório da F14 (D83)
   - [x] A14.9 implementada + testes (`tests/policy/test_slowdown.py`); estimativa do tempo sozinho conferida offline (razão mediana 0,85)
-  - [ ] smoke `f14_a149_smoke_suite.tsv` (job `517057cc`) e `polyaxon/f14_a149_smoke_check.py`
+  - [x] smoke `f14_a149_smoke_suite.tsv` (job `517057cc`): 2/2 VALIDA; 63 trocas, regra s_out < s_in respeitada em todas; nenhuma requisição cortada
   - [x] limites de aceitação: não fixados antes; decisão depois das execuções (D83)
   - [ ] base nova (`F14_TAG=D82`, `PRISM_OVL_DRAIN=3600`); relatório (oferecer)
 
