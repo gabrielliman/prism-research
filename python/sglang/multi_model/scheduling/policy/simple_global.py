@@ -20,6 +20,28 @@ from sglang.multi_model.scheduling.state import ModelInstanceState, ModelState
 from sglang.multi_model.scheduling.gpu.request_queue import RequestQueue
 from sglang.srt.utils import get_available_gpu_memory
 import itertools
+import enum
+import dataclasses
+
+
+class StarveState(enum.Enum):
+    """A14.8 lifecycle of a starving model (SimpleGlobalPolicy.starve)."""
+    HEAD = "head"
+    PROMOTED = "promoted"
+    SERVING = "serving"  # v3 (D79): brought in by a forced swap, protected from being forced out
+
+
+@dataclasses.dataclass
+class Starve:
+    state: StarveState
+    gpu: int
+    promoted_at: float = 0.0  # when the forced swap fired (the queue it was brought in for = arrivals up to then)
+    protect_until: float = 0.0  # SERVING: protection bound, activation + S × Ĉ_rot(m)
+
+    @property
+    def holds(self) -> bool:
+        """HEAD or PROMOTED: owns its GPU (placed first, holds its need, blocks other forced/ordinary swaps there)."""
+        return self.state in (StarveState.HEAD, StarveState.PROMOTED)
 
 logger = logging.getLogger(__name__)
 
@@ -249,7 +271,16 @@ class SimpleGlobalPolicy(GlobalPolicy):
         self.SWAP_AGING = os.environ.get("PRISM_SWAP_AGING", "fixed")
         assert self.SWAP_AGING in ("fixed", "hrrn"), self.SWAP_AGING
         self.SWAP_STARVE_S = float(os.environ.get("PRISM_SWAP_STARVE_S", 0))
-        self.starve_inflight: Dict[str, int] = {}  # starving model -> GPU its swap is filling (while reserved)
+        # A14.8 v2 (D78): each starving model's lifecycle, one explicit state per model (no other starvation state):
+        #   (none) --σ ≥ S, forced swap not possible yet--> HEAD      (holds its need on the GPU, placed first; no new
+        #                                                              ordinary swaps there; EASY head reservation, R15)
+        #   (none) | HEAD --forced swap fired--> PROMOTED             (victims leaving; the swap reservation holds)
+        #   HEAD | PROMOTED --active, or no waiting request--> (none)
+        #   PROMOTED --swap reservation ended without activation (120 s bound)--> (none), and again HEAD if starving
+        # v3 (D79): PROMOTED --active--> SERVING: not a victim of forced swaps until it has served the requests that
+        #   were waiting when it was promoted, or for at most S × Ĉ_rot(m) after activation (a quantum, as the running
+        #   quantum of aging schedulers); SERVING --queue served / bound reached / no longer active--> (none)
+        self.starve: Dict[str, Starve] = {}
         self.SWAP_PREEMPT = os.environ.get("PRISM_SWAP_PREEMPT", "0") == "1"
         # A9.2 (F6, 2026-11-09): residency-aware lag (policy/deadline.py _lvf_cost_aware), only with PRISM_EVICTION=lvf.
         # Ĉ_rot by weights from the F5.0a measurement (PRISM_CROT_FILE, default reports/registro/c_rot.json), with or
@@ -584,6 +615,37 @@ class SimpleGlobalPolicy(GlobalPolicy):
             return 0.0
         return self._oldest_wait(queue, now) / self._c_rot_of(name)
 
+    def _starve_events(self, model_queues: Dict[str, ModelQueueTracker], active: Set[str], now: float):
+        """A14.8: the transitions of the starvation lifecycle (see __init__) driven by what happened since the last
+        cycle: HEAD active (it fit) or queue empty -> none; PROMOTED active -> SERVING (v3), reservation ended without
+        activation or queue empty -> none; SERVING no longer active, its promotion-time queue served, or bound -> none."""
+        for m, e in list(self.starve.items()):
+            q = model_queues.get(m)
+            waiting = q is not None and any(not r.is_warmup for r in q.waiting_reqs)
+            end = None
+            if e.state is StarveState.SERVING:
+                old = q is not None and any(r.arrival_time is not None and r.arrival_time <= e.promoted_at
+                                            and not r.is_warmup for r in list(q.waiting_reqs) + list(q.running_reqs))
+                if m not in active:
+                    end = "not_active"
+                elif not old:
+                    end = "queue_served"
+                elif now >= e.protect_until:
+                    end = "quantum_over"
+            elif e.state is StarveState.PROMOTED and m in active:
+                e.state, e.protect_until = StarveState.SERVING, now + self.SWAP_STARVE_S * self._c_rot_of(m)
+                self.dlog.note("starving_serving", m, protect_s=round(e.protect_until - now, 1))
+                continue
+            elif m in active:
+                end = "active"
+            elif not waiting:
+                end = "no_waiting"
+            elif e.state is StarveState.PROMOTED and not self._reserved(m, now):
+                end = "reservation_ended"
+            if end:
+                del self.starve[m]
+                self.dlog.note("starving_end", m, state=e.state.value, why=end)
+
     def _update_tput(self, model_queues: Dict[str, ModelQueueTracker], active_models: Set[str]):
         """Tokens/s each active model served over the last DEMAND_WINDOW (from the token counts its engine
         reports every second; the per-second rate alone is too noisy at one sample per cycle)."""
@@ -673,6 +735,7 @@ class SimpleGlobalPolicy(GlobalPolicy):
         gpu_available_memory: Dict[int, float],
         swap_hold: Optional[Dict[int, float]] = None,
         own_hold: Optional[Dict[str, Tuple[int, float]]] = None,
+        hold_ahead: Optional[Dict[str, Dict[int, float]]] = None,
     ) -> List[Tuple[ModelInstanceState, int, str]]:
         """Swaps by tokens/s per GB (PRISM_EVICTION=throughput). For each inactive model with requests that did
         not fit (highest aged demand first), pick on one GPU the active models with the lowest tokens/s per GB
@@ -692,10 +755,13 @@ class SimpleGlobalPolicy(GlobalPolicy):
                 name = inst.model_name
                 if (name, inst.instance_idx) in taken:
                     continue
-                if now - self.active_since.get(name, now) < max(self.SWAP_MIN_RESIDENCY, self.MIN_RESIDENCY):
+                resident = now - self.active_since.get(name, now)
+                if resident < self.MIN_RESIDENCY:
                     continue
+                # ordinary swaps: residency ≥ SWAP_MIN_RESIDENCY; A14.8 v2 forced swaps: ≥ MIN_RESIDENCY (A1.3) only
+                old = resident >= max(self.SWAP_MIN_RESIDENCY, self.MIN_RESIDENCY)
                 density, tput, mem = self._keep_value(name, model_queues[name])
-                candidates[gpu_id].append((density, tput, mem, inst))
+                candidates[gpu_id].append((density, tput, mem, inst, old))
         for cands in candidates.values():
             cands.sort(key=lambda c: c[0])
 
@@ -707,12 +773,15 @@ class SimpleGlobalPolicy(GlobalPolicy):
         sigma = {m: self._starvation(m, model_queues.get(m), now) for m in unplaced_models} if S > 0 else {}
         starving = {m for m, x in sigma.items() if x >= S}
         if S > 0:
-            self.starve_inflight = {m: g for m, g in self.starve_inflight.items() if self._reserved(m, now)}
-            busy_gpus = set(self.starve_inflight.values())
+            active_names = {i.model_name for insts in gpu_to_active_instances.values() for i in insts}
+            self._starve_events(model_queues, active_names, now)
             # victims that are themselves starving are protected (their queue waited ≥ S of their own swaps)
             for g in candidates:
                 candidates[g] = [c for c in candidates[g]
                                  if self._starvation(c[3].model_name, model_queues.get(c[3].model_name), now) < S]
+        # another starving model holds this GPU (HEAD) or is filling it (PROMOTED)
+        owner = lambda g, m: any(e.gpu == g and mm != m and e.holds for mm, e in self.starve.items())
+        serving = {m for m, e in self.starve.items() if e.state is StarveState.SERVING}  # v3: protected from forced swaps
         started = lambda m: self._oldest_wait(model_queues[m], now) - S * self._c_rot_of(m)
         order = sorted(unplaced_models, key=lambda m: (m not in starving, -(started(m) if m in starving else 0.0),
                                                        m not in holders, -demand[m]))
@@ -725,11 +794,18 @@ class SimpleGlobalPolicy(GlobalPolicy):
             promote = model_name in starving
             best = None
             for gpu_id, cands in candidates.items():
-                if promote and gpu_id in busy_gpus:
-                    continue  # one starving swap in flight per GPU
-                held_by_others = swap_hold.get(gpu_id, 0.0)
-                if model_name in own_hold and own_hold[model_name][0] == gpu_id:
-                    held_by_others -= own_hold[model_name][1]
+                if owner(gpu_id, model_name):
+                    continue  # another starving model holds this GPU (HEAD) or is filling it (PROMOTED)
+                if not promote:
+                    cands = [c for c in cands if c[4]]  # ordinary swap: only victims resident ≥ SWAP_MIN_RESIDENCY
+                else:
+                    cands = [c for c in cands if c[3].model_name not in serving]  # v3: within its quantum
+                if hold_ahead is not None and model_name in hold_ahead:  # D79: only holds placed before it
+                    held_by_others = hold_ahead[model_name].get(gpu_id, 0.0)
+                else:
+                    held_by_others = swap_hold.get(gpu_id, 0.0)
+                    if model_name in own_hold and own_hold[model_name][0] == gpu_id:
+                        held_by_others -= own_hold[model_name][1]
                 free_here = gpu_available_memory.get(gpu_id, 0.0) - held_by_others
                 missing, freed, lost, picked = need - free_here, 0.0, 0.0, []
                 if missing <= 0:
@@ -751,6 +827,13 @@ class SimpleGlobalPolicy(GlobalPolicy):
                     if best is None or lost < best[1]:
                         best = (gpu_id, lost, picked)
             if best is None:
+                if promote and model_name not in self.starve:  # not possible yet: hold the GPU as the head
+                    free_gpus = [g for g in gpu_available_memory if not owner(g, model_name)]
+                    if free_gpus:
+                        g = max(free_gpus, key=lambda x: gpu_available_memory[x])
+                        self.starve[model_name] = Starve(StarveState.HEAD, g)
+                        self.dlog.note("starving_head", model_name, gpu=g, sigma=round(sigma[model_name], 2),
+                                       need_gb=round(need, 3))
                 continue
             gpu_id, lost, picked = best
             for c in picked:
@@ -761,8 +844,7 @@ class SimpleGlobalPolicy(GlobalPolicy):
                     f"(aged demand {demand[model_name]:.0f} tok/s)"
                 )
             if promote:
-                self.starve_inflight[model_name] = gpu_id
-                busy_gpus.add(gpu_id)
+                self.starve[model_name] = Starve(StarveState.PROMOTED, gpu_id, promoted_at=now)
                 self.dlog.note("starving_swap", model_name, gpu=gpu_id, sigma=round(sigma[model_name], 2),
                                victims=[c[3].model_name for c in picked], lost_tps=round(lost, 1))
             self.pressure_cooldown_until[model_name] = now + self.SWAP_RESERVATION
@@ -1625,7 +1707,8 @@ class SimpleGlobalPolicy(GlobalPolicy):
         # reservation first (P18: a later reservation must not jump ahead and take the memory freed for an earlier one)
         now = time.time()
         sorted_inactive_models.sort(
-            key=lambda m: (0, self.swap_reservation_start.get(m, now)) if self._reserved(m, now) else (1, 0.0))
+            key=lambda m: (0, 0.0) if m in self.starve and self.starve[m].holds  # A14.8: head or promoted first
+            else (1, self.swap_reservation_start.get(m, now)) if self._reserved(m, now) else (2, 0.0))
 
         sorted_clusters = self._prepare_gpu_clusters(gpu_available_memory)
         if self.RESERVE:
@@ -1645,7 +1728,11 @@ class SimpleGlobalPolicy(GlobalPolicy):
         own_hold: Dict[str, Tuple[int, float]] = {}  # holder -> (gpu, GB it holds)
         inst_states = {(i.model_name, i.instance_idx): i.state
                        for insts in model_instance_state_dict.values() for i in insts}
+        # D79 fix: the holds of the models placed BEFORE each model (a model's swap must not count the hold of a model
+        # placed after it: the starving head, placed first, otherwise waited for an older ordinary swap target's hold)
+        hold_ahead: Dict[str, Dict[int, float]] = {}
         for model_name in sorted_inactive_models:
+            hold_ahead[model_name] = dict(swap_hold)
             model_memory_required = self._activation_need_gb(model_name, model_queues.get(model_name))
             is_holder = model_name in holders
             view = {g: v - swap_hold[g] - (self.reservation.held_gb(g) if self.RESERVE and not is_holder else 0.0)
@@ -1657,9 +1744,11 @@ class SimpleGlobalPolicy(GlobalPolicy):
                 gpu_available_memory[target_gpu] -= model_memory_required
                 if is_holder:
                     self._log_reservation(self.reservation.admit(holders[model_name], time.time()))
-            elif self.HOLD_SWAP and self._reserved(model_name, now):
-                g = max(gpu_available_memory, key=lambda x: gpu_available_memory[x] - swap_hold[x])
-                held, leaving = self._hold_gb(model_name, model_memory_required, inst_states)
+            elif self.HOLD_SWAP and (self._reserved(model_name, now) or
+                                     (model_name in self.starve and self.starve[model_name].holds)):
+                g = self.starve[model_name].gpu if model_name in self.starve else \
+                    max(gpu_available_memory, key=lambda x: gpu_available_memory[x] - swap_hold[x])
+                held, leaving = self._hold_gb(model_name, model_memory_required, inst_states)  # D80: shortfall
                 swap_hold[g] += held
                 own_hold[model_name] = (g, held)
                 self.dlog.note("hold", model_name, gpu=g, need_gb=model_memory_required,
@@ -1682,7 +1771,7 @@ class SimpleGlobalPolicy(GlobalPolicy):
             # P18: a swap sees the free memory minus what other swap targets hold, as the activation loop did
             evictions = self._throughput_swaps(
                 swap_for, model_queues, gpu_to_active_instances, idle_instance_keys, gpu_available_memory,
-                swap_hold=swap_hold, own_hold=own_hold,
+                swap_hold=swap_hold, own_hold=own_hold, hold_ahead=hold_ahead,
             )
             preempt = self.SWAP_PREEMPT
         elif self.EVICTION in ("edf", "lvf", "loss"):

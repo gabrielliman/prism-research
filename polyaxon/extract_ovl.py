@@ -77,12 +77,27 @@ def utc_offset_h(d):
     hours of that gap, rounded down. None when the job left neither."""
     import math
     cfg_dir = os.path.dirname(os.path.dirname(d))
-    first = [next(iter(log_lines(p)), (None,))[0]
-             for p in glob.glob(os.path.join(cfg_dir, "ovl_*", "*", "server_file.log.gpu_scheduler.log"))]
-    first = [t for t in first if t is not None]
+    step = os.path.basename(os.path.dirname(d))
+    pattern = os.path.join(cfg_dir, "ovl_*", "*", "server_file.log.gpu_scheduler.log")
     m = None
+    # D78 fix: several suite lines with the same name but different steps share one arm folder; environment.txt then
+    # holds only the last line's start, so use this step's own "start ... steps: <step>" line of run.log and only this
+    # step's logs. One step per folder (every earlier job): unchanged.
+    runlog = os.path.join(cfg_dir, "run.log")
+    if os.path.exists(runlog):
+        starts = re.findall(r"^start (\d{4}-\d\d-\d\d)T(\d\d:\d\d:\d\d)Z steps: (.*?)\s+results:",
+                            open(runlog, errors="replace").read(), re.M)
+        if len({s[2] for s in starts}) > 1:
+            mine = [s for s in starts if step in s[2].split()]
+            if mine:
+                m = re.match(r"(\S+) (\S+)", f"{mine[0][0]} {mine[0][1]}")
+                pattern = os.path.join(cfg_dir, step, "*", "server_file.log.gpu_scheduler.log")
+    first = [next(iter(log_lines(p)), (None,))[0] for p in glob.glob(pattern)]
+    first = [t for t in first if t is not None]
     for name, rx in (("environment.txt", r"(\d{4}-\d\d-\d\d)T(\d\d:\d\d:\d\d)Z"),
                      ("run.log", r"^start (\d{4}-\d\d-\d\d)T(\d\d:\d\d:\d\d)Z")):
+        if m:
+            break
         p = os.path.join(cfg_dir, name)
         if os.path.exists(p) and (m := re.search(rx, open(p, errors="replace").read(), re.M)):
             break

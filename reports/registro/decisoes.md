@@ -1175,6 +1175,79 @@ precisa de troca já nasce perdida; o S6 (`k_R` × Ĉ_rot, previsto na F14.8) s�
    Idle eviction 10 s, Throughput swap (com P18), EDF / A14.3 / Residency-aware VLT / A14.2 em S6 `k_R`=2, A14.8 S=5.
    `k_R` 1 e 4 depois, só nas cargas com fome. Antes: smoke `f14_d75_smoke_suite.tsv` (4 braços, H-unif, 180 s + 60 s).
 
+## D77 — Campanha exploratória sem o 32B, antes da campanha da D76 (2026-11-18, Gabriel)
+
+Pergunta: como as políticas se comportam numa configuração "mais fácil", ainda sobrecarregada, sem o modelo de 32B.
+
+1. **Mistura:** a `mix15p` sem o Qwen2.5-32B (14 modelos, `model_1`..`model_14` iguais aos da `mix15p`): 104 GB de pesos,
+   necessidade de ativação ~215 GB (pesos + KV de 4 requisições: 1B 10,2, 3B 13,9, 7B 22,2, 8B 22,9, 14B 35,5 GB) contra
+   ~98 GB livres para modelos (~3 GB de contexto CUDA por worker): 2,2× (com o 32B, 3,0×). Cabem 4–6 modelos de uma vez,
+   então toda carga força trocas.
+2. **Cargas (4):** uniforme, grandes populares 0,9, pequenos populares 0,9 e popularidade real (LMSYS, a fração do 32B
+   redistribuída). Fora, por decisão do Gabriel: os extremos (2,1), as rajadas e o controle de tamanhos (C10). Mesmos
+   tamanhos de requisição (Azure LLM), 4 req/s no total, 600 s + 300 s, 1 repetição.
+   `polyaxon/configs/h_workloads_no32b.json`, gerado por `polyaxon/f14_no32b_workloads.py` (mesmos nomes de passo,
+   selecionado por `PRISM_H_WORKLOADS`).
+3. **Braços:** os 7 da D76 (Idle eviction 10 s, Throughput swap, EDF, EDF with swap-time slack, Residency-aware VLT,
+   Size-aware residency-aware VLT em S6 `k_R`=2, Starvation-aware Throughput swap S=5).
+4. **Referências dedicadas reutilizadas** (`latencia_ded.json` das cargas de 15 modelos), sem nova medição; limitação
+   declarada: a taxa de cada modelo muda sem o 32B (ex.: o 14B vai de 14% para 28% das requisições em grandes populares
+   0,9), e as colunas de TPOT relativas ao P95 dedicado usam a referência medida com a taxa antiga.
+5. **Ordem:** roda antes da campanha da D76 (a sessão que a preparou espera). Suítes
+   `F14_TAG=N32 F14_REP=1 F14_WORKLOADS="g09 real unif p09" F14_EXTRA_ENV="PRISM_H_WORKLOADS=polyaxon/configs/h_workloads_no32b.json" F14_ARMS="A0.2_A1 A0.4 A2.1_S6k2 A14.3_S6k2 A9.2_S6k2 A14.2_S6k2 A14.8_S5" polyaxon/f14_suites.sh`;
+   driver `bash polyaxon/f4_driver_start.sh f14n32`, jobs `f14n32-<carga>-r1`, estado `reports/data/F14/n32/jobs.tsv`.
+
+## D78 — A14.8 v2: o modelo com fome segura a GPU até a troca forçada ser possível; vítimas com 10 s de residência (2026-11-18, Gabriel: "1 yes", "2 both")
+
+Contexto: no smoke `0ea0a529` (H-unif, 15 modelos), a A14.8 v1 deixou o 32B com fome de t≈80 s (σ 5,8) até t=201 s
+(σ 16,5): a troca forçada só aceitava vítimas residentes há ≥ 20 s (`PRISM_SWAP_MIN_RESIDENCY`), e as trocas comuns dos
+outros modelos mantinham os residentes mais novos que isso (em t=100 s faltavam 49 GB e só 7 GB podiam ser liberados).
+
+1. **A14.8 v2** (`simple_global.py`; mesmo braço `A14.8_S5`, mesmas variáveis; testes `StarvationAwareSwap`, 10):
+   ciclo de vida explícito por modelo com fome (`StarveState`, `SimpleGlobalPolicy.starve`):
+   - **HEAD**: σ ≥ S e a troca forçada ainda não é possível → o modelo segura a sua necessidade numa GPU (fica
+     primeiro na ordem de ativação; os outros só ativam além dela) e nenhuma troca comum nova começa nessa GPU (a
+     reserva da cabeça da fila do EASY backfilling, R15);
+   - **PROMOTED**: a troca forçada aconteceu (vítimas saindo, Swap hold);
+   - sai quando o modelo fica ativo, a fila esvazia, ou a reserva da troca acaba sem ativação (limite de 120 s);
+     notas `starving_head`, `starving_swap`, `starving_end` no `decisions.jsonl`.
+   - Vítimas da troca forçada: residentes há ≥ `PRISM_MIN_RESIDENCY` (A1.3, 10 s); as trocas comuns continuam com 20 s.
+2. **Onde roda:** a v2 substitui a v1 na campanha da D76 (com o 32B; mesmo braço, sem custo extra); e roda como braço a
+   mais nas 3 cargas sobrecarregadas sem o 32B (uniforme, grandes populares 0,9, pequenos populares 0,9; a popularidade
+   real sem o 32B não sobrecarrega, D77): job `f14n32v2-r1`, suíte `polyaxon/configs/f14_camp_N32v2_suite.tsv`. Os
+   níveis `A14.8_S5` dos jobs `f14n32-*-r1` ficam como "A14.8 v1".
+3. **Antes:** smoke `polyaxon/configs/f14_a148v2_smoke_suite.tsv` (a mesma linha do smoke da v1), conferido com
+   `polyaxon/f14_d75_smoke_check.py`: a troca forçada tem de acontecer perto de σ ≈ 5.
+
+## D79 — A14.8 v3: quantum de proteção para quem entrou por troca forçada; correção do relógio dos logs com linhas de suíte de mesmo nome (2026-11-18, Gabriel: "b")
+
+1. **Smoke da v2** (`caa3e3be`, H-unif com 15 modelos, 1/1 VALIDA): a troca forçada do 32B saiu 11–25 s depois de ele
+   entrar em fome (σ 6,2–7,6; v1: σ 16,5), mas as trocas forçadas passaram a tirar umas às outras: o 32B foi tirado 20 s
+   depois de carregar por um 8B com fome e voltou depois tirando 11 modelos. Causa: quem entra por troca forçada só tem
+   a residência mínima de 10 s.
+2. **A14.8 v3** (`simple_global.py`, braço `A14.8_S5`, mesmas variáveis; testes `StarvationAwareSwap`, 14): novo estado
+   `SERVING` (PROMOTED → ativo → SERVING): o modelo não é vítima de trocas forçadas até atender as requisições que
+   esperavam quando ele foi promovido, no máximo `S × Ĉ_rot(m)` depois de ativar (o quantum de execução dos
+   escalonadores com envelhecimento); sai também se deixar de estar ativo. Notas `starving_serving`, `starving_end`
+   (motivo). Trocas comuns continuam como na v2. Substitui a v2 na campanha com o 32B (D76/D78).
+3. **Job da v2 sem o 32B** (`f14n32v2-r1`, `3dea03a4`): os 3 níveis saíram INVALIDA_SISTEMA por V12 com `no_fit` 0, mas
+   os logs têm 520 recusas de ativação no g09. Causa: as 3 linhas da suíte tinham o mesmo nome (`A14.8_S5`), então
+   dividiram a pasta do braço e o `environment.txt` ficou com o início da última linha; `extract_ovl.utc_offset_h` deu
+   9 h em vez de 8 e todos os eventos caíram 3600 s depois da janela. **Correção** (`extract_ovl.py`): com várias linhas
+   de passos diferentes na mesma pasta, usa a linha `start ... steps: <passo>` do `run.log` e só os logs desse passo;
+   pastas com um passo (todos os jobs anteriores) não mudam (revalidados `f14n32-unif-r1` e `f14p-unif-r2`: vereditos
+   iguais). Revalidado: 3/3 VALIDA. As suítes novas usam um nome por linha (`f14_camp_N32v3_suite.tsv`).
+4. **Ordem:** smoke da v3 (`f14_a148v3_smoke_suite.tsv`; troca forçada perto de σ ≈ 5 e nenhum modelo em SERVING
+   tirado por troca forçada) → job `f14n32v3-r1` (driver `f14n32v3`) → campanha com o 32B (`f14d76`).
+5. **Adendo (smoke da v3 `cb15e9e0`, 1/1 VALIDA):** o quantum funciona: o 32B, ativo em t=135 s, ficou SERVING até
+   t=201 s (fim do quantum) e só então foi tirado; nenhuma troca forçada tirou um modelo protegido. Mas a troca forçada
+   do 32B demorou 50 s (cabeça em t=75 s, σ 5,4; troca em t=125 s, σ 9,8) por um bloqueio mútuo de retenções: um 14B
+   tinha uma reserva de troca comum desde t=65 s (35,5 GB); a cabeça vinha antes na ordem de ativação (o 14B não podia
+   usar a memória), mas a viabilidade da troca forçada descontava a retenção do 14B, como se ele viesse antes.
+   **Correção** (`simple_global.py`): a troca de um modelo só desconta as retenções dos modelos colocados ANTES dele na
+   ordem de ativação (`hold_ahead`); teste `test_head_is_not_blocked_by_a_later_holder` (falha sem a correção). Os casos
+   da P18 continuam iguais (quem vem depois de quem retém continua vendo a retenção). Novo smoke antes do job da v3.
+
 ## D80 — A *Idle eviction 10 s* é a linha de base intocada: A14.7 descartada, A14.5 aposentada; "reter só o que falta" vai para a A14.8; uma métrica de valor por política (2026-11-19, Gabriel)
 
 Contexto: a A14.7 (reserva planejada, D74 item 4) foi construída sobre a *Idle eviction 10 s* (`PRISM_RESERVE_PLAN`,

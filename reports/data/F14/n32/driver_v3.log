@@ -1,0 +1,4 @@
+21:23:28 0 jobs in state, 1 to submit
+21:23:35 submitted f14n32v3-r1 23839daf (1 active, 15 workers)
+04:48:47 f14n32v3-r1: reports/data/F14/n32/validador/f14n32v3-r1.csv: 3 levels; VALIDA 3, INVALIDA_INFRA 0, INVALIDA_SISTEMA 0
+04:48:47 campaign done

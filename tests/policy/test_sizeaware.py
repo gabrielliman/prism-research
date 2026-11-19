@@ -163,12 +163,13 @@ def _state(now, spec):
     return queues, insts
 
 
-def _run(p, spec, now=None):
+def _run(p, spec, now=None, age=300.0):
+    """age: how long the active models have been resident (s)."""
     now = now or time.time()
     p.first_request_time = now - 600
     for name, (active, _, _) in spec.items():
         if active:
-            p.active_since[name] = now - 300
+            p.active_since[name] = now - age
     queues, insts = _state(now, spec)
     acts = p.gen_actions(queues, insts)
     return ([a.model_name for a in acts if type(a).__name__ == "DeactivateAction"],
@@ -334,7 +335,7 @@ class StarvationAwareSwap(_Env):
     demand never beats the 8Bs' tokens/s, so the plain Throughput swap never brings it in; with the starvation bound
     S, once it waited S × Ĉ_rot(32B) (11.2 s in the F14 table) it is swapped in anyway."""
     SIZES = {"a8": "8B", "b8": "8B", "c8": "8B", "x32": "32B"}
-    CROT = {"PRISM_CROT_FILE": "reports/registro/c_rot_f14.json"}
+    CROT = {"PRISM_CROT_FILE": "reports/registro/c_rot_f14.json", "PRISM_MIN_RESIDENCY": "10"}  # A1.3 as in the suites
 
     def spec(self, wait32=120.0, wait_a=1.0):
         return {"a8": (True, 20, wait_a), "b8": (True, 20, 1.0), "c8": (True, 20, 1.0), "x32": (False, 1, wait32)}
@@ -350,7 +351,7 @@ class StarvationAwareSwap(_Env):
         p, (dea, act) = self._go(PRISM_SWAP_STARVE_S="5")
         self.assertEqual(sorted(dea), ["a8", "b8"])  # two 8Bs free the missing ~30 GB with the least loss
         self.assertTrue(p._reserved("x32", time.time()))
-        self.assertEqual(p.starve_inflight, {"x32": 0})
+        self.assertEqual((p.starve["x32"].state, p.starve["x32"].gpu), (sg.StarveState.PROMOTED, 0))
 
     def test_not_yet_starving(self):
         self.assertEqual(self._go(self.spec(wait32=30.0), PRISM_SWAP_STARVE_S="5")[1], ([], []))  # 30 < 5 × 11.2
@@ -363,9 +364,79 @@ class StarvationAwareSwap(_Env):
     def test_one_starving_swap_per_gpu(self):
         # a starving 14B's swap is already filling the GPU: the 32B waits for it instead of evicting more
         p = _policy("throughput", 40.0, {**self.SIZES, "y14": "14B"}, PRISM_SWAP_STARVE_S="5", **self.CROT)
-        p.starve_inflight = {"y14": 0}
+        p.starve = {"y14": sg.Starve(sg.StarveState.PROMOTED, 0, promoted_at=time.time() - 5)}
         p._reserve("y14", time.time() - 5)
         self.assertEqual(_run(p, {**self.spec(), "y14": (False, 1, 200.0)})[0], [])
+
+    def test_forced_swap_takes_victims_resident_10_to_20_s(self):
+        # v2 (D78): residents 15 s old are too young for an ordinary swap (20 s) but not for a forced one (10 s)
+        p = _policy("throughput", 40.0, self.SIZES, PRISM_SWAP_STARVE_S="5", **self.CROT)
+        self.assertEqual(sorted(_run(p, self.spec(), age=15.0)[0]), ["a8", "b8"])
+
+    def test_head_holds_the_gpu_until_the_forced_swap_is_possible(self):
+        # v2 (D78): residents only 5 s old (< 10 s): the forced swap is not possible, the 32B becomes the head; next
+        # cycle a 1B that fits in the free memory is not activated (the head holds it) and no ordinary swap starts
+        sizes = {**self.SIZES, "e1": "1B"}
+        p = _policy("throughput", 40.0, sizes, PRISM_SWAP_STARVE_S="5", **self.CROT)
+        spec = self.spec()
+        self.assertEqual(_run(p, spec, age=5.0), ([], []))
+        self.assertEqual((p.starve["x32"].state, p.starve["x32"].gpu), (sg.StarveState.HEAD, 0))
+        self.assertEqual(_run(p, {**spec, "e1": (False, 1, 1.0)}, age=5.0), ([], []))
+        self.assertEqual(sorted(_run(p, spec, age=15.0)[0]), ["a8", "b8"])  # residents now ≥ 10 s: forced swap
+        self.assertEqual(p.starve["x32"].state, sg.StarveState.PROMOTED)
+
+    def test_without_the_head_the_1b_takes_the_memory(self):
+        # control for the test above: with S off nothing holds, and the 1B is activated
+        sizes = {**self.SIZES, "e1": "1B"}
+        p = _policy("throughput", 40.0, sizes, **self.CROT)
+        self.assertEqual(_run(p, {**self.spec(), "e1": (False, 1, 1.0)}, age=5.0)[1], ["e1"])
+
+    def _serving(self, promoted_ago, protect_left, wait_a):
+        # a8 was brought in by a forced swap promoted_ago s ago; its oldest request waited wait_a s
+        p = _policy("throughput", 40.0, self.SIZES, PRISM_SWAP_STARVE_S="5", **self.CROT)
+        now = time.time()
+        p.starve = {"a8": sg.Starve(sg.StarveState.SERVING, 0, promoted_at=now - promoted_ago,
+                                    protect_until=now + protect_left)}
+        return p, _run(p, self.spec(wait_a=wait_a), now=now)
+
+    def test_serving_model_is_not_a_forced_swap_victim(self):
+        # v3 (D79): a8's request from before its promotion is still queued and its quantum runs 30 s more
+        p, (dea, _) = self._serving(promoted_ago=30.0, protect_left=30.0, wait_a=31.0)
+        self.assertEqual(sorted(dea), ["b8", "c8"])
+        self.assertEqual(p.starve["a8"].state, sg.StarveState.SERVING)
+
+    def test_serving_ends_when_its_queue_is_served(self):
+        # only requests that arrived after the promotion are left: the protection ends, a8 is a victim again
+        p, (dea, _) = self._serving(promoted_ago=30.0, protect_left=30.0, wait_a=1.0)
+        self.assertNotIn("a8", p.starve)
+        self.assertIn("a8", dea)
+
+    def test_serving_ends_when_the_quantum_is_over(self):
+        p, (dea, _) = self._serving(promoted_ago=60.0, protect_left=-1.0, wait_a=31.0)
+        self.assertNotIn("a8", p.starve)
+        self.assertIn("a8", dea)
+
+    def test_promoted_becomes_serving_when_active(self):
+        p = _policy("throughput", 40.0, self.SIZES, PRISM_SWAP_STARVE_S="5", **self.CROT)
+        now = time.time()
+        p.starve = {"a8": sg.Starve(sg.StarveState.PROMOTED, 0, promoted_at=now - 20)}
+        _run(p, self.spec(), now=now)  # a8 is active in this state
+        e = p.starve["a8"]
+        self.assertEqual(e.state, sg.StarveState.SERVING)
+        self.assertAlmostEqual(e.protect_until - now, 5 * 6.644, delta=1.0)  # S × Ĉ_rot(8B)
+
+    def test_head_is_not_blocked_by_a_later_holder(self):
+        # D79 fix (smoke cb15e9e0, t = 75-125 s): the 32B is the starving head and goes first; a 14B holds 35.5 GB for an
+        # older ordinary swap and is placed after it. The head's forced swap must count all 40 GB free (not 40 - 35.5),
+        # so two 8Bs are enough and it fires in this cycle
+        sizes = {**self.SIZES, "y14": "14B"}
+        p = _policy("throughput", 40.0, sizes, PRISM_SWAP_STARVE_S="5", **self.CROT)
+        now = time.time()
+        p._reserve("y14", now - 10)
+        p.starve = {"x32": sg.Starve(sg.StarveState.HEAD, 0)}
+        dea, act = _run(p, {**self.spec(), "y14": (False, 3, 20.0)}, now=now)
+        self.assertEqual(sorted(dea), ["a8", "b8"])
+        self.assertEqual(p.starve["x32"].state, sg.StarveState.PROMOTED)
 
     def test_hrrn_aging_scales_with_own_swap_time(self):
         p = _policy("throughput", 40.0, self.SIZES, PRISM_SWAP_AGING="hrrn", **self.CROT)

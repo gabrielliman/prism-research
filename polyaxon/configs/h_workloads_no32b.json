@@ -1,0 +1,591 @@
+{
+ "source": "polyaxon/f14_no32b_workloads.py (D77): mix15p without Qwen2.5-32B",
+ "pool_gb": 10.0,
+ "on_budget_gb": 100.0,
+ "workloads": {
+  "ovl_h_unif": {
+   "popularity": "unif",
+   "alpha": null,
+   "models": [
+    {
+     "name": "model_1",
+     "model": "Llama-3.2-1B#1",
+     "path": "meta-llama/Llama-3.2-1B-Instruct",
+     "weights_gb": 2.31,
+     "class": "1-3B",
+     "share": 0.071429,
+     "on": true,
+     "burst": false
+    },
+    {
+     "name": "model_2",
+     "model": "Llama-3.2-1B#2",
+     "path": "meta-llama/Llama-3.2-1B-Instruct",
+     "weights_gb": 2.31,
+     "class": "1-3B",
+     "share": 0.071429,
+     "on": true,
+     "burst": false
+    },
+    {
+     "name": "model_3",
+     "model": "Llama-3.2-1B#3",
+     "path": "meta-llama/Llama-3.2-1B-Instruct",
+     "weights_gb": 2.31,
+     "class": "1-3B",
+     "share": 0.071429,
+     "on": true,
+     "burst": false
+    },
+    {
+     "name": "model_4",
+     "model": "Llama-3.2-1B#4",
+     "path": "meta-llama/Llama-3.2-1B-Instruct",
+     "weights_gb": 2.31,
+     "class": "1-3B",
+     "share": 0.071429,
+     "on": true,
+     "burst": false
+    },
+    {
+     "name": "model_5",
+     "model": "Llama-3.2-1B#5",
+     "path": "meta-llama/Llama-3.2-1B-Instruct",
+     "weights_gb": 2.31,
+     "class": "1-3B",
+     "share": 0.071429,
+     "on": true,
+     "burst": false
+    },
+    {
+     "name": "model_6",
+     "model": "Llama-3.2-3B#1",
+     "path": "meta-llama/Llama-3.2-3B-Instruct",
+     "weights_gb": 5.979,
+     "class": "1-3B",
+     "share": 0.071429,
+     "on": true,
+     "burst": false
+    },
+    {
+     "name": "model_7",
+     "model": "Llama-3.2-3B#2",
+     "path": "meta-llama/Llama-3.2-3B-Instruct",
+     "weights_gb": 5.979,
+     "class": "1-3B",
+     "share": 0.071429,
+     "on": true,
+     "burst": false
+    },
+    {
+     "name": "model_8",
+     "model": "Llama-3.2-3B#3",
+     "path": "meta-llama/Llama-3.2-3B-Instruct",
+     "weights_gb": 5.979,
+     "class": "1-3B",
+     "share": 0.071429,
+     "on": false,
+     "burst": false
+    },
+    {
+     "name": "model_9",
+     "model": "Llama-3.2-3B#4",
+     "path": "meta-llama/Llama-3.2-3B-Instruct",
+     "weights_gb": 5.979,
+     "class": "1-3B",
+     "share": 0.071429,
+     "on": false,
+     "burst": false
+    },
+    {
+     "name": "model_10",
+     "model": "Llama-3.2-3B#5",
+     "path": "meta-llama/Llama-3.2-3B-Instruct",
+     "weights_gb": 5.979,
+     "class": "1-3B",
+     "share": 0.071429,
+     "on": false,
+     "burst": false
+    },
+    {
+     "name": "model_11",
+     "model": "Llama-3.2-3B#6",
+     "path": "meta-llama/Llama-3.2-3B-Instruct",
+     "weights_gb": 5.979,
+     "class": "1-3B",
+     "share": 0.071429,
+     "on": false,
+     "burst": false
+    },
+    {
+     "name": "model_12",
+     "model": "Llama-3.1-8B",
+     "path": "meta-llama/Llama-3.1-8B-Instruct",
+     "weights_gb": 14.957,
+     "class": "4-8B",
+     "share": 0.071429,
+     "on": false,
+     "burst": false
+    },
+    {
+     "name": "model_13",
+     "model": "Qwen2.5-7B",
+     "path": "Qwen/Qwen2.5-7B-Instruct",
+     "weights_gb": 14.193,
+     "class": "4-8B",
+     "share": 0.071429,
+     "on": false,
+     "burst": false
+    },
+    {
+     "name": "model_14",
+     "model": "Qwen2.5-14B",
+     "path": "Qwen/Qwen2.5-14B-Instruct",
+     "weights_gb": 27.511,
+     "class": "9-30B",
+     "share": 0.071429,
+     "on": false,
+     "burst": false
+    }
+   ]
+  },
+  "ovl_h_g09": {
+   "popularity": "G",
+   "alpha": 0.9,
+   "models": [
+    {
+     "name": "model_1",
+     "model": "Llama-3.2-1B#1",
+     "path": "meta-llama/Llama-3.2-1B-Instruct",
+     "weights_gb": 2.31,
+     "class": "1-3B",
+     "share": 0.034624,
+     "on": true,
+     "burst": false
+    },
+    {
+     "name": "model_2",
+     "model": "Llama-3.2-1B#2",
+     "path": "meta-llama/Llama-3.2-1B-Instruct",
+     "weights_gb": 2.31,
+     "class": "1-3B",
+     "share": 0.031778,
+     "on": false,
+     "burst": false
+    },
+    {
+     "name": "model_3",
+     "model": "Llama-3.2-1B#3",
+     "path": "meta-llama/Llama-3.2-1B-Instruct",
+     "weights_gb": 2.31,
+     "class": "1-3B",
+     "share": 0.029385,
+     "on": false,
+     "burst": false
+    },
+    {
+     "name": "model_4",
+     "model": "Llama-3.2-1B#4",
+     "path": "meta-llama/Llama-3.2-1B-Instruct",
+     "weights_gb": 2.31,
+     "class": "1-3B",
+     "share": 0.027342,
+     "on": false,
+     "burst": false
+    },
+    {
+     "name": "model_5",
+     "model": "Llama-3.2-1B#5",
+     "path": "meta-llama/Llama-3.2-1B-Instruct",
+     "weights_gb": 2.31,
+     "class": "1-3B",
+     "share": 0.025578,
+     "on": false,
+     "burst": false
+    },
+    {
+     "name": "model_6",
+     "model": "Llama-3.2-3B#1",
+     "path": "meta-llama/Llama-3.2-3B-Instruct",
+     "weights_gb": 5.979,
+     "class": "1-3B",
+     "share": 0.078982,
+     "on": false,
+     "burst": false
+    },
+    {
+     "name": "model_7",
+     "model": "Llama-3.2-3B#2",
+     "path": "meta-llama/Llama-3.2-3B-Instruct",
+     "weights_gb": 5.979,
+     "class": "1-3B",
+     "share": 0.064612,
+     "on": false,
+     "burst": false
+    },
+    {
+     "name": "model_8",
+     "model": "Llama-3.2-3B#3",
+     "path": "meta-llama/Llama-3.2-3B-Instruct",
+     "weights_gb": 5.979,
+     "class": "1-3B",
+     "share": 0.054834,
+     "on": false,
+     "burst": false
+    },
+    {
+     "name": "model_9",
+     "model": "Llama-3.2-3B#4",
+     "path": "meta-llama/Llama-3.2-3B-Instruct",
+     "weights_gb": 5.979,
+     "class": "1-3B",
+     "share": 0.04773,
+     "on": false,
+     "burst": false
+    },
+    {
+     "name": "model_10",
+     "model": "Llama-3.2-3B#5",
+     "path": "meta-llama/Llama-3.2-3B-Instruct",
+     "weights_gb": 5.979,
+     "class": "1-3B",
+     "share": 0.042325,
+     "on": false,
+     "burst": false
+    },
+    {
+     "name": "model_11",
+     "model": "Llama-3.2-3B#6",
+     "path": "meta-llama/Llama-3.2-3B-Instruct",
+     "weights_gb": 5.979,
+     "class": "1-3B",
+     "share": 0.038068,
+     "on": false,
+     "burst": false
+    },
+    {
+     "name": "model_12",
+     "model": "Llama-3.1-8B",
+     "path": "meta-llama/Llama-3.1-8B-Instruct",
+     "weights_gb": 14.957,
+     "class": "4-8B",
+     "share": 0.147386,
+     "on": true,
+     "burst": false
+    },
+    {
+     "name": "model_13",
+     "model": "Qwen2.5-7B",
+     "path": "Qwen/Qwen2.5-7B-Instruct",
+     "weights_gb": 14.193,
+     "class": "4-8B",
+     "share": 0.102323,
+     "on": true,
+     "burst": false
+    },
+    {
+     "name": "model_14",
+     "model": "Qwen2.5-14B",
+     "path": "Qwen/Qwen2.5-14B-Instruct",
+     "weights_gb": 27.511,
+     "class": "9-30B",
+     "share": 0.275032,
+     "on": true,
+     "burst": false
+    }
+   ]
+  },
+  "ovl_h_p09": {
+   "popularity": "P",
+   "alpha": 0.9,
+   "models": [
+    {
+     "name": "model_1",
+     "model": "Llama-3.2-1B#1",
+     "path": "meta-llama/Llama-3.2-1B-Instruct",
+     "weights_gb": 2.31,
+     "class": "1-3B",
+     "share": 0.275032,
+     "on": true,
+     "burst": false
+    },
+    {
+     "name": "model_2",
+     "model": "Llama-3.2-1B#2",
+     "path": "meta-llama/Llama-3.2-1B-Instruct",
+     "weights_gb": 2.31,
+     "class": "1-3B",
+     "share": 0.147386,
+     "on": true,
+     "burst": false
+    },
+    {
+     "name": "model_3",
+     "model": "Llama-3.2-1B#3",
+     "path": "meta-llama/Llama-3.2-1B-Instruct",
+     "weights_gb": 2.31,
+     "class": "1-3B",
+     "share": 0.102323,
+     "on": true,
+     "burst": false
+    },
+    {
+     "name": "model_4",
+     "model": "Llama-3.2-1B#4",
+     "path": "meta-llama/Llama-3.2-1B-Instruct",
+     "weights_gb": 2.31,
+     "class": "1-3B",
+     "share": 0.078982,
+     "on": true,
+     "burst": false
+    },
+    {
+     "name": "model_5",
+     "model": "Llama-3.2-1B#5",
+     "path": "meta-llama/Llama-3.2-1B-Instruct",
+     "weights_gb": 2.31,
+     "class": "1-3B",
+     "share": 0.064612,
+     "on": true,
+     "burst": false
+    },
+    {
+     "name": "model_6",
+     "model": "Llama-3.2-3B#1",
+     "path": "meta-llama/Llama-3.2-3B-Instruct",
+     "weights_gb": 5.979,
+     "class": "1-3B",
+     "share": 0.054834,
+     "on": true,
+     "burst": false
+    },
+    {
+     "name": "model_7",
+     "model": "Llama-3.2-3B#2",
+     "path": "meta-llama/Llama-3.2-3B-Instruct",
+     "weights_gb": 5.979,
+     "class": "1-3B",
+     "share": 0.04773,
+     "on": true,
+     "burst": false
+    },
+    {
+     "name": "model_8",
+     "model": "Llama-3.2-3B#3",
+     "path": "meta-llama/Llama-3.2-3B-Instruct",
+     "weights_gb": 5.979,
+     "class": "1-3B",
+     "share": 0.042325,
+     "on": false,
+     "burst": false
+    },
+    {
+     "name": "model_9",
+     "model": "Llama-3.2-3B#4",
+     "path": "meta-llama/Llama-3.2-3B-Instruct",
+     "weights_gb": 5.979,
+     "class": "1-3B",
+     "share": 0.038068,
+     "on": false,
+     "burst": false
+    },
+    {
+     "name": "model_10",
+     "model": "Llama-3.2-3B#5",
+     "path": "meta-llama/Llama-3.2-3B-Instruct",
+     "weights_gb": 5.979,
+     "class": "1-3B",
+     "share": 0.034624,
+     "on": false,
+     "burst": false
+    },
+    {
+     "name": "model_11",
+     "model": "Llama-3.2-3B#6",
+     "path": "meta-llama/Llama-3.2-3B-Instruct",
+     "weights_gb": 5.979,
+     "class": "1-3B",
+     "share": 0.031778,
+     "on": false,
+     "burst": false
+    },
+    {
+     "name": "model_12",
+     "model": "Llama-3.1-8B",
+     "path": "meta-llama/Llama-3.1-8B-Instruct",
+     "weights_gb": 14.957,
+     "class": "4-8B",
+     "share": 0.027342,
+     "on": false,
+     "burst": false
+    },
+    {
+     "name": "model_13",
+     "model": "Qwen2.5-7B",
+     "path": "Qwen/Qwen2.5-7B-Instruct",
+     "weights_gb": 14.193,
+     "class": "4-8B",
+     "share": 0.029385,
+     "on": false,
+     "burst": false
+    },
+    {
+     "name": "model_14",
+     "model": "Qwen2.5-14B",
+     "path": "Qwen/Qwen2.5-14B-Instruct",
+     "weights_gb": 27.511,
+     "class": "9-30B",
+     "share": 0.025578,
+     "on": false,
+     "burst": false
+    }
+   ]
+  },
+  "ovl_h_real": {
+   "popularity": "real",
+   "alpha": null,
+   "models": [
+    {
+     "name": "model_1",
+     "model": "Llama-3.2-1B#1",
+     "path": "meta-llama/Llama-3.2-1B-Instruct",
+     "weights_gb": 2.31,
+     "class": "1-3B",
+     "share": 0.002637,
+     "on": true,
+     "burst": false
+    },
+    {
+     "name": "model_2",
+     "model": "Llama-3.2-1B#2",
+     "path": "meta-llama/Llama-3.2-1B-Instruct",
+     "weights_gb": 2.31,
+     "class": "1-3B",
+     "share": 0.002637,
+     "on": false,
+     "burst": false
+    },
+    {
+     "name": "model_3",
+     "model": "Llama-3.2-1B#3",
+     "path": "meta-llama/Llama-3.2-1B-Instruct",
+     "weights_gb": 2.31,
+     "class": "1-3B",
+     "share": 0.002637,
+     "on": false,
+     "burst": false
+    },
+    {
+     "name": "model_4",
+     "model": "Llama-3.2-1B#4",
+     "path": "meta-llama/Llama-3.2-1B-Instruct",
+     "weights_gb": 2.31,
+     "class": "1-3B",
+     "share": 0.002637,
+     "on": false,
+     "burst": false
+    },
+    {
+     "name": "model_5",
+     "model": "Llama-3.2-1B#5",
+     "path": "meta-llama/Llama-3.2-1B-Instruct",
+     "weights_gb": 2.31,
+     "class": "1-3B",
+     "share": 0.002637,
+     "on": false,
+     "burst": false
+    },
+    {
+     "name": "model_6",
+     "model": "Llama-3.2-3B#1",
+     "path": "meta-llama/Llama-3.2-3B-Instruct",
+     "weights_gb": 5.979,
+     "class": "1-3B",
+     "share": 0.002637,
+     "on": false,
+     "burst": false
+    },
+    {
+     "name": "model_7",
+     "model": "Llama-3.2-3B#2",
+     "path": "meta-llama/Llama-3.2-3B-Instruct",
+     "weights_gb": 5.979,
+     "class": "1-3B",
+     "share": 0.002637,
+     "on": false,
+     "burst": false
+    },
+    {
+     "name": "model_8",
+     "model": "Llama-3.2-3B#3",
+     "path": "meta-llama/Llama-3.2-3B-Instruct",
+     "weights_gb": 5.979,
+     "class": "1-3B",
+     "share": 0.002637,
+     "on": false,
+     "burst": false
+    },
+    {
+     "name": "model_9",
+     "model": "Llama-3.2-3B#4",
+     "path": "meta-llama/Llama-3.2-3B-Instruct",
+     "weights_gb": 5.979,
+     "class": "1-3B",
+     "share": 0.002637,
+     "on": false,
+     "burst": false
+    },
+    {
+     "name": "model_10",
+     "model": "Llama-3.2-3B#5",
+     "path": "meta-llama/Llama-3.2-3B-Instruct",
+     "weights_gb": 5.979,
+     "class": "1-3B",
+     "share": 0.002637,
+     "on": false,
+     "burst": false
+    },
+    {
+     "name": "model_11",
+     "model": "Llama-3.2-3B#6",
+     "path": "meta-llama/Llama-3.2-3B-Instruct",
+     "weights_gb": 5.979,
+     "class": "1-3B",
+     "share": 0.002637,
+     "on": false,
+     "burst": false
+    },
+    {
+     "name": "model_12",
+     "model": "Llama-3.1-8B",
+     "path": "meta-llama/Llama-3.1-8B-Instruct",
+     "weights_gb": 14.957,
+     "class": "4-8B",
+     "share": 0.062538,
+     "on": true,
+     "burst": false
+    },
+    {
+     "name": "model_13",
+     "model": "Qwen2.5-7B",
+     "path": "Qwen/Qwen2.5-7B-Instruct",
+     "weights_gb": 14.193,
+     "class": "4-8B",
+     "share": 0.029114,
+     "on": true,
+     "burst": false
+    },
+    {
+     "name": "model_14",
+     "model": "Qwen2.5-14B",
+     "path": "Qwen/Qwen2.5-14B-Instruct",
+     "weights_gb": 27.511,
+     "class": "9-30B",
+     "share": 0.879346,
+     "on": true,
+     "burst": false
+    }
+   ]
+  }
+ }
+}

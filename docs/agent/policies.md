@@ -69,6 +69,8 @@ Deadline adaptations (F14, D75, `policy/deadline.py`; set `PRISM_CROT_FILE`, als
 A14.8 Starvation-aware Throughput swap (D76, throughput/value only; needs `PRISM_CROT_FILE`): `PRISM_SWAP_AGING=hrrn`
 (aging over the model's own Ĉ_rot instead of `PRISM_SWAP_AGING_S`), `PRISM_SWAP_STARVE_S=S` (> 0: a model waiting ≥ S ×
 Ĉ_rot(m) is swapped in without the throughput margin, least-loss victims, one per GPU in flight). Tests:
+v2 (D78): while the forced swap is not possible the starving model holds the GPU as the head (placed first,
+no new ordinary swaps there); forced-swap victims need only `PRISM_MIN_RESIDENCY` (10 s). Tests:
 `tests/policy/test_sizeaware.py` `StarvationAwareSwap`.
 `PRISM_SWAP_HOLD_SHORTFALL=1` (D80 item 3, throughput/value with the D69 swap hold; arm `A14.8_S5_SF`): a swap target
 that does not fit yet holds only its need minus the weights of its own victims still DEACTIVATING, so other models may
