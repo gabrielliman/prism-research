@@ -33,6 +33,15 @@ MAX_WORKERS = int(os.environ.get("F4_MAX_WORKERS", 0))
 EXCLUSIVE = re.compile(os.environ["F4_EXCLUSIVE"]) if os.environ.get("F4_EXCLUSIVE") else None
 
 
+# D82: at most F4_MAX_BIG active jobs with >= 15 models (one 15-model H job at a time, Gabriel 2026-11-19); while that
+# slot is taken, the first smaller job of the queue may go ahead of a big head. 0 = off.
+MAX_BIG = int(os.environ.get("F4_MAX_BIG", 0))
+
+
+def big(suite):
+    return suite_workers(suite) >= 15
+
+
 def exclusive(suite):
     return bool(EXCLUSIVE and EXCLUSIVE.search(os.path.basename(suite)))
 UNKNOWN_WORKERS = 12
@@ -75,13 +84,15 @@ def suite_workers(suite):
     return most
 
 
-def pick(q, used, n_active=0, excl_active=False):
+def pick(q, used, n_active=0, excl_active=False, n_big=0):
     """Index of the next queued job to submit under the worker budget, or None: strict FIFO, the head goes when it fits
     (a job behind it could only go while leaving room for the head if the head already fits, so skipping ahead would
     starve large jobs and buy nothing). D48: nothing goes while an exclusive job runs, and an exclusive head waits for
     an empty node."""
     if not q or excl_active or (exclusive(q[0][1]) and n_active > 0):
         return None
+    if MAX_BIG and n_big >= MAX_BIG:  # D82: the big slot is taken: first job that is not big
+        return next((i for i, (_, s) in enumerate(q) if not big(s)), None)
     return 0 if not MAX_WORKERS or used + suite_workers(q[0][1]) <= MAX_WORKERS else None
 
 
@@ -172,13 +183,16 @@ def main():
         mine = {r["uuid"]: r["suite"] for r in st.values()}
         used = sum(suite_workers(mine[u]) if u in mine else UNKNOWN_WORKERS for u in active)
         excl_active = any(u in mine and exclusive(mine[u]) for u in active)
+        # other sessions' Prism jobs count as big (unknown size): conservative
+        n_big = sum(1 for u in active if (big(mine[u]) if u in mine else True))
         while q and len(active) < MAX_ACTIVE:
-            i = pick(q, used, len(active), excl_active)
+            i = pick(q, used, len(active), excl_active, n_big)
             if i is None:
                 break
             suffix, suite = q.pop(i)
             used += suite_workers(suite)
             excl_active = excl_active or exclusive(suite)
+            n_big += big(suite)
             uid = submit(suffix, suite)
             st[suffix] = {"suffix": suffix, "suite": suite, "uuid": uid,
                           "submitted_utc": f"{dt.datetime.now(dt.timezone.utc):%Y-%m-%d %H:%M}", "status": "created",
