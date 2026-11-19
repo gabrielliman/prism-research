@@ -77,7 +77,7 @@ def runs(src):
         if r.config not in ARMS[src]:
             continue
         base = SRC[src] / "levels" / r.job
-        req_f = [p for p in base.glob(f"*/{r.cenário}/rate*/requests.csv")
+        req_f = [p for p in base.glob(f"*/{r.cenário}/*/requests.csv")
                  if p.parts[-4] == r.config or (r.config.startswith("A14.8") and p.parts[-4].startswith("A14.8"))]
         assert len(req_f) == 1, (r.job, r.config, req_f)
         req = pd.read_csv(req_f[0])

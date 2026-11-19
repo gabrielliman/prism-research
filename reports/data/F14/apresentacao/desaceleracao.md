@@ -234,3 +234,58 @@
 | EDF with swap-time slack | modificada | 10,7× | 12,2× | 9,9× |
 | Size-aware residency-aware VLT | modificada | 12,1× | 8,9× | 10,3× |
 | Starvation-aware Throughput swap | modificada | 9,8× | 8,7× | 8,6× |
+
+## d82_g09
+
+| Política | Tipo | ANTT (média das desacelerações) | Hmean (= 1/ANTT) | Pior modelo (desaceleração máx.) | TTFT p90 (s) | TTFT p99 (s) | 1–3B | 4–8B | 14B | 32B |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Idle eviction 10 s | base (Prism) | 67,5× | 0,01 | 172,8× (3B) | 443 | 622 | 76,1× | 31,7× | 108,5× | 3,5× |
+| Throughput swap | base | 18,3× | 0,05 | 28,8× (3B) | 144 | 201 | 16,4× | 25,9× | 20,3× | 21,6× |
+| EDF (prazo 2× troca) | base | 27,9× | 0,04 | 69,7× (1B) | 195 | 311 | 26,4× | 37,2× | 32,5× | 21,7× |
+| Residency-aware VLT (prazo 2× troca) | base | 17,4× | 0,06 | 25,8× (3B) | 139 | 182 | 15,5× | 21,4× | 24,7× | 22,9× |
+| EDF with swap-time slack | modificada | 25,5× | 0,04 | 50,6× (3B) | 156 | 210 | 24,4× | 33,4× | 30,7× | 16,9× |
+| Max-slowdown swap | modificada | 14,9× | 0,07 | 23,3× (14B) | 150 | 221 | 12,4× | 20,2× | 23,3× | 22,8× |
+
+## d82_g21
+
+| Política | Tipo | ANTT (média das desacelerações) | Hmean (= 1/ANTT) | Pior modelo (desaceleração máx.) | TTFT p90 (s) | TTFT p99 (s) | 1–3B | 4–8B | 14B | 32B |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Idle eviction 10 s | base (Prism) | 36,5× | 0,03 | 161,8× (7B) | 338 | 625 | 18,1× | 104,0× | 137,9× | 2,7× |
+| Throughput swap | base | 33,2× | 0,03 | 188,9× (1B) | 223 | 242 | 37,2× | 18,6× | 34,9× | 17,3× |
+| EDF (prazo 2× troca) | base | 28,0× | 0,04 | 45,5× (1B) | 469 | 481 | 31,2× | 6,3× | 29,3× | 34,1× |
+| Residency-aware VLT (prazo 2× troca) | base | 36,1× | 0,03 | 54,7× (3B) | 196 | 210 | 38,6× | 36,2× | 27,2× | 16,7× |
+| EDF with swap-time slack | modificada | 23,6× | 0,04 | 115,0× (14B) | 222 | 570 | 16,0× | 26,7× | 115,0× | 8,6× |
+| Max-slowdown swap | modificada | 25,6× | 0,04 | 57,1× (1B) | 191 | 225 | 27,3× | 23,2× | 22,6× | 14,4× |
+
+## d82_c1n10
+
+| Política | Tipo | ANTT (média das desacelerações) | Hmean (= 1/ANTT) | Pior modelo (desaceleração máx.) | TTFT p90 (s) | TTFT p99 (s) | 1–3B | 4–8B | 14B | 32B |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Idle eviction 10 s | base (Prism) | 15,7 [15,0–16,4]× | 0,06 [0,06–0,07] | 54,4 [51,1–57,7]× (8B) | 193 [189–198] | 306 [302–309] | — | 15,7 [15,0–16,4]× | — | — |
+| Throughput swap | base | 7,9 [7,4–8,4]× | 0,13 [0,12–0,13] | 10,9 [9,8–12,0]× (8B) | 41 [37–45] | 64 [54–74] | — | 7,9 [7,4–8,4]× | — | — |
+| EDF (prazo 2× troca) | base | 10,3 [9,2–11,3]× | 0,10 [0,09–0,11] | 20,9 [16,2–25,6]× (8B) | 72 [59–85] | 156 [144–168] | — | 10,3 [9,2–11,3]× | — | — |
+| Residency-aware VLT (prazo 2× troca) | base | 8,7 [8,5–8,8]× | 0,12 | 11,7 [11,4–11,9]× (8B) | 62 [61–64] | 87 [85–88] | — | 8,7 [8,5–8,8]× | — | — |
+| EDF with swap-time slack | modificada | 9,4 [8,9–9,9]× | 0,11 [0,10–0,11] | 15,6 [14,2–17,1]× (8B) | 70 [59–81] | 135 [110–159] | — | 9,4 [8,9–9,9]× | — | — |
+| Max-slowdown swap | modificada | 9,2 [8,9–9,5]× | 0,11 [0,11–0,11] | 13,4 [13,3–13,4]× (8B) | 65 [63–67] | 94 [92–96] | — | 9,2 [8,9–9,5]× | — | — |
+
+## d82_t1
+
+| Política | Tipo | ANTT (média das desacelerações) | Hmean (= 1/ANTT) | Pior modelo (desaceleração máx.) | TTFT p90 (s) | TTFT p99 (s) | 1–3B | 4–8B | 14B | 32B |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Idle eviction 10 s | base (Prism) | 19,2× | 0,05 | 66,4× (8B) | 39 | 314 | — | 19,2× | — | — |
+| Throughput swap | base | 9,2× | 0,11 | 16,7× (8B) | 30 | 72 | — | 9,2× | — | — |
+| EDF (prazo 2× troca) | base | 8,9× | 0,11 | 17,8× (8B) | 35 | 143 | — | 8,9× | — | — |
+| Residency-aware VLT (prazo 2× troca) | base | 8,8× | 0,11 | 13,8× (8B) | 49 | 86 | — | 8,8× | — | — |
+| EDF with swap-time slack | modificada | 8,7× | 0,11 | 14,1× (8B) | 31 | 113 | — | 8,7× | — | — |
+| Max-slowdown swap | modificada | 9,5× | 0,11 | 14,6× (8B) | 56 | 92 | — | 9,5× | — | — |
+
+## d82_resumo
+
+| Política | Tipo | Grandes populares, moderado | Grandes populares, extremo | C1n10 (10 × 8B) | T1 (12 × 8B) |
+| --- | --- | --- | --- | --- | --- |
+| Idle eviction 10 s | base (Prism) | 67,5× | 36,5× | 15,7 [15,0–16,4]× | 19,2× |
+| Throughput swap | base | 18,3× | 33,2× | 7,9 [7,4–8,4]× | 9,2× |
+| EDF (prazo 2× troca) | base | 27,9× | 28,0× | 10,3 [9,2–11,3]× | 8,9× |
+| Residency-aware VLT (prazo 2× troca) | base | 17,4× | 36,1× | 8,7 [8,5–8,8]× | 8,8× |
+| EDF with swap-time slack | modificada | 25,5× | 23,6× | 9,4 [8,9–9,9]× | 8,7× |
+| Max-slowdown swap | modificada | 14,9× | 25,6× | 9,2 [8,9–9,5]× | 9,5× |
