@@ -28,8 +28,8 @@ PDFs: `referencias/pdf/` (R no nome do arquivo; não versionados, `referencias/f
 | R16 | VTC — Fairness in Serving LLMs (OSDI'24) | D65/D66: estratégia 4 (limite de fome) e alvo de justiça por serviço medido |
 | R17 | DRF (NSDI'11) | D65: visão de justiça por recurso (fração de GB·s × fração de requisições) |
 | R18 | Elastic KV Cache (arXiv 2608.23658) | D63 (a): reservar na ativação a memória além dos pesos medida por modelo |
-| R19 | Kubernetes, Pod Priority and Preemption (documentação) | A14.7 (D74 item 4; descartada na D77); D77 item 3: reter só o que falta na A14.8 (os outros continuam sendo escalonados enquanto as vítimas saem) |
-| R20 | Borg (EuroSys'15) | A14.7 (descartada na D77): viabilidade conta os residentes despejáveis; menor perda; vítimas terminam o que executam |
+| R19 | Kubernetes, Pod Priority and Preemption (documentação) | A14.7 (D74 item 4; descartada na D80); D80 item 3: reter só o que falta na A14.8 (os outros continuam sendo escalonados enquanto as vítimas saem) |
+| R20 | Borg (EuroSys'15) | A14.7 (descartada na D80): viabilidade conta os residentes despejáveis; menor perda; vítimas terminam o que executam |
 | R21 | HRRN — Highest Response Ratio Next (Brinch Hansen, SOSP 1971; Ruschitzka 1977) | D75 item 5: envelhecimento da Throughput swap pela razão espera / custo próprio (proposta A14.8) |
 
 ## R1 — Prism: Unleashing GPU Sharing for Cost-Efficient Multi-LLM Serving

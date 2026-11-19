@@ -272,7 +272,7 @@ class SimpleGlobalPolicy(GlobalPolicy):
         self.VICTIM_BESTFIT = os.environ.get("PRISM_VICTIM_BESTFIT", "0") == "1"
         # D69: hold the memory for the model victims were evicted for until it is activated (default on)
         self.HOLD_SWAP = os.environ.get("PRISM_HOLD_SWAP", "1") == "1"
-        # D77 item 3 (from the dropped A14.7; R19): the swap target holds only its shortfall, its need minus the
+        # D80 item 3 (from the dropped A14.7; R19): the swap target holds only its shortfall, its need minus the
         # weights of its own victims still leaving (DEACTIVATING), so other models may use available + leaving - need
         # while the victims finish their batch; that margin stays constant as they leave (default 0: the full need)
         self.HOLD_SHORTFALL = os.environ.get("PRISM_SWAP_HOLD_SHORTFALL", "0") == "1"
@@ -331,7 +331,7 @@ class SimpleGlobalPolicy(GlobalPolicy):
         self.served_tput: Dict[str, float] = {}  # tokens/s each active model served over DEMAND_WINDOW
         self.swap_reservation_until: Dict[str, float] = {}
         self.swap_reservation_start: Dict[str, float] = {}  # F5.0f: when each reservation was made
-        # D77: the victims each swap reservation was made with, (model, instance) -> weights GB; set and cleared with
+        # D80: the victims each swap reservation was made with, (model, instance) -> weights GB; set and cleared with
         # the reservation itself (_reserve / _end_reservations), read only while it is reserved
         self.swap_victims: Dict[str, Dict[Tuple[str, int], float]] = {}
         self._reservation_logged: Set[Tuple[str, float]] = set()  # (model, until) already reported as lapsed
@@ -802,7 +802,7 @@ class SimpleGlobalPolicy(GlobalPolicy):
 
     def _hold_gb(self, model_name: str, need_gb: float, states: Dict[Tuple[str, int], "ModelState"]) -> Tuple[float, float]:
         """D69 swap hold of a reserved model that does not fit yet: (GB held from the others, GB of its victims
-        still leaving). The full need, or with PRISM_SWAP_HOLD_SHORTFALL (D77) the need minus its victims' weights
+        still leaving). The full need, or with PRISM_SWAP_HOLD_SHORTFALL (D80) the need minus its victims' weights
         while they are DEACTIVATING (an INACTIVE victim's memory is already measured free)."""
         leaving = sum(gb for key, gb in self.swap_victims.get(model_name, {}).items()
                       if states.get(key) == ModelState.DEACTIVATING)

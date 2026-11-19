@@ -45,7 +45,7 @@ done
 # D76: A14.8 starvation-aware Throughput swap (HRRN aging + starvation bound S × Ĉ_rot(m)), S ∈ {5, 10}
 for S in 5 10; do
   ENV[A14.8_S$S]="PRISM_EVICTION=throughput $NOHR $A1 PRISM_SWAP_AGING=hrrn PRISM_SWAP_STARVE_S=$S $CROT"
-  # D77 item 3: the same, the swap target holds only its shortfall while its victims leave
+  # D80 item 3: the same, the swap target holds only its shortfall while its victims leave
   ENV[A14.8_S${S}_SF]="${ENV[A14.8_S$S]} PRISM_SWAP_HOLD_SHORTFALL=1"
 done
 read -r -a ARMS <<<"${F14_ARMS:-A0.2_A1 A0.4 A9.2 A2.1 A0.2_A1_R0 A0.2_A1_R2 A0.4_BF A9.2_BF}"

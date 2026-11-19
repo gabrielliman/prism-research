@@ -278,7 +278,7 @@ class HoldDoesNotLeak(_Env):
 
 
 class HoldShortfall(_Env):
-    """D77 item 3 (PRISM_SWAP_HOLD_SHORTFALL): the 32B (needs 62 GB) was swapped in with a 14B victim (27.5 GB) still
+    """D80 item 3 (PRISM_SWAP_HOLD_SHORTFALL): the 32B (needs 62 GB) was swapped in with a 14B victim (27.5 GB) still
     finishing its batch; 40 GB are free and a 1B (3.3 GB) waits. Full hold: 40 - 62 < 0, the 1B waits. Shortfall hold:
     the 32B holds 62 - 27.5 = 34.5 GB, so 5.5 GB are free beyond it and the 1B goes in now; when the 14B is gone its
     27.5 GB are measured free and the hold is the full need again."""

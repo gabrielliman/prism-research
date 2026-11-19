@@ -1175,7 +1175,7 @@ precisa de troca já nasce perdida; o S6 (`k_R` × Ĉ_rot, previsto na F14.8) s�
    Idle eviction 10 s, Throughput swap (com P18), EDF / A14.3 / Residency-aware VLT / A14.2 em S6 `k_R`=2, A14.8 S=5.
    `k_R` 1 e 4 depois, só nas cargas com fome. Antes: smoke `f14_d75_smoke_suite.tsv` (4 braços, H-unif, 180 s + 60 s).
 
-## D77 — A *Idle eviction 10 s* é a linha de base intocada: A14.7 descartada, A14.5 aposentada; "reter só o que falta" vai para a A14.8; uma métrica de valor por política (2026-11-19, Gabriel)
+## D80 — A *Idle eviction 10 s* é a linha de base intocada: A14.7 descartada, A14.5 aposentada; "reter só o que falta" vai para a A14.8; uma métrica de valor por política (2026-11-19, Gabriel)
 
 Contexto: a A14.7 (reserva planejada, D74 item 4) foi construída sobre a *Idle eviction 10 s* (`PRISM_RESERVE_PLAN`,
 commits `60c187e`..`139823f`; desenho aprovado em 2026-11-18 antes da D75), com smoke `c95598d0` 6/6 VALIDA (parada
@@ -1187,7 +1187,7 @@ sobrecarga — e mudar o comportamento dela tira essa comparação.
    declara a sua política de base, que não pode ser ela.
 2. **A14.7 descartada:** código, testes, braços e documentação revertidos ao estado de `5558d4a` (commit `4771c4c`); ficam
    R19/R20, `f14_diag_stall.py` (qualquer job/braço; medida "parada sem saída"), a suíte e os dados do smoke como registro.
-   **A14.5 aposentada** das próximas campanhas (o código fica só para reproduzir a F14); errata D77 no relatório da F14.
+   **A14.5 aposentada** das próximas campanhas (o código fica só para reproduzir a F14); errata D80 no relatório da F14.
 3. **"Reter só o que falta" (da A14.7) entra na A14.8** (*Starvation-aware Throughput swap*, D76) como
    `PRISM_SWAP_HOLD_SHORTFALL=1` (padrão 0): o modelo da troca que ainda não cabe retém só a necessidade menos os pesos
    das suas próprias vítimas ainda saindo (DEACTIVATING); os outros modelos usam o que sobra além do que ele vai precisar
@@ -1198,6 +1198,6 @@ sobrecarga — e mudar o comportamento dela tira essa comparação.
 4. **Uma métrica de valor por política:** a perda em requisições da A14.7 (fila + taxa × Ĉ_rot) **não** vai para a A14.8;
    cada política compara quem entra e quem sai com a sua própria métrica (*Throughput swap*: tokens/s). As políticas devem
    ser simples, funcionar bem e ser justas.
-5. Numeração: D75/D76, A14.8, R21 e F14.12 são da sessão da revisão (ramo `worktree-f14-english-names`, incorporado aqui
-   pelo merge `9bb387f`); esta decisão é a D77.
+5. Numeração: D75–D79, A14.8, R21 e F14.12 são da sessão da revisão (ramos `worktree-f14-english-names` e
+   `worktree-f14-no32b`, incorporados aqui por merge); esta decisão é a D80.
 6. Cluster pausado para esta linha até sair o resultado da campanha da D76 (Gabriel, 2026-11-18/19).
