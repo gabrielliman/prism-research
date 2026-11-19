@@ -233,16 +233,22 @@ def report(dest, rows, classes):
             L.append(f"| {NAMES[a]} | " + " | ".join(vals) + " |")
         L.append("")
     hs = [r for r in rows if r["carga"] != "c10"]
-    table(hs, f"Média das {len({r['carga'] for r in hs})} cargas H")
+    # pooled means only over workloads where every arm ran (a cut campaign leaves some arms without some workloads)
+    arms_all = {r["config"] for r in hs}
+    full = sorted(w for w in {r["carga"] for r in hs} if {r["config"] for r in hs if r["carga"] == w} == arms_all)
+    part = sorted({r["carga"] for r in hs} - set(full))
+    nota = f"; fora da média, sem todos os braços: {', '.join(WNAME[w] for w in part)}" if part else ""
+    hs = [r for r in hs if r["carga"] in full]
+    table(hs, f"Média das {len(full)} cargas H com todos os braços{nota}")
     for w in ORDER:
         table([r for r in rows if r["carga"] == w], WNAME[w])
-    L.extend(["## Por classe de tamanho, média das 7 cargas H (S3 kA=5 TTFT; fração de GB·s contra fração de requisições)", "",
+    L.extend([f"## Por classe de tamanho, média das {len(full)} cargas H com todos os braços (S3 kA=5 TTFT; fração de GB·s contra fração de requisições)", "",
               "| braço | " + " | ".join(f"{c} S3 | {c} GB·s/req" for c in CLASS_ORDER) + " |",
               "| --- |" + " --- | --- |" * len(CLASS_ORDER)])
     for a in ARMS:
         cells = []
         for c in CLASS_ORDER:
-            cc = [x for x in classes if x["config"] == a and x["classe"] == c and x["carga"] != "c10" and x["enviadas"]]
+            cc = [x for x in classes if x["config"] == a and x["classe"] == c and x["carga"] in full and x["enviadas"]]
             s3 = float(np.mean([x["S3k5_ttft"] for x in cc])) if cc else math.nan
             ratio = float(np.mean([x["fracao_gbs"] / x["fracao_req"] for x in cc if x["fracao_req"] > 0])) if cc else math.nan
             cells += [fmt(s3), f"{ratio:.2f}" if not math.isnan(ratio) else "—"]

@@ -159,15 +159,15 @@ do maior para o menor modelo ("grandes populares") ou ao contrário ("pequenos p
 **Com o 32B, campanha nova** (cenários prontos):
 
 <!-- tabela:d76_resumo -->
-| Política | Tipo | Grandes populares, moderado | Grandes populares, extremo | Popularidade real |
-| --- | --- | --- | --- | --- |
-| Idle eviction 10 s | base (Prism) | 66,3× | 31,0× | 8,5× |
-| Throughput swap | base | 17,1× | 35,2× | 9,0× |
-| EDF (prazo 2× troca) | base | 27,3× | 28,7× | 20,1× |
-| Residency-aware VLT (prazo 2× troca) | base | 23,5× | 33,9× | 24,3× |
-| EDF with swap-time slack | modificada | 14,0× | 23,3× | 20,4× |
-| Size-aware residency-aware VLT | modificada | 25,5× | 28,5× | 17,9× |
-| Starvation-aware Throughput swap | modificada | 18,1× | 60,1× | 21,8× |
+| Política | Tipo | Uniforme | Grandes populares, moderado | Grandes populares, extremo | Popularidade real | Grandes populares, com rajadas |
+| --- | --- | --- | --- | --- | --- | --- |
+| Idle eviction 10 s | base (Prism) | 19,6× | 66,3× | 31,0× | 8,5× | 38,1× |
+| Throughput swap | base | 16,0× | 17,1× | 35,2× | 9,0× | 14,5× |
+| EDF (prazo 2× troca) | base | — | 27,3× | 28,7× | 20,1× | 18,2× |
+| Residency-aware VLT (prazo 2× troca) | base | 15,4× | 23,5× | 33,9× | 24,3× | 23,5× |
+| EDF with swap-time slack | modificada | — | 14,0× | 23,3× | 20,4× | 22,3× |
+| Size-aware residency-aware VLT | modificada | 15,5× | 25,5× | 28,5× | 17,9× | 30,7× |
+| Starvation-aware Throughput swap | modificada | 15,2× | 18,1× | 60,1× | 21,8× | 26,7× |
 <!-- /tabela -->
 
 **Sem o 32B:**
@@ -213,6 +213,21 @@ do maior para o menor modelo ("grandes populares") ou ao contrário ("pequenos p
 - A *Throughput swap* tem a menor média entre as linhas de base (15,5×), mas também abandona o 32B (72×); a *Residency-aware VLT* tem média
   parecida (16,4×) e o pior modelo mais baixo de todas (24×): a mais equilibrada.
 - A reserva tira o 32B do fundo (8×) e joga os pequenos para 51–57×.
+
+**Campanha nova** (interrompida: EDF e *EDF with swap-time slack* não rodaram neste cenário):
+
+<!-- tabela:d76_unif -->
+| Política | Tipo | ANTT (média das desacelerações) | Hmean (= 1/ANTT) | Pior modelo (desaceleração máx.) | 1–3B | 4–8B | 14B | 32B |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Idle eviction 10 s | base (Prism) | 19,6× | 0,05 | 67,6× (32B) | 17,2× | 15,0× | 7,0× | 67,6× |
+| Throughput swap | base | 16,0× | 0,06 | 31,5× (32B) | 12,4× | 24,1× | 24,2× | 31,5× |
+| Residency-aware VLT (prazo 2× troca) | base | 15,4× | 0,06 | 29,1× (1B) | 15,3× | 15,2× | 18,4× | 13,7× |
+| Size-aware residency-aware VLT | modificada | 15,5× | 0,06 | 23,4× (1B) | 14,7× | 19,1× | 18,7× | 14,1× |
+| Starvation-aware Throughput swap | modificada | 15,2× | 0,07 | 23,2× (7B) | 14,2× | 22,5× | 16,3× | 10,0× |
+<!-- /tabela -->
+
+- Todas as políticas que trocam ficam em 15–16×; a *Throughput swap* agora deixa o 32B a 31× (não 72×), e as
+  modificações novas não mudam a média.
 
 > **Nota do apresentador:** a média sozinha engana pouco aqui; o que separa as políticas é o pior modelo.
 
@@ -313,6 +328,23 @@ do maior para o menor modelo ("grandes populares") ou ao contrário ("pequenos p
 
 - Igual ao moderado: a *Idle eviction 10 s* deixa o 14B a 121×; a *Throughput swap* é a melhor (12,3×), com o custo
   concentrado no 32B (59×).
+
+**Campanha nova:**
+
+<!-- tabela:d76_g09b -->
+| Política | Tipo | ANTT (média das desacelerações) | Hmean (= 1/ANTT) | Pior modelo (desaceleração máx.) | 1–3B | 4–8B | 14B | 32B |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Idle eviction 10 s | base (Prism) | 38,1× | 0,03 | 120,6× (14B) | 33,9× | 37,2× | 120,6× | 3,5× |
+| Throughput swap | base | 14,5× | 0,07 | 22,4× (8B) | 13,1× | 21,4× | 20,2× | 10,7× |
+| EDF (prazo 2× troca) | base | 18,2× | 0,05 | 31,1× (1B) | 17,6× | 20,7× | 27,1× | 11,7× |
+| Residency-aware VLT (prazo 2× troca) | base | 23,5× | 0,04 | 41,9× (1B) | 25,2× | 20,7× | 18,5× | 15,2× |
+| EDF with swap-time slack | modificada | 22,3× | 0,04 | 59,6× (3B) | 25,4× | 11,1× | 21,5× | 11,6× |
+| Size-aware residency-aware VLT | modificada | 30,7× | 0,03 | 71,2× (1B) | 34,0× | 31,2× | 16,1× | 8,4× |
+| Starvation-aware Throughput swap | modificada | 26,7× | 0,04 | 63,3× (1B) | 28,8× | 20,8× | 32,1× | 9,7× |
+<!-- /tabela -->
+
+- A *Throughput swap* continua a melhor (14,5×). Aqui a *EDF with swap-time slack* **piora** a EDF (22,3× contra
+  18,2×; pior modelo 60×, um 3B): o ganho dela não se repete com rajadas.
 
 ---
 
@@ -483,8 +515,9 @@ do maior para o menor modelo ("grandes populares") ou ao contrário ("pequenos p
    (popularidade real: 18–24×).
 4. **A reserva de memória é a pior política em 7 dos 8 cenários** (44–158× nos cinco mais carregados): tira o 32B
    do fundo e joga os pequenos para lá.
-5. **Das modificações novas, a *EDF with swap-time slack* é a melhor com o 32B** (14× e 23× nos cenários de grandes
-   populares); a *Starvation-aware Throughput swap* ajuda sem o 32B (8,7–9,8×) e piora com ele no extremo (60×).
+5. **Nenhuma modificação nova ganha em geral.** A *EDF with swap-time slack* melhora a EDF em grandes populares
+   moderado e extremo (27→14×, 29→23×), empata na popularidade real e piora com rajadas (18→22×); a
+   *Starvation-aware Throughput swap* ajuda sem o 32B (8,7–9,8×) e piora com ele (extremo 60×, real 22×).
 
 > **Nota do apresentador:** a métrica de desaceleração confirma a leitura anterior (a fome muda de lado), mas mostra
 > também quanto: o modelo abandonado não fica "a 0%", fica 50–200× mais lento que sozinho.
@@ -493,7 +526,7 @@ do maior para o menor modelo ("grandes populares") ou ao contrário ("pequenos p
 
 ## 20. Próximos passos
 
-- Terminar a campanha nova com o 32B (5 cenários restantes) e atualizar os slides 7, 8 e 11–15.
+- A campanha nova com o 32B foi interrompida (D81) com 5 cenários (o uniforme sem as duas EDF): não será completada.
 - Adotar a desaceleração (ANTT, com o pior modelo ao lado) como métrica-alvo das próximas políticas.
 - Registrar as referências (Eyerman e Eeckhout 2008; Luo et al. 2001; Themis 2020) depois de ler os textos originais.
 
@@ -515,7 +548,8 @@ do maior para o menor modelo ("grandes populares") ou ao contrário ("pequenos p
 | Sem o 32B | mistura `mix15p` sem o Qwen2.5-32B (D77) | `PRISM_H_WORKLOADS=polyaxon/configs/h_workloads_no32b.json` |
 
 - Jobs (Polyaxon `kunumi/hpc4ai`): primeira campanha `f14p-{g09,g21,real}-r1b`, `f14p-{unif,p09,p21,g09b,c10}-r1`,
-  `f14p-*-r2`; campanha nova `f14d76-{g09,g21,real}-r1` (em andamento); sem o 32B `f14n32-{g09,unif,p09}-r1`,
+  `f14p-*-r2`; campanha nova `f14d76-{g09,g21,real,g09b}-r1` e
+  `f14d76-unif-r1` (parado na 6.ª de 7 políticas; as 5 completas são válidas); sem o 32B `f14n32-{g09,unif,p09}-r1`,
   `f14n32v3-r1`.
 - Referências "sozinho": `reports/registro/latencia_ded.json` (`servico_medio_s`, bases dedicadas `f14p-ded-*`,
   `polyaxon/iso_dedicated.py`).

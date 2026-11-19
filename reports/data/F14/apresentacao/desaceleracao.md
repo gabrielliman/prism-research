@@ -117,6 +117,16 @@
 | Throughput swap + Best-fit victims | modificada | 15,1× | 15,5× | 28,5× | 12,6× | 3,4× | 8,9× | 12,7× | 13,8× |
 | Residency-aware VLT + Best-fit victims | modificada | 17,8 [16,7–18,9]× | 25,7 [25,0–26,5]× | 32,8 [31,2–34,4]× | 12,1 [11,9–12,2]× | 3,5× | 21,2 [21,1–21,3]× | 25,3 [25,1–25,5]× | 9,8 [9,8–9,9]× |
 
+## d76_unif
+
+| Política | Tipo | ANTT (média das desacelerações) | Hmean (= 1/ANTT) | Pior modelo (desaceleração máx.) | 1–3B | 4–8B | 14B | 32B |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Idle eviction 10 s | base (Prism) | 19,6× | 0,05 | 67,6× (32B) | 17,2× | 15,0× | 7,0× | 67,6× |
+| Throughput swap | base | 16,0× | 0,06 | 31,5× (32B) | 12,4× | 24,1× | 24,2× | 31,5× |
+| Residency-aware VLT (prazo 2× troca) | base | 15,4× | 0,06 | 29,1× (1B) | 15,3× | 15,2× | 18,4× | 13,7× |
+| Size-aware residency-aware VLT | modificada | 15,5× | 0,06 | 23,4× (1B) | 14,7× | 19,1× | 18,7× | 14,1× |
+| Starvation-aware Throughput swap | modificada | 15,2× | 0,07 | 23,2× (7B) | 14,2× | 22,5× | 16,3× | 10,0× |
+
 ## d76_g09
 
 | Política | Tipo | ANTT (média das desacelerações) | Hmean (= 1/ANTT) | Pior modelo (desaceleração máx.) | 1–3B | 4–8B | 14B | 32B |
@@ -153,17 +163,29 @@
 | Size-aware residency-aware VLT | modificada | 17,9× | 0,06 | 63,6× (3B) | 20,5× | 10,3× | 14,6× | 6,9× |
 | Starvation-aware Throughput swap | modificada | 21,8× | 0,05 | 47,7× (3B) | 25,5× | 14,9× | 9,4× | 7,2× |
 
+## d76_g09b
+
+| Política | Tipo | ANTT (média das desacelerações) | Hmean (= 1/ANTT) | Pior modelo (desaceleração máx.) | 1–3B | 4–8B | 14B | 32B |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Idle eviction 10 s | base (Prism) | 38,1× | 0,03 | 120,6× (14B) | 33,9× | 37,2× | 120,6× | 3,5× |
+| Throughput swap | base | 14,5× | 0,07 | 22,4× (8B) | 13,1× | 21,4× | 20,2× | 10,7× |
+| EDF (prazo 2× troca) | base | 18,2× | 0,05 | 31,1× (1B) | 17,6× | 20,7× | 27,1× | 11,7× |
+| Residency-aware VLT (prazo 2× troca) | base | 23,5× | 0,04 | 41,9× (1B) | 25,2× | 20,7× | 18,5× | 15,2× |
+| EDF with swap-time slack | modificada | 22,3× | 0,04 | 59,6× (3B) | 25,4× | 11,1× | 21,5× | 11,6× |
+| Size-aware residency-aware VLT | modificada | 30,7× | 0,03 | 71,2× (1B) | 34,0× | 31,2× | 16,1× | 8,4× |
+| Starvation-aware Throughput swap | modificada | 26,7× | 0,04 | 63,3× (1B) | 28,8× | 20,8× | 32,1× | 9,7× |
+
 ## d76_resumo
 
-| Política | Tipo | Grandes populares, moderado | Grandes populares, extremo | Popularidade real |
-| --- | --- | --- | --- | --- |
-| Idle eviction 10 s | base (Prism) | 66,3× | 31,0× | 8,5× |
-| Throughput swap | base | 17,1× | 35,2× | 9,0× |
-| EDF (prazo 2× troca) | base | 27,3× | 28,7× | 20,1× |
-| Residency-aware VLT (prazo 2× troca) | base | 23,5× | 33,9× | 24,3× |
-| EDF with swap-time slack | modificada | 14,0× | 23,3× | 20,4× |
-| Size-aware residency-aware VLT | modificada | 25,5× | 28,5× | 17,9× |
-| Starvation-aware Throughput swap | modificada | 18,1× | 60,1× | 21,8× |
+| Política | Tipo | Uniforme | Grandes populares, moderado | Grandes populares, extremo | Popularidade real | Grandes populares, com rajadas |
+| --- | --- | --- | --- | --- | --- | --- |
+| Idle eviction 10 s | base (Prism) | 19,6× | 66,3× | 31,0× | 8,5× | 38,1× |
+| Throughput swap | base | 16,0× | 17,1× | 35,2× | 9,0× | 14,5× |
+| EDF (prazo 2× troca) | base | — | 27,3× | 28,7× | 20,1× | 18,2× |
+| Residency-aware VLT (prazo 2× troca) | base | 15,4× | 23,5× | 33,9× | 24,3× | 23,5× |
+| EDF with swap-time slack | modificada | — | 14,0× | 23,3× | 20,4× | 22,3× |
+| Size-aware residency-aware VLT | modificada | 15,5× | 25,5× | 28,5× | 17,9× | 30,7× |
+| Starvation-aware Throughput swap | modificada | 15,2× | 18,1× | 60,1× | 21,8× | 26,7× |
 
 ## n32_unif
 
