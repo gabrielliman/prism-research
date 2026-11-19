@@ -58,6 +58,18 @@ the snapshot, so tests/policy/ checks the decisions on hand-built states (sectio
               (deadline ≥ now + Ĉ_rot); loss of evicting an active model = its waiting requests viable now
               (deadline ≥ now) that would miss while it is away (deadline < now + Ĉ_rot); rotate iff gain − Σ loss
               > θ; victims by loss per GB, then active longest; candidates by gain. No preemption.
+  slowdown_select A14.9 "Max-slowdown swap" (F14, D81 item 3, D82; references R22 Themis: minimise the largest
+              finish-time ratio, serve the highest current estimate first; R23 Duru: order by the live slowdown
+              estimate). Slowdown of model m = Σ response times / Σ times alone over its requests: finished in the
+              window (finish − arrival), running (elapsed + what is left of its time alone) and waiting (elapsed +
+              start delay + prefill of the requests ahead + its time alone); time alone of a request
+              T̂ = p̂(prompt) + ō_m·τ_m (ō_m = mean declared output length of m, τ_m = TPOT of m alone). Inactive model:
+              Ŝ_in = the slowdown with start delay Ĉ_rot(m) if it does not fit in free memory (it needs a swap), else
+              Ĉ_at(m). Active victim: Ŝ_out = its slowdown if evicted now (its waiting requests wait Ĉ_rot(v) for it to
+              come back; running ones finish, no preemption; 0 if nothing waits). Inactive models enter in decreasing Ŝ_in (reserved
+              first); one that does not fit rotates in only by evicting victims with Ŝ_out < Ŝ_in(m) (it is still
+              worse off after its own swap than each victim after theirs: the largest slowdown goes down), victims in
+              increasing Ŝ_out (idle models first), at most `budget` rotations in flight. No SLO is used.
 
 Memory: a model needs need_gb (weights + activation headroom + max(R2.1 KV pages, A1.1 reserve), computed by the
 caller) of free memory on one GPU. A victim frees free_gb (weights + KV of its running requests). Activations are
@@ -100,6 +112,13 @@ class ModelSnap:
     reserved: bool = False  # victims were evicted for it and it is not active yet: placed first
     cooldown: bool = False  # a rotation for it happened recently: no new rotation for it
     blocked: bool = False  # active but already being evicted this cycle (idle eviction): not a victim
+    # A14.9 (Max-slowdown swap)
+    done: List[Tuple[float, float, int]] = dataclasses.field(default_factory=list)  # finished in the window:
+    #   (arrival, finish, prompt_len)
+    run_reqs: List[Tuple[float, Optional[float], int]] = dataclasses.field(default_factory=list)  # running:
+    #   (arrival, start, prompt_len)
+    out_mean: float = 0.0  # mean declared output length of the model's requests so far
+    tau: float = 0.0  # TPOT of the model alone (s/token), reports/registro/tpot_sozinho.json
 
     @property
     def active(self):
@@ -497,4 +516,74 @@ def loss_select(snap: Snapshot, p: Params) -> Decision:
         dec.rotated_for.append(m.name)
         dec.scores[m.name]["lost"] = lost
         budget -= 1
+    return dec
+
+
+def alone_time(m: ModelSnap, prompt_len: int, snap: Snapshot) -> float:
+    """A14.9: estimated time alone of a request of m: p̂(prompt) + ō_m·τ_m."""
+    return _prefill(prompt_len, snap) + m.out_mean * m.tau
+
+
+def slowdown_estimate(m: ModelSnap, snap: Snapshot, delay: float) -> float:
+    """A14.9: Σ response times / Σ times alone over m's finished (in the window), running and waiting requests;
+    waiting requests start after `delay` (0 if m serves now, its activation or swap time otherwise). 0 if m has no
+    request (nothing to slow down)."""
+    num = den = 0.0
+    for arr, fin, pl in m.done:
+        num += fin - arr
+        den += alone_time(m, pl, snap)
+    for arr, start, pl in m.run_reqs:
+        t = alone_time(m, pl, snap)
+        left = t - (snap.now - start) if start is not None else t
+        num += snap.now - arr + max(0.0, left)
+        den += t
+    ahead = 0.0
+    for r in m.waiting:
+        t = alone_time(m, r.prompt_len, snap)
+        num += snap.now - r.arrival + delay + ahead + t
+        den += t
+        ahead += _prefill(r.prompt_len, snap)
+    return num / den if den > 0 else 0.0
+
+
+def slowdown_select(snap: Snapshot, p: Params) -> Decision:
+    """A14.9 (see the module docstring)."""
+    dec = Decision()
+    cost = Params(edf_cost_aware=True)  # start delay: Ĉ_rot(m) if m needs a swap, Ĉ_at(m) if it fits
+    s_in, s_out = {}, {}
+    for m in snap.models.values():
+        if m.active:
+            # evicting m slows down only its waiting requests (running ones finish, no preemption): without waiting
+            # requests it costs nothing now, whatever its past slowdown
+            s_out[m.name] = slowdown_estimate(m, snap, m.c_rot) if m.waiting else 0.0
+            if m.waiting or m.running or m.done:
+                dec.scores[m.name] = {"s_now": round(slowdown_estimate(m, snap, 0.0), 3),
+                                      "s_out": round(s_out[m.name], 3), "active": True}
+        elif m.waiting or m.running:
+            s_in[m.name] = slowdown_estimate(m, snap, start_delay(m, snap, cost))
+            dec.scores[m.name] = {"s_in": round(s_in[m.name], 3), "active": False}
+    oldest = lambda m: min((r.arrival for r in m.waiting), default=snap.now)
+    cands = sorted(_waiting_inactive(snap), key=lambda m: (not m.reserved, -s_in[m.name], oldest(m)))
+    free = dict(snap.gpu_free)
+    left = _place(cands, free, dec, p.hold)
+    budget = p.budget - snap.in_flight
+    victims_by_gpu: Dict[int, List[ModelSnap]] = {}
+    for v in snap.models.values():
+        if _resident_enough(v, snap, p):
+            victims_by_gpu.setdefault(v.gpu, []).append(v)
+    key = lambda v: (s_out[v.name], bool(v.waiting or v.running), v.active_since or 0.0)
+    for cands_g in victims_by_gpu.values():
+        cands_g.sort(key=key)
+    for m in left:
+        if budget <= 0 or m.cooldown:
+            dec.unplaced.append(m.name)
+            continue
+        sm = s_in[m.name]
+        allowed = {g: [v for v in vs if s_out[v.name] < sm] for g, vs in victims_by_gpu.items()}
+        if _rotate(m, free, allowed, "slowdown", dec):
+            budget -= 1
+            taken = {x[0] for x in dec.victims}
+            victims_by_gpu = {g: [v for v in vs if v.name not in taken] for g, vs in victims_by_gpu.items()}
+        else:
+            dec.unplaced.append(m.name)
     return dec

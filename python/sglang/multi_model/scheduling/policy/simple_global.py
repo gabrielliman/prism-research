@@ -1,3 +1,4 @@
+import json
 import logging
 import os
 import time
@@ -182,6 +183,10 @@ class ModelRequestTracker:
         return total_requests / len(recent_history)
 
 
+# strategies decided by policy/deadline.py on a Snapshot (edf_select, lvf_select, loss_select, slowdown_select)
+DEADLINE_STRATEGIES = ("edf", "lvf", "loss", "slowdown")
+
+
 class SimpleGlobalPolicy(GlobalPolicy):
     def __init__(
         self,
@@ -235,7 +240,12 @@ class SimpleGlobalPolicy(GlobalPolicy):
         #   loss      F6.16/A3.1: expected deadline loss (policy/deadline.py loss_select), PRISM_LOSS_THETA (0).
         #   value     F6.16/A10.1: throughput swap restricted to waiting models with a request that can still meet its
         #             TTFT deadline after a real swap (Ĉ_rot); the rest as `throughput`.
-        assert self.EVICTION in ["idle", "pressure", "adaptive", "fair", "throughput", "edf", "lvf", "loss", "value"]
+        #   slowdown  F14/A14.9 Max-slowdown swap (D81 item 3, D82): the model with the highest estimated slowdown against
+        #             running alone gets the GPU, if it is still worse off after its own swap than every victim after
+        #             theirs (policy/deadline.py slowdown_select). PRISM_SLOWDOWN_WINDOW_S (120): finished requests
+        #             counted; PRISM_TPOT_ALONE_FILE (reports/registro/tpot_sozinho.json): TPOT alone per model path.
+        assert self.EVICTION in ["idle", "pressure", "adaptive", "fair", "throughput", "edf", "lvf", "loss", "value",
+                                 "slowdown"]
         # F6a knobs (D25). Defaults keep every other strategy unchanged: A1.1 and A1.3 are off unless set.
         self.EDF_FLOOR = float(os.environ.get("PRISM_EDF_FLOOR", 0))  # s; slack below it = request already lost
         self.EDF_BUDGET = int(os.environ.get("PRISM_EDF_BUDGET", 1))  # rotations in flight at once
@@ -311,7 +321,7 @@ class SimpleGlobalPolicy(GlobalPolicy):
             raise ValueError("PRISM_SWAP_HOLD_SHORTFALL=1 needs PRISM_HOLD_SWAP=1 and PRISM_EVICTION=throughput|value")
         self.RESERVE =os.environ.get("PRISM_RESERVE", "0") == "1"
         self.RESERVE_EVICT_IDLE = os.environ.get("PRISM_RESERVE_EVICT_IDLE", "1") == "1"
-        if self.RESERVE and self.EVICTION in ("edf", "lvf", "loss"):
+        if self.RESERVE and self.EVICTION in DEADLINE_STRATEGIES:
             raise ValueError("PRISM_RESERVE=1 is for PRISM_EVICTION=idle|throughput (the deadline policies reserve "
                              "for the models they rotate in already)")
         if self.VICTIM_BESTFIT and self.EVICTION not in ("throughput", "lvf"):
@@ -330,7 +340,7 @@ class SimpleGlobalPolicy(GlobalPolicy):
         self.CROT_TABLE = self.CROT_P = self.CROT_NP = None
         if (self.SWAP_AGING == "hrrn" or self.SWAP_STARVE_S > 0) and self.EVICTION not in ("throughput", "value"):
             raise ValueError("PRISM_SWAP_AGING=hrrn / PRISM_SWAP_STARVE_S (A14.8) need PRISM_EVICTION=throughput")
-        if (self.LVF_COST_AWARE or self.EVICTION in ("loss", "value") or self.RESERVE or self.EDF_COST_AWARE
+        if (self.LVF_COST_AWARE or self.EVICTION in ("loss", "value", "slowdown") or self.RESERVE or self.EDF_COST_AWARE
                 or self.SWAP_AGING == "hrrn" or self.SWAP_STARVE_S > 0):
             root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
                 os.path.dirname(os.path.abspath(__file__)))))))
@@ -342,6 +352,22 @@ class SimpleGlobalPolicy(GlobalPolicy):
             self.CROT_NP = load_rotation_table(path, False)
             if self.CROT_TABLE is None:
                 raise FileNotFoundError(f"PRISM_LVF_COST_AWARE=1 / PRISM_EDF_COST_AWARE=1 / PRISM_EVICTION=loss|value / PRISM_RESERVE=1 need the swap-cost table {path} (F5.0a)")
+        # A14.9 (PRISM_EVICTION=slowdown): window of finished requests and TPOT alone per model path
+        self.SLOWDOWN_WINDOW_S = float(os.environ.get("PRISM_SLOWDOWN_WINDOW_S", 120))
+        self.TPOT_ALONE = {}
+        if self.EVICTION == "slowdown":
+            root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
+                os.path.dirname(os.path.abspath(__file__)))))))
+            path = os.environ.get("PRISM_TPOT_ALONE_FILE", os.path.join(root, "reports", "registro", "tpot_sozinho.json"))
+            if not os.path.isabs(path):
+                path = os.path.join(root, path)
+            with open(path) as f:
+                table = json.load(f)["tpot_s"]
+            for name, info in self.model_weights_info.items():
+                mp = info.get("model_path")
+                if mp not in table:
+                    raise ValueError(f"PRISM_EVICTION=slowdown: no TPOT alone for {name} ({mp}) in {path}")
+                self.TPOT_ALONE[name] = float(table[mp])
         for removed in ("PRISM_SWAP_DRAIN", "PRISM_SWAP_DRAIN_TIMEOUT"):
             if os.environ.get(removed, "0") not in ("", "0"):
                 # an old suite would otherwise run a different configuration without noticing
@@ -1435,6 +1461,7 @@ class SimpleGlobalPolicy(GlobalPolicy):
                                                 preempted_at=pre))
             running = queue.get_num_running_reqs() if queue else 0
             gpu, inst = active.get(name, (None, None))
+            done, run_reqs, out_mean = self._slowdown_inputs(queue, now) if self.EVICTION == "slowdown" else ([], [], 0.0)
             run_tokens = sum((r.prompt_len or 0) + (r.output_len or 0) for r in queue.running_reqs) if queue else 0
             models[name] = deadline.ModelSnap(
                 name=name, gpu=gpu,
@@ -1454,10 +1481,29 @@ class SimpleGlobalPolicy(GlobalPolicy):
                 cooldown=self.pressure_cooldown_until.get(name, 0) > now
                 or (self.SWAP_RESERVATION_END == "event" and gpu is None and self._reserved(name, now)),
                 blocked=inst is not None and (name, inst.instance_idx) in blocked_keys,
+                done=done, run_reqs=run_reqs, out_mean=out_mean, tau=self.TPOT_ALONE.get(name, 0.0),
             )
         in_flight = sum(1 for m in models.values() if m.reserved)
         return deadline.Snapshot(now=now, models=models, gpu_free=dict(gpu_available_memory),
                                  prefill_a=self.PREFILL_A, prefill_b=self.PREFILL_B, in_flight=in_flight)
+
+    def _slowdown_inputs(self, queue: Optional[ModelQueueTracker], now: float):
+        """A14.9: (finished requests in the last PRISM_SLOWDOWN_WINDOW_S s as (arrival, finish, prompt_len), running
+        requests as (arrival, start, prompt_len), mean output length of the model's requests so far). The output
+        length is the declared one (max new tokens), averaged over the model: no per-request length is used."""
+        if queue is None:
+            return [], [], 0.0
+        done, outs = [], []
+        for r in queue.received_reqs.values():
+            if r.is_warmup or r.arrival_time is None:
+                continue
+            if r.output_len:
+                outs.append(r.output_len)
+            if r.state == ReqState.FINISHED and r.finish_time is not None and r.finish_time >= now - self.SLOWDOWN_WINDOW_S:
+                done.append((r.arrival_time, r.finish_time, r.prompt_len or 0))
+        run = [(r.arrival_time, r.start_running_time, r.prompt_len or 0) for r in queue.running_reqs
+               if not r.is_warmup and r.arrival_time is not None]
+        return done, run, (sum(outs) / len(outs) if outs else 0.0)
 
     def _deadline_actions(
         self,
@@ -1479,6 +1525,9 @@ class SimpleGlobalPolicy(GlobalPolicy):
             params = deadline.Params(budget=self.EDF_BUDGET, min_residency=self.MIN_RESIDENCY, theta=self.LOSS_THETA,
                                      hold=self.HOLD_SWAP)
             dec = deadline.loss_select(snap, params)
+        elif self.EVICTION == "slowdown":
+            params = deadline.Params(budget=self.EDF_BUDGET, min_residency=self.MIN_RESIDENCY, hold=self.HOLD_SWAP)
+            dec = deadline.slowdown_select(snap, params)
         else:
             params = deadline.Params(alpha=self.LVF_ALPHA, beta_f=self.LVF_BETA_F, beta_b=self.LVF_BETA_B,
                                      budget=self.LVF_BUDGET, min_residency=self.MIN_RESIDENCY,
@@ -1690,7 +1739,7 @@ class SimpleGlobalPolicy(GlobalPolicy):
         
         # 3. Activate inactive models with requests
         start_inactive = time.time()
-        if self.EVICTION in ("edf", "lvf", "loss"):
+        if self.EVICTION in DEADLINE_STRATEGIES:
             activation_plan, evictions = self._deadline_actions(
                 model_queues, model_instance_state_dict, gpu_to_active_instances, idle_instance_keys,
                 gpu_available_memory)
@@ -1718,7 +1767,7 @@ class SimpleGlobalPolicy(GlobalPolicy):
         else:
             holders = {}
 
-        if self.EVICTION not in ("edf", "lvf", "loss"):
+        if self.EVICTION not in DEADLINE_STRATEGIES:
             activation_plan = {}
         unplaced_models = []
         # D69: a model victims were evicted for (swap reservation) that does not fit yet HOLDS the memory: the models
@@ -1774,7 +1823,7 @@ class SimpleGlobalPolicy(GlobalPolicy):
                 swap_hold=swap_hold, own_hold=own_hold, hold_ahead=hold_ahead,
             )
             preempt = self.SWAP_PREEMPT
-        elif self.EVICTION in ("edf", "lvf", "loss"):
+        elif self.EVICTION in DEADLINE_STRATEGIES:
             preempt = self.SWAP_PREEMPT
         elif self.EVICTION != "idle":
             evictions = self._pressure_evictions(

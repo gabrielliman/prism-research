@@ -139,9 +139,9 @@ class GlobalController:
                 assert (
                     model_path in model_weights_info
                 ), f"Model path '{model_path}' not found in model_weights_info"
-                self.model_weights_info_after_renamed[model_name] = model_weights_info[
-                    model_path
-                ]
+                # copy + the model's path (A14.9 looks up its TPOT alone by path)
+                self.model_weights_info_after_renamed[model_name] = {**model_weights_info[model_path],
+                                                                     "model_path": model_path}
 
         self.model_instance_state_dict = self._init_model_instance_state_dict(
             engine_info_dict, self.enable_worker_pool, init_placements
