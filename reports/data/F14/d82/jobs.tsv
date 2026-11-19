@@ -1,0 +1,6 @@
+suffix	suite	uuid	submitted_utc	status	downloaded
+f14d82-g09-r1	polyaxon/configs/f14_camp_D82_g09_r1_suite.tsv	14d1e3f344c24459b1baa9de9b559456	2026-11-19 18:49	succeeded	1
+f14d82-c1n10-r1	polyaxon/configs/f14_camp_D82_C1n10_r1_suite.tsv	60f793e0f58d4792868c2730152526de	2026-11-19 18:49	succeeded	1
+f14d82-t1-r1	polyaxon/configs/f14_camp_D82_T1_r1_suite.tsv	980a3c383c164c00be6715b1cd775685	2026-11-19 18:49	warning	0
+f14d82-c1n10-r2	polyaxon/configs/f14_camp_D82_C1n10_r2_suite.tsv	e1c283d01a7b47d1ad1026cf048e7867	2026-11-19 21:27	running	0
+f14d82-g21-r1	polyaxon/configs/f14_camp_D82_g21_r1_suite.tsv	fc10a749a0174e68bd957ad5e5ded2e4	2026-11-19 21:46	created	0
