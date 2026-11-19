@@ -1,20 +1,4 @@
-# Modelos de tamanhos diferentes numa GPU no Prism, SGLang (2026-11-17, reestruturada em 2026-11-19)
-
-Uma GPU H200 servindo de 14 a 15 modelos de 1B a 32B parâmetros, com memória para só parte deles ao mesmo tempo. A
-pergunta: quando os modelos têm tamanhos diferentes, as políticas de troca continuam funcionando, ou algum modelo fica
-sem atendimento? E o que muda quando a política passa a levar o tamanho em conta?
-
-**O que mudou nesta versão (2026-11-19)**
-- Entram os testes **sem o modelo de 32B** (14 modelos, uma configuração "mais fácil", ainda sobrecarregada).
-- A apresentação segue a ordem: modelos → dados → popularidade → comportamento das políticas de base → cada problema,
-  o que fizemos para corrigir e o resultado → tabela final (linhas de base contra as versões modificadas).
-- **Um prazo só em todas as tabelas:** primeiro token em até **2× o tempo de trazer o modelo para a GPU** (o mesmo
-  prazo que as políticas novas perseguem). A versão anterior usava 5× o tempo de carga, que para os modelos de 1B e 3B
-  (3 s e 4,2 s) é menor que o próprio tempo de troca (5,4 s e 5,8 s): toda requisição que precisava de troca já nascia
-  perdida.
-- **Fome medida por modelo, não só no 32B:** contamos quantos modelos terminam a execução com 0% no prazo. Isso mudou a
-  leitura da reserva de memória (problema 1): ela tira o 32B da fome, mas deixa modelos pequenos com 0%.
-- Os resultados com o 32B das políticas novas vêm de uma campanha ainda em andamento: **3 dos 8 cenários** prontos.
+# Modelos de tamanhos diferentes numa GPU no Prism, SGLang (2026-11-19)
 
 ---
 
@@ -28,10 +12,6 @@ sem atendimento? E o que muda quando a política passa a levar o tamanho em cont
   - Resultado possível: o modelo grande espera indefinidamente, mesmo com requisições na fila.
 - O caso contrário também acontece: uma política que troca modelos pode tirar o 32B (que demora mais para voltar)
   para trazer um modelo de 1B.
-
-> **Nota do apresentador:** este é o motivo de toda a rodada. Nos testes anteriores todos os modelos eram 8B (ou
-> quase), e uma troca era sempre "um sai, um entra". Aqui a simetria some, e aparece um modo de falha novo: a fome por
-> tamanho. O resto da apresentação mede se isso acontece, o que tentamos para evitar e quanto cada tentativa custou.
 
 ---
 
@@ -59,10 +39,6 @@ Duas configurações:
 - Sem o 32B os pesos cabem numa GPU, mas cada modelo ativo precisa também de memória para o cache das requisições
   (KV): ainda é preciso trocar modelos o tempo todo, só que com peças de tamanho mais parecido.
 
-> **Nota do apresentador:** a escolha dos modelos segue a proporção que o próprio Prism avalia. O Prism só serve
-> tamanhos tão diferentes espalhados em 32 GPUs; colocar todos numa GPU é o cenário novo. O teste sem o 32B responde
-> a uma pergunta que veio da primeira rodada: o que é problema do tamanho em geral e o que é problema específico de
-> um modelo que sozinho ocupa quase metade da GPU.
 
 ---
 
@@ -77,27 +53,31 @@ Duas configurações:
 
 - 4 requisições/s no total, chegadas aleatórias (Poisson), 600 s de carga + 300 s de espera pelas respostas: ~2.400
   requisições por execução. O que não é respondido até o fim conta como perdido.
-- Todas as políticas de um mesmo cenário rodam no mesmo job, intercaladas, para que a variação de velocidade do nó não
-  se confunda com efeito da política.
 
 **Prazos.** Todas as porcentagens são sobre as requisições **enviadas**.
 
 | Medida | Definição | 1B | 3B | 7B/8B | 14B | 32B |
 | --- | --- | --- | --- | --- | --- | --- |
 | **Prazo principal (2× troca)** | primeiro token em até 2× o tempo de trazer o modelo | 10,8 s | 11,7 s | 13,3 s | 17,5 s | 22,5 s |
-| Prazo absoluto | primeiro token em até 1 s (e 5 s) | 1 s | 1 s | 1 s | 1 s | 1 s |
-| Geração | tempo entre tokens até 5× o p95 do modelo sozinho numa GPU | | | | | |
-| **Modelo a 0%** | modelo com requisições que termina a execução sem nenhuma no prazo principal | | | | | |
 
-> **Nota do apresentador:** o prazo principal dá a cada modelo a mesma folga em relação ao custo de trazê-lo: um 32B
-> não responde tão rápido quanto um 1B depois de ficar fora da GPU. Com 2× a troca, uma requisição que chega com o
-> modelo fora ainda pode ser atendida, desde que a troca comece logo. A geração quase nunca reprova (≥ 97% em todas as
-> políticas), então o que separa as políticas é o tempo até o primeiro token. "Modelo a 0%" é a medida do nosso
-> objetivo: nenhum modelo pode ficar sem atendimento.
+**Como ler as tabelas.** Cada valor médio vem com o intervalo **[mínimo–máximo] das execuções que entram na média**:
+nas tabelas gerais, uma execução por cenário e repetição; nas tabelas por cenário, as repetições daquele cenário. Um
+valor sem intervalo vem de uma única execução (ou de execuções iguais). "Pior modelo" é o modelo mais mal atendido de
+cada execução; "Execuções com modelo a 0%" conta em quantas execuções algum modelo com requisições terminou sem
+nenhuma no prazo.
+
+**Justiça.** Duas medidas, ambas sobre o prazo principal:
+- **Índice de Jain** entre os modelos de uma execução: (Σx)² ÷ (n·Σx²), onde x é a fração de cada modelo atendida no
+  prazo. Vale 1 quando todos os modelos são atendidos na mesma proporção e cai até 1/n quando poucos levam tudo.
+- **Memória × tempo ÷ fração das requisições**, por classe de tamanho (a visão de partilha justa por recurso do DRF):
+  quanto da memória da GPU, ao longo do tempo, cada classe ocupou, dividido pela sua fração da demanda. 1 = memória em
+  proporção à demanda. Modelos grandes ficam naturalmente acima de 1 (cada requisição deles precisa de mais memória);
+  o que interessa é como cada política desloca a memória entre as classes.
+
 
 ---
 
-## 4. A popularidade: quem é pedido muda tudo
+## 4. A popularidade
 
 A demanda se divide entre os modelos por uma lei de potência (a forma usada pelo MuxServe e pelo DeltaZip), ordenada
 do maior para o menor modelo ("grandes populares") ou ao contrário ("pequenos populares"), ou pelas frações medidas em
@@ -118,8 +98,6 @@ do maior para o menor modelo ("grandes populares") ou ao contrário ("pequenos p
 - **Sem o 32B** rodamos só os três cenários sobrecarregados do meio. Com a popularidade real e sem o 32B a GPU não
   fica sobrecarregada (nenhum modelo precisa esperar memória), e os extremos e as rajadas ficaram para depois.
 
-> **Nota do apresentador:** cada cenário mexe numa coisa só: qual tamanho é popular e quão concentrada é a demanda.
-> O caso interessante é o do meio: o modelo grande é pedido pouco, mas é pedido. É aí que a fome aparece.
 
 ---
 
@@ -145,10 +123,6 @@ do maior para o menor modelo ("grandes populares") ou ao contrário ("pequenos p
 - Dá a vez ao modelo mais atrasado em relação ao seu prazo, mas desconta o tempo de troca: só troca se o ganho
   compensa o custo de tirar e depois trazer de volta a vítima.
 
-> **Nota do apresentador:** nenhuma dessas quatro foi pensada para tamanhos diferentes. A *Idle eviction 10 s* é o
-> comportamento do Prism publicado e fica intocada como referência: ela mostra que "só tirar quem está ocioso" falha
-> sob sobrecarga. As outras três são as nossas políticas das rodadas anteriores. Na primeira campanha as duas
-> políticas por prazo perseguiam o prazo de 5× a carga; nas seguintes, o de 2× a troca (problema 5).
 
 ---
 
@@ -156,29 +130,50 @@ do maior para o menor modelo ("grandes populares") ou ao contrário ("pequenos p
 
 7 cenários (sem o controle de 8 modelos), média de 2 repetições (EDF e VLT: 1 repetição):
 
-| Política | No prazo (2× troca) | TTFT < 1 s | TTFT < 5 s | 1 s e geração | Pior modelo | Modelos a 0% por execução | TTFT p50 | TTFT p90 | Desativações |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Idle eviction 10 s | **77,9%** | **65,2%** | **72,5%** | **65,1%** | 10,7% | **1,2** | **2,0 s** | 172,8 s | 78 |
-| Throughput swap | 69,0% | 59,0% | 62,1% | 58,6% | 19,2% | 0,2 | 26,2 s | 179,6 s | 67 |
-| EDF | 52,6% | 38,6% | 43,4% | 38,6% | **23,8%** | 0,1 | 25,4 s | 106,6 s | 90 |
-| Residency-aware VLT | 44,7% | 33,0% | 37,4% | 32,9% | 22,9% | 0,1 | 38,0 s | **78,3 s** | 105 |
+<!-- tabela:base32 -->
+| Política | No prazo (2× troca) | TTFT < 1 s | TTFT < 5 s | 1 s e tpot | Pior modelo | Justiça (Jain) | Modelos a 0% por execução | Execuções com modelo a 0% | TTFT p50 | TTFT p90 | Desativações |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Idle eviction 10 s | 77,9 [52,7–99,7] | 65,2 [35,0–94,3] | 72,5 [49,4–98,2] | 65,1 [35,0–94,3] | 10,7 [0,0–75,0] | 0,83 [0,56–0,99] | 1,2 [0,0–4,0] | 12 de 14 | 2,0 s [0,0–5,7] | 173 s [0–441] | 78 [32–125] |
+| Throughput swap | 69,0 [28,6–99,5] | 59,0 [9,6–97,7] | 62,1 [11,4–98,7] | 58,6 [9,6–97,7] | 19,2 [0,0–75,0] | 0,91 [0,85–0,99] | 0,2 [0,0–1,0] | 3 de 14 | 26,2 s [0,0–196,0] | 180 s [0–461] | 67 [44–91] |
+| EDF | 52,6 [14,5–98,6] | 38,6 [10,5–93,8] | 43,4 [12,3–96,5] | 38,6 [10,5–93,8] | 23,8 [0,0–75,0] | 0,89 [0,73–1,00] | 0,1 [0,0–1,0] | 1 de 7 | 25,4 s [0,0–95,6] | 107 s [0–244] | 90 [63–132] |
+| Residency-aware VLT | 44,7 [12,6–98,6] | 33,0 [6,7–88,9] | 37,4 [8,4–94,8] | 32,9 [6,7–88,9] | 22,9 [0,0–75,0] | 0,89 [0,70–0,99] | 0,1 [0,0–1,0] | 1 de 7 | 38,0 s [0,0–144,0] | 78 s [2–167] | 105 [77–155] |
+<!-- /tabela -->
 
 Por classe de tamanho (no prazo):
 
-| Política | 1–3B | 4–8B | 9–30B (14B) | 32B |
+<!-- tabela:base32_classe -->
+| Política | 1–3B | 4–8B | 14B | 32B |
 | --- | --- | --- | --- | --- |
-| Idle eviction 10 s | 74,6% | **70,4%** | 45,7% | **55,5%** |
-| Throughput swap | **83,6%** | 66,0% | **47,1%** | 21,8% |
-| EDF | 62,6% | 60,0% | 44,6% | 27,1% |
-| Residency-aware VLT | 55,8% | 50,9% | 40,3% | 30,0% |
+| Idle eviction 10 s | 74,6 [29,6–99,8] | 70,4 [15,4–100,0] | 45,7 [0,0–100,0] | 55,5 [0,0–100,0] |
+| Throughput swap | 83,6 [59,3–99,7] | 66,0 [37,1–92,9] | 47,1 [7,8–88,7] | 21,8 [0,0–100,0] |
+| EDF | 62,6 [43,6–98,7] | 60,0 [45,7–100,0] | 44,6 [23,6–75,0] | 27,1 [1,5–88,9] |
+| Residency-aware VLT | 55,8 [35,9–98,7] | 50,9 [31,1–92,9] | 40,3 [18,3–75,0] | 30,0 [1,5–88,9] |
+<!-- /tabela -->
 
-- A *Idle eviction 10 s* atende mais no total, mas é a única que deixa modelos com 0% com frequência (1,2 por execução).
+Memória × tempo ÷ fração das requisições, por classe (1 = memória proporcional à demanda):
+
+<!-- tabela:base32_gbs -->
+| Política | 1–3B | 4–8B | 14B | 32B |
+| --- | --- | --- | --- | --- |
+| Idle eviction 10 s | 1,11 [0,24–3,65] | 4,47 [0,65–18,08] | 4,71 [0,16–21,90] | 12,89 [0,87–79,71] |
+| Throughput swap | 1,65 [0,55–6,16] | 5,55 [0,95–26,73] | 7,52 [0,41–37,11] | 10,14 [0,80–61,03] |
+| EDF | 1,07 [0,41–3,83] | 5,13 [0,82–25,91] | 6,98 [0,35–36,14] | 15,55 [0,94–77,41] |
+| Residency-aware VLT | 1,04 [0,39–3,43] | 4,68 [0,79–23,63] | 5,59 [0,37–25,80] | 15,83 [0,99–80,02] |
+<!-- /tabela -->
+
+- A *Idle eviction 10 s* atende mais no total, mas deixa algum modelo a 0% em **12 das 14 execuções** (as outras
+  políticas: 1–3 execuções). O pior modelo médio de 10,7% esconde isso: é 0% em 12 execuções e 75% em 2 (pequenos
+  populares, extremo, onde o pior modelo é um 14B com 4 requisições).
+- As médias juntam cenários muito diferentes: o total da *Idle eviction 10 s* vai de 53% a 100% conforme o cenário, e o
+  32B vai de 0% a 100% em todas as políticas de base. Por isso os slides 9 e 10 separam por cenário.
+- **Justiça:** a *Idle eviction 10 s* é a menos justa (Jain 0,83, até 0,56 num cenário); a *Throughput swap* é a mais
+  justa com o 32B (0,91), mesmo abandonando o 32B: ela atende de forma parecida os muitos modelos pequenos e médios.
+  Em memória, o 32B ocupa 10–16 vezes a sua fração da demanda em todas as políticas.
 - A *Throughput swap* favorece os pequenos e quase abandona o 32B (21,8%).
 - As políticas por prazo protegem melhor o pior modelo e cortam a cauda (p90 de 78–107 s contra 170–180 s), mas
   perdem 25–33 pontos no total.
 
-> **Nota do apresentador:** cada política escolhe, sem dizer, quem sacrifica. As médias escondem o principal: na
-> *Idle eviction 10 s* o 32B não é "atendido pela metade": ou recebe tudo, ou nada (slide 9).
+
 
 ---
 
@@ -187,29 +182,55 @@ Por classe de tamanho (no prazo):
 3 cenários (uniforme, grandes populares 0,9, pequenos populares 0,9), 1 repetição; as políticas por prazo já com o
 prazo de 2× a troca:
 
-| Política | No prazo (2× troca) | TTFT < 1 s | TTFT < 5 s | 1 s e geração | Pior modelo | Modelos a 0% por execução | TTFT p50 | TTFT p90 | Desativações |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Idle eviction 10 s | **85,8%** | **77,3%** | **82,2%** | **77,2%** | 33,5% | 0 | **0,2 s** | 37,5 s | 63 |
-| Throughput swap | 80,7% | 70,9% | 75,1% | 70,8% | 44,0% | 0 | 0,3 s | **23,0 s** | 53 |
-| EDF | 74,8% | 58,3% | 64,4% | 58,2% | **59,5%** | 0 | 2,4 s | 31,4 s | 101 |
-| Residency-aware VLT | 70,3% | 54,4% | 60,3% | 54,4% | 54,0% | 0 | 3,2 s | 31,5 s | 103 |
+<!-- tabela:base_n32 -->
+| Política | No prazo (2× troca) | TTFT < 1 s | TTFT < 5 s | 1 s e tpot | Pior modelo | Justiça (Jain) | Modelos a 0% por execução | Execuções com modelo a 0% | TTFT p50 | TTFT p90 | Desativações |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Idle eviction 10 s | 85,8 [76,2–97,6] | 77,3 [66,9–92,8] | 82,2 [72,0–95,2] | 77,2 [66,8–92,8] | 33,5 [11,0–66,2] | 0,92 [0,86–0,98] | 0,0 | 0 de 3 | 0,2 s [0,1–0,3] | 38 s [0–73] | 63 [40–79] |
+| Throughput swap | 80,7 [69,6–94,6] | 70,9 [53,3–90,6] | 75,1 [61,1–92,2] | 70,8 [53,2–90,5] | 44,0 [38,9–52,9] | 0,96 [0,94–0,98] | 0,0 | 0 de 3 | 0,3 s [0,1–0,6] | 23 s [1–37] | 53 [28–82] |
+| EDF (prazo 2× troca) | 74,8 [61,9–89,2] | 58,3 [38,0–75,6] | 64,4 [46,7–80,6] | 58,2 [38,0–75,6] | 59,5 [45,2–77,0] | 0,98 [0,97–1,00] | 0,0 | 0 de 3 | 2,4 s [0,1–6,9] | 31 s [12–43] | 101 [76–125] |
+| Residency-aware VLT (prazo 2× troca) | 70,3 [56,4–83,2] | 54,4 [35,7–70,0] | 60,3 [43,0–75,1] | 54,4 [35,7–70,0] | 54,0 [42,9–69,0] | 0,99 [0,98–1,00] | 0,0 | 0 de 3 | 3,2 s [0,2–9,3] | 31 s [18–42] | 103 [86–129] |
+<!-- /tabela -->
 
-| Política | 1–3B | 4–8B | 14B | | Uniforme | Grandes populares | Pequenos populares |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Idle eviction 10 s | 83,2% | **74,8%** | 70,4% | | 76,2% | **83,4%** | **97,6%** |
-| Throughput swap | **85,1%** | 55,9% | 62,5% | | **77,9%** | 69,6% | 94,6% |
-| EDF | 76,8% | 73,3% | **70,7%** | | 73,4% | 61,9% | 89,2% |
-| Residency-aware VLT | 73,9% | 69,2% | 57,7% | | 71,2% | 56,4% | 83,2% |
+Por classe de tamanho:
+
+<!-- tabela:base_n32_classe -->
+| Política | 1–3B | 4–8B | 14B |
+| --- | --- | --- | --- |
+| Idle eviction 10 s | 83,2 [65,9–100,0] | 74,8 [50,4–99,2] | 70,4 [45,0–100,0] |
+| Throughput swap | 85,1 [71,2–97,4] | 55,9 [48,1–62,2] | 62,5 [40,4–77,9] |
+| EDF (prazo 2× troca) | 76,8 [67,1–89,8] | 73,3 [69,6–80,7] | 70,7 [45,2–89,2] |
+| Residency-aware VLT (prazo 2× troca) | 73,9 [64,6–83,2] | 69,2 [55,2–85,2] | 57,7 [42,9–80,0] |
+<!-- /tabela -->
+
+Memória × tempo ÷ fração das requisições, por classe (1 = memória proporcional à demanda):
+
+<!-- tabela:base_n32_gbs -->
+| Política | 1–3B | 4–8B | 14B |
+| --- | --- | --- | --- |
+| Idle eviction 10 s | 0,64 [0,61–0,66] | 2,28 [1,41–3,85] | 4,32 [1,25–8,20] |
+| Throughput swap | 0,72 [0,61–0,87] | 2,14 [0,96–3,71] | 4,23 [1,26–8,38] |
+| EDF (prazo 2× troca) | 0,63 [0,51–0,81] | 2,61 [1,30–4,67] | 4,99 [1,06–9,77] |
+| Residency-aware VLT (prazo 2× troca) | 0,62 [0,51–0,80] | 2,56 [1,10–4,66] | 5,03 [1,26–9,80] |
+<!-- /tabela -->
+
+Total por cenário:
+
+<!-- tabela:base_n32_cenario -->
+| Cenário | Idle eviction 10 s | Throughput swap | EDF (prazo 2× troca) | Residency-aware VLT (prazo 2× troca) |
+| --- | --- | --- | --- | --- |
+| Uniforme | 76,2 | 77,9 | 73,4 | 71,2 |
+| Grandes populares, moderado | 83,4 | 69,6 | 61,9 | 56,4 |
+| Pequenos populares, moderado | 97,6 | 94,6 | 89,2 | 83,2 |
+<!-- /tabela -->
 
 - **Sem o 32B, nenhuma política deixa modelo com 0%.** A fome por tamanho é, em grande parte, um efeito do 32B: um
   modelo que precisa de quase metade da GPU livre de uma vez.
 - O 14B ainda sofre na *Idle eviction 10 s* quando é pouco pedido (45% no uniforme, 66% em pequenos populares).
 - A *Throughput swap* continua desfavorecendo os médios (4–8B: 55,9%).
-- As políticas por prazo ficam a 11–15 pontos da *Idle eviction 10 s* no total, mas com o pior modelo bem mais alto.
+- As políticas por prazo ficam a 11–15 pontos da *Idle eviction 10 s* no total, mas com o pior modelo bem mais alto
+  e a maior justiça (Jain 0,98–0,99, contra 0,92 da *Idle eviction 10 s*).
 
-> **Nota do apresentador:** o teste sem o 32B separa os dois efeitos. Com peças de tamanho parecido, as políticas
-> de base funcionam: ninguém passa fome, e a diferença entre elas vira a troca de sempre entre total e justiça. Os
-> problemas a seguir aparecem com força quando o 32B está na mistura.
+
 
 ---
 
@@ -232,22 +253,26 @@ prazo de 2× a troca:
 
 O 32B no prazo, por cenário (média das 2 repetições):
 
-| Cenário (% das requisições para o 32B) | Idle eviction 10 s | Throughput swap | EDF | Residency-aware VLT |
+<!-- tabela:p1_32b -->
+| Cenário (% das requisições para ele) | Idle eviction 10 s | Throughput swap | EDF | Residency-aware VLT |
 | --- | --- | --- | --- | --- |
-| Uniforme (6,5%) | **0%** | 0% | 11,6% | 12,9% |
-| Pequenos populares, moderado (2,4%) | **0%** | 5,4% | 41,1% | 42,9% |
-| Popularidade real (4,3%) | **0%** | 24,3% | 24,3% | 48,5% |
-| Grandes populares, moderado (26,3%) | 100% | 3,4% | 1,8% | 1,8% |
-| Grandes populares, com rajadas (26,9%) | 100% | 6,6% | 20,4% | 13,3% |
-| Grandes populares, extremo (66,6%) | 99,8% | 23,9% | 1,5% | 1,5% |
+| Uniforme (6,5%) | 0,0 | 0,0 | 11,6 | 12,9 |
+| Pequenos populares, moderado (2,4%) | 0,0 | 5,4 [0,0–10,7] | 41,1 | 42,9 |
+| Popularidade real (4,3%) | 0,0 | 24,3 | 24,3 | 48,5 |
+| Grandes populares, moderado (26,3%) | 100,0 | 3,4 | 1,8 | 1,8 |
+| Grandes populares, com rajadas (26,9%) | 100,0 | 6,6 [6,3–6,8] | 20,4 | 13,3 |
+| Grandes populares, extremo (66,6%) | 99,8 [99,7–100,0] | 23,9 [21,5–26,4] | 1,5 | 1,5 |
+<!-- /tabela -->
 
 E o 14B, quando o 32B é popular:
 
-| Cenário | Idle eviction 10 s | Throughput swap | EDF | Residency-aware VLT |
+<!-- tabela:p1_14b -->
+| Cenário (% das requisições para ele) | Idle eviction 10 s | Throughput swap | EDF | Residency-aware VLT |
 | --- | --- | --- | --- | --- |
-| Grandes populares, moderado | **0%** | 12,7% | 36,7% | 28,5% |
-| Grandes populares, com rajadas | **0%** | 43,9% | 26,1% | 40,8% |
-| Grandes populares, extremo | **0%** | 30,9% | 23,6% | 27,6% |
+| Grandes populares, moderado (13,4%) | 0,0 | 12,7 [7,8–17,6] | 36,7 | 28,5 |
+| Grandes populares, com rajadas (13,6%) | 0,0 | 43,9 [36,8–50,9] | 26,1 | 40,8 |
+| Grandes populares, extremo (14,7%) | 0,0 | 30,9 [27,0–34,8] | 23,6 | 27,6 |
+<!-- /tabela -->
 
 - Quando o 32B é popular, nunca fica 10 s ocioso, nunca sai, e é atendido 100%. Quando é pouco pedido, sai e não volta:
   a memória que se libera é sempre ocupada antes por modelos pequenos que também têm fila.
@@ -268,16 +293,55 @@ hora. Testada com k = 0 e k = 2, sobre a *Idle eviction 10 s*.
 
 **Resultado** (7 cenários, 2 repetições):
 
-| Política | No prazo | TTFT < 1 s | Pior modelo | Modelos a 0% por execução | TTFT p50 | TTFT p90 | 1–3B | 4–8B | 14B | 32B |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Idle eviction 10 s | **77,9%** | **65,2%** | 10,7% | **1,2** | **2,0 s** | **172,8 s** | **74,6%** | **70,4%** | 45,7% | 55,5% |
-| + reserva, k = 0 | 65,2% | 53,1% | 15,6% | 3,2 | 27,9 s | 184,9 s | 33,9% | 36,5% | **62,8%** | **86,3%** |
-| + reserva, k = 2 | 65,4% | 52,8% | 18,3% | 2,3 | 25,4 s | 180,2 s | 36,7% | 44,1% | 59,4% | 74,4% |
+<!-- tabela:reserva -->
+| Política | No prazo (2× troca) | TTFT < 1 s | TTFT < 5 s | 1 s e tpot | Pior modelo | Justiça (Jain) | Modelos a 0% por execução | Execuções com modelo a 0% | TTFT p50 | TTFT p90 | Desativações |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Idle eviction 10 s | 77,9 [52,7–99,7] | 65,2 [35,0–94,3] | 72,5 [49,4–98,2] | 65,1 [35,0–94,3] | 10,7 [0,0–75,0] | 0,83 [0,56–0,99] | 1,2 [0,0–4,0] | 12 de 14 | 2,0 s [0,0–5,7] | 173 s [0–441] | 78 [32–125] |
+| Idle eviction 10 s + reserva k = 0 | 65,2 [32,6–99,3] | 53,1 [24,2–93,7] | 59,1 [29,8–97,5] | 53,0 [24,1–93,7] | 15,6 [0,0–75,0] | 0,55 [0,13–1,00] | 3,2 [0,0–10,0] | 8 de 14 | 27,9 s [0,0–75,3] | 185 s [0–434] | 50 [21–124] |
+| Idle eviction 10 s + reserva k = 2 | 65,4 [34,5–99,7] | 52,8 [26,6–94,3] | 58,6 [29,9–98,0] | 52,7 [26,6–94,3] | 18,3 [0,0–75,0] | 0,62 [0,17–0,99] | 2,3 [0,0–9,0] | 6 de 14 | 25,4 s [0,0–92,7] | 180 s [0–412] | 51 [19–124] |
+<!-- /tabela -->
+
+Por classe de tamanho:
+
+<!-- tabela:reserva_classe -->
+| Política | 1–3B | 4–8B | 14B | 32B |
+| --- | --- | --- | --- | --- |
+| Idle eviction 10 s | 74,6 [29,6–99,8] | 70,4 [15,4–100,0] | 45,7 [0,0–100,0] | 55,5 [0,0–100,0] |
+| Idle eviction 10 s + reserva k = 0 | 33,9 [1,5–99,3] | 36,5 [2,1–100,0] | 62,8 [30,2–100,0] | 86,3 [56,1–100,0] |
+| Idle eviction 10 s + reserva k = 2 | 36,7 [1,5–99,7] | 44,1 [10,8–100,0] | 59,4 [24,8–100,0] | 74,4 [39,3–100,0] |
+<!-- /tabela -->
+
+Memória × tempo ÷ fração das requisições, por classe (1 = memória proporcional à demanda):
+
+<!-- tabela:reserva_gbs -->
+| Política | 1–3B | 4–8B | 14B | 32B |
+| --- | --- | --- | --- | --- |
+| Idle eviction 10 s | 1,11 [0,24–3,65] | 4,47 [0,65–18,08] | 4,71 [0,16–21,90] | 12,89 [0,87–79,71] |
+| Idle eviction 10 s + reserva k = 0 | 0,45 [0,08–1,40] | 3,28 [0,27–17,72] | 5,41 [0,43–24,37] | 17,06 [1,02–77,69] |
+| Idle eviction 10 s + reserva k = 2 | 0,47 [0,07–1,74] | 3,55 [0,35–17,93] | 5,40 [0,36–24,28] | 17,09 [1,02–79,54] |
+<!-- /tabela -->
+
+O 32B por cenário:
+
+<!-- tabela:reserva_32b -->
+| Cenário (% das requisições para ele) | Idle eviction 10 s | Idle eviction 10 s + reserva k = 0 | Idle eviction 10 s + reserva k = 2 |
+| --- | --- | --- | --- |
+| Uniforme (6,5%) | 0,0 | 61,9 [56,1–67,7] | 51,0 [43,9–58,1] |
+| Pequenos populares, moderado (2,4%) | 0,0 | 60,7 [57,1–64,3] | 51,8 [39,3–64,3] |
+| Popularidade real (4,3%) | 0,0 | 85,0 [82,5–87,4] | 52,9 [45,6–60,2] |
+| Grandes populares, moderado (26,3%) | 100,0 | 97,2 [94,4–100,0] | 84,7 [69,4–100,0] |
+| Grandes populares, com rajadas (26,9%) | 100,0 | 100,0 | 94,3 [88,7–100,0] |
+| Grandes populares, extremo (66,6%) | 99,8 [99,7–100,0] | 99,1 [98,8–99,5] | 97,4 [94,8–100,0] |
+| Pequenos populares, extremo (0,4%) | 88,9 | 100,0 | 88,9 |
+<!-- /tabela -->
 
 - O 32B sai do zero em todos os cenários onde passava fome (uniforme 0 → 62%, pequenos populares 0 → 61%, real
   0 → 85%, com k = 0).
 - **Mas os modelos a 0% aumentam (1,2 → 3,2 por execução):** quase todos são modelos de 1–3B (44 de 45 casos), nos
-  cenários em que o 32B ou o 14B são populares. A fome mudou de lado.
+  cenários em que o 32B ou o 14B são populares. A fome mudou de lado. A reserva deixa algum modelo a 0% em menos
+  execuções (8 de 14 com k = 0, contra 12 de 14), mas quando deixa atinge muitos de uma vez (até 10 modelos numa
+  execução). A justiça cai (Jain 0,83 → 0,55) e a memória dos pequenos cai para menos da metade da sua fração da
+  demanda (1,11 → 0,45).
 - **Por quê:** a reserva fica **~80% do tempo parada**: segura a memória, mas nenhum modelo sai para ela, porque ela
   só tira modelos ociosos e, com tráfego contínuo, os residentes nunca ficam 10 s ociosos. Enquanto isso, bloqueia
   pequenos que caberiam na memória livre.
@@ -314,10 +378,32 @@ trocas feitas para o 32B se perderam assim.**
 correção, em campanhas diferentes (o tempo entre tokens da *Idle eviction 10 s* variou de −6% a +2% entre elas: nó
 estável, a comparação vale):
 
-| Política | No prazo | TTFT < 1 s | Pior modelo | Modelos a 0% por execução | TTFT p50 | TTFT p90 | 32B (g. pop. 0,9 / 2,1 / real) | 14B (idem) |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Throughput swap, antes | **53,3%** | **39,1%** | **17,2%** | 0 | 58,1 s | 231,5 s | 3 / 24 / 24% | 13 / 31 / 88% |
-| Throughput swap, corrigida | 46,3% | 33,6% | 15,3% | 0 | **42,9 s** | **102,6 s** | 7 / 22 / 25% | 16 / 17 / 88% |
+<!-- tabela:p2 -->
+| Política | No prazo (2× troca) | TTFT < 1 s | TTFT < 5 s | 1 s e tpot | Pior modelo | Justiça (Jain) | Modelos a 0% por execução | Execuções com modelo a 0% | TTFT p50 | TTFT p90 | Desativações |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Throughput swap, antes (primeira campanha) | 53,3 [28,6–84,8] | 39,1 [9,6–72,1] | 43,6 [11,4–78,9] | 39,0 [9,6–71,7] | 17,2 [3,4–26,4] | 0,89 [0,85–0,92] | 0,0 | 0 de 6 | 58,1 s [0,2–196,0] | 231 s [29–451] | 70 [58–91] |
+| Throughput swap, corrigida (campanha nova) | 46,3 [22,8–84,3] | 33,6 [9,3–68,7] | 39,0 [13,8–77,5] | 33,6 [9,3–68,6] | 15,3 [7,4–25,2] | 0,84 [0,77–0,92] | 0,0 | 0 de 3 | 42,9 s [0,3–84,2] | 103 s [28–152] | 74 [57–94] |
+| Idle eviction 10 s, primeira campanha (referência) | 74,3 [52,7–95,0] | 55,1 [35,0–88,2] | 65,8 [49,4–94,1] | 55,0 [35,0–88,0] | 0,0 | 0,76 [0,56–0,93] | 1,8 [1,0–4,0] | 6 de 6 | 3,2 s [0,2–5,7] | 241 s [1–441] | 78 [61–86] |
+| Idle eviction 10 s, campanha nova (referência) | 74,8 [54,1–95,7] | 59,8 [43,3–90,0] | 69,5 [51,2–94,6] | 59,8 [43,3–89,8] | 0,0 | 0,75 [0,58–0,93] | 2,0 [1,0–4,0] | 3 de 3 | 1,6 s [0,2–3,2] | 253 s [1–443] | 78 [62–88] |
+<!-- /tabela -->
+
+O 32B e o 14B por cenário:
+
+<!-- tabela:p2_32b -->
+| Cenário (% das requisições para ele) | Throughput swap, antes | Throughput swap, corrigida |
+| --- | --- | --- |
+| Grandes populares, moderado (26,3%) | 3,4 | 7,4 |
+| Grandes populares, extremo (66,6%) | 23,9 [21,5–26,4] | 21,5 |
+| Popularidade real (4,3%) | 24,3 | 25,2 |
+<!-- /tabela -->
+
+<!-- tabela:p2_14b -->
+| Cenário (% das requisições para ele) | Throughput swap, antes | Throughput swap, corrigida |
+| --- | --- | --- |
+| Grandes populares, moderado (13,4%) | 12,7 [7,8–17,6] | 16,3 |
+| Grandes populares, extremo (14,7%) | 30,9 [27,0–34,8] | 16,7 |
+| Popularidade real (84,2%) | 88,2 [87,7–88,7] | 88,0 |
+<!-- /tabela -->
 
 - A correção funciona (as trocas não se perdem mais), mas **não melhora o resultado**: o 32B continua em 7–25%. O que
   segura o 32B não era mais a memória vazando; é a própria regra de valor (problema 4).
@@ -340,12 +426,14 @@ a mais, depois menos vítimas.
 
 **Resultado** (7 cenários com o 32B, repetição 1):
 
-| Política | No prazo | TTFT < 1 s | Pior modelo | Modelos a 0% por execução | TTFT p50 | TTFT p90 | Desativações |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Throughput swap | **68,9%** | 58,1% | **19,3%** | 0,3 | **21,2 s** | **176,0 s** | 68 |
-| + Best-fit victims | 67,5% | **60,0%** | 19,2% | **0,1** | 28,3 s | 203,7 s | 64 |
-| Residency-aware VLT | 44,7% | 33,0% | 22,9% | **0,1** | 38,0 s | **78,3 s** | 105 |
-| + Best-fit victims | **47,0%** | **36,3%** | **26,2%** | 0,3 | **32,3 s** | 84,8 s | **77** |
+<!-- tabela:bestfit -->
+| Política | No prazo (2× troca) | TTFT < 1 s | TTFT < 5 s | 1 s e tpot | Pior modelo | Justiça (Jain) | Modelos a 0% por execução | Execuções com modelo a 0% | TTFT p50 | TTFT p90 | Desativações |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Throughput swap | 68,9 [30,5–99,5] | 58,1 [9,6–97,5] | 61,0 [11,4–98,5] | 57,7 [9,6–97,5] | 19,3 [0,0–75,0] | 0,91 [0,85–0,99] | 0,3 [0,0–1,0] | 2 de 7 | 21,2 s [0,0–111,8] | 176 s [0–461] | 68 [47–91] |
+| Throughput swap + Best-fit victims | 67,5 [28,3–99,6] | 60,0 [14,7–97,4] | 62,5 [18,6–98,4] | 59,5 [14,7–97,4] | 19,2 [0,0–75,0] | 0,91 [0,87–0,99] | 0,1 [0,0–1,0] | 1 de 7 | 28,3 s [0,0–181,6] | 204 s [0–452] | 64 [51–81] |
+| Residency-aware VLT | 44,7 [12,6–98,6] | 33,0 [6,7–88,9] | 37,4 [8,4–94,8] | 32,9 [6,7–88,9] | 22,9 [0,0–75,0] | 0,89 [0,70–0,99] | 0,1 [0,0–1,0] | 1 de 7 | 38,0 s [0,0–144,0] | 78 s [2–167] | 105 [77–155] |
+| Residency-aware VLT + Best-fit victims | 47,0 [14,6–98,4] | 36,3 [8,1–91,4] | 39,8 [9,8–94,4] | 36,3 [8,1–91,4] | 26,2 [0,0–75,0] | 0,89 [0,64–0,99] | 0,3 [0,0–2,0] | 1 de 7 | 32,3 s [0,0–99,1] | 85 s [0–167] | 77 [55–125] |
+<!-- /tabela -->
 
 - Na *Throughput swap* muda pouco. Na *Residency-aware VLT* ajuda um pouco no total e no pior modelo, com menos trocas.
 - O melhor encaixe virou peça das adaptações seguintes (a troca forçada da *Starvation-aware Throughput swap* e a
@@ -379,23 +467,79 @@ Três versões, cada uma corrigindo o que o teste curto da anterior mostrou:
 
 **Resultado sem o 32B** (3 cenários; a v1 no mesmo job das linhas de base, a v2 e a v3 em jobs à parte):
 
-| Política | No prazo | TTFT < 1 s | Pior modelo | Modelos a 0% | TTFT p50 | TTFT p90 | 4–8B | 14B | Grandes populares |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Throughput swap | 80,7% | **70,9%** | 44,0% | 0 | **0,3 s** | **23,0 s** | 55,9% | **62,5%** | 69,6% |
-| Starvation-aware v1 | 77,6% | 65,0% | 46,4% | 0 | 2,5 s | 25,2 s | 56,1% | 48,5% | 57,7% |
-| Starvation-aware v2 | 78,6% | 67,3% | **49,6%** | 0 | 0,6 s | 24,5 s | 58,6% | 56,1% | 64,2% |
-| Starvation-aware v3 | **81,3%** | 69,9% | 47,3% | 0 | **0,3 s** | 23,3 s | **58,7%** | 62,2% | **71,2%** |
+<!-- tabela:p4_n32 -->
+| Política | No prazo (2× troca) | TTFT < 1 s | TTFT < 5 s | 1 s e tpot | Pior modelo | Justiça (Jain) | Modelos a 0% por execução | Execuções com modelo a 0% | TTFT p50 | TTFT p90 | Desativações |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Idle eviction 10 s | 85,8 [76,2–97,6] | 77,3 [66,9–92,8] | 82,2 [72,0–95,2] | 77,2 [66,8–92,8] | 33,5 [11,0–66,2] | 0,92 [0,86–0,98] | 0,0 | 0 de 3 | 0,2 s [0,1–0,3] | 38 s [0–73] | 63 [40–79] |
+| Throughput swap | 80,7 [69,6–94,6] | 70,9 [53,3–90,6] | 75,1 [61,1–92,2] | 70,8 [53,2–90,5] | 44,0 [38,9–52,9] | 0,96 [0,94–0,98] | 0,0 | 0 de 3 | 0,3 s [0,1–0,6] | 23 s [1–37] | 53 [28–82] |
+| Starvation-aware Throughput swap v1 | 77,6 [57,7–95,1] | 65,0 [39,6–89,8] | 69,4 [46,3–91,9] | 65,0 [39,5–89,8] | 46,4 [35,3–57,1] | 0,96 [0,96–0,97] | 0,0 | 0 de 3 | 2,5 s [0,1–7,3] | 25 s [1–45] | 85 [41–124] |
+| Starvation-aware Throughput swap v2 | 78,6 [64,2–95,2] | 67,3 [48,5–90,3] | 71,8 [55,1–92,5] | 67,2 [48,5–90,2] | 52,6 [49,6–58,6] | 0,97 [0,96–0,98] | 0,0 | 0 de 3 | 0,6 s [0,1–1,5] | 25 s [1–42] | 75 [43–104] |
+| Starvation-aware Throughput swap v3 | 81,3 [71,2–95,7] | 69,9 [55,3–91,8] | 74,2 [61,5–93,4] | 69,9 [55,2–91,8] | 49,9 [47,3–51,4] | 0,97 [0,96–0,98] | 0,0 | 0 de 3 | 0,3 s [0,1–0,5] | 23 s [0–37] | 77 [40–108] |
+<!-- /tabela -->
+
+Por classe e por cenário:
+
+<!-- tabela:p4_n32_classe -->
+| Política | 1–3B | 4–8B | 14B |
+| --- | --- | --- | --- |
+| Idle eviction 10 s | 83,2 [65,9–100,0] | 74,8 [50,4–99,2] | 70,4 [45,0–100,0] |
+| Throughput swap | 85,1 [71,2–97,4] | 55,9 [48,1–62,2] | 62,5 [40,4–77,9] |
+| Starvation-aware Throughput swap v1 | 85,8 [71,8–98,4] | 56,1 [54,8–58,5] | 48,5 [35,3–60,0] |
+| Starvation-aware Throughput swap v2 | 85,1 [74,0–98,1] | 58,6 [52,8–62,2] | 56,1 [49,6–66,2] |
+| Starvation-aware Throughput swap v3 | 86,0 [75,3–98,8] | 58,7 [53,1–64,5] | 62,2 [48,5–70,3] |
+<!-- /tabela -->
+
+Memória × tempo ÷ fração das requisições, por classe (1 = memória proporcional à demanda):
+
+<!-- tabela:p4_n32_gbs -->
+| Política | 1–3B | 4–8B | 14B |
+| --- | --- | --- | --- |
+| Idle eviction 10 s | 0,64 [0,61–0,66] | 2,28 [1,41–3,85] | 4,32 [1,25–8,20] |
+| Throughput swap | 0,72 [0,61–0,87] | 2,14 [0,96–3,71] | 4,23 [1,26–8,38] |
+| Starvation-aware Throughput swap v1 | 0,70 [0,56–0,89] | 2,32 [1,13–4,00] | 4,62 [1,08–9,63] |
+| Starvation-aware Throughput swap v2 | 0,70 [0,58–0,87] | 2,31 [1,11–4,09] | 4,31 [1,13–8,48] |
+| Starvation-aware Throughput swap v3 | 0,68 [0,59–0,84] | 2,25 [1,06–3,73] | 4,53 [1,22–9,15] |
+<!-- /tabela -->
+
+<!-- tabela:p4_n32_cenario -->
+| Cenário | Idle eviction 10 s | Throughput swap | Starvation-aware Throughput swap v1 | Starvation-aware Throughput swap v2 | Starvation-aware Throughput swap v3 |
+| --- | --- | --- | --- | --- | --- |
+| Uniforme | 76,2 | 77,9 | 79,8 | 76,6 | 76,9 |
+| Grandes populares, moderado | 83,4 | 69,6 | 57,7 | 64,2 | 71,2 |
+| Pequenos populares, moderado | 97,6 | 94,6 | 95,1 | 95,2 | 95,7 |
+<!-- /tabela -->
 
 **Resultado com o 32B** (3 cenários prontos da campanha nova, mesmo job):
 
-| Política | No prazo | TTFT < 1 s | Pior modelo | Modelos a 0% por execução | TTFT p50 | TTFT p90 | 32B (g. pop. 0,9 / 2,1 / real) | 14B (idem) |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Throughput swap | **46,3%** | **33,6%** | **15,3%** | **0** | **42,9 s** | **102,6 s** | 7 / **22** / 25% | 16 / **17** / **88**% |
-| Starvation-aware v3 | 28,3% | 17,9% | 3,3% | 2,0 | 52,4 s | 115,5 s | **10** / 5 / **50**% | **22** / 11 / 41% |
+<!-- tabela:p4_32 -->
+| Política | No prazo (2× troca) | TTFT < 1 s | TTFT < 5 s | 1 s e tpot | Pior modelo | Justiça (Jain) | Modelos a 0% por execução | Execuções com modelo a 0% | TTFT p50 | TTFT p90 | Desativações |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Idle eviction 10 s | 74,8 [54,1–95,7] | 59,8 [43,3–90,0] | 69,5 [51,2–94,6] | 59,8 [43,3–89,8] | 0,0 | 0,75 [0,58–0,93] | 2,0 [1,0–4,0] | 3 de 3 | 1,6 s [0,2–3,2] | 253 s [1–443] | 78 [62–88] |
+| Throughput swap | 46,3 [22,8–84,3] | 33,6 [9,3–68,7] | 39,0 [13,8–77,5] | 33,6 [9,3–68,6] | 15,3 [7,4–25,2] | 0,84 [0,77–0,92] | 0,0 | 0 de 3 | 42,9 s [0,3–84,2] | 103 s [28–152] | 74 [57–94] |
+| Starvation-aware Throughput swap v3 | 28,3 [11,8–43,8] | 17,9 [7,4–26,2] | 20,5 [8,6–30,6] | 17,9 [7,4–26,2] | 3,3 [0,0–9,9] | 0,72 [0,54–0,89] | 2,0 [0,0–3,0] | 2 de 3 | 52,4 s [26,1–87,6] | 116 s [60–179] | 68 [56–86] |
+<!-- /tabela -->
+
+O 32B e o 14B por cenário:
+
+<!-- tabela:p4_32_32b -->
+| Cenário (% das requisições para ele) | Idle eviction 10 s | Throughput swap | Starvation-aware Throughput swap v3 |
+| --- | --- | --- | --- |
+| Grandes populares, moderado (26,3%) | 100,0 | 7,4 | 9,9 |
+| Grandes populares, extremo (66,6%) | 100,0 | 21,5 | 4,9 |
+| Popularidade real (4,3%) | 0,0 | 25,2 | 49,5 |
+<!-- /tabela -->
+
+<!-- tabela:p4_32_14b -->
+| Cenário (% das requisições para ele) | Idle eviction 10 s | Throughput swap | Starvation-aware Throughput swap v3 |
+| --- | --- | --- | --- |
+| Grandes populares, moderado (13,4%) | 0,0 | 16,3 | 21,6 |
+| Grandes populares, extremo (14,7%) | 0,0 | 16,7 | 10,9 |
+| Popularidade real (84,2%) | 100,0 | 88,0 | 41,2 |
+<!-- /tabela -->
 
 - Sem o 32B, cada versão melhorou a anterior; a v3 empata com a *Throughput swap* no total (81,3 contra 80,7) e
   melhora um pouco os médios, sem deixar ninguém a 0%.
-- **Com o 32B, a v3 piora:** −18 pontos no total e 2 modelos pequenos a 0% por execução (no extremo e na popularidade
+- **Com o 32B, a v3 piora:** −18 pontos no total, justiça menor (Jain 0,72 contra 0,84) e 2 modelos pequenos a 0% por execução (no extremo e na popularidade
   real). Cada troca forçada do 32B tira muitos modelos de uma vez (11 numa das trocas de um teste curto); eles voltam a esperar, entram
   em fome por sua vez, e a GPU passa a girar em trocas forçadas.
 
@@ -424,23 +568,49 @@ Três versões, cada uma corrigindo o que o teste curto da anterior mostrou:
 
 **Resultado com o 32B** (os mesmos 3 cenários; antes = primeira campanha, prazo de 5× a carga):
 
-| Política | No prazo | TTFT < 1 s | Pior modelo | Modelos a 0% por execução | TTFT p50 | TTFT p90 | Desativações |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| EDF, antes | 32,1% | 16,6% | **8,7%** | 0,3 | 49,0 s | **166,5 s** | 83 |
-| EDF, prazo 2× troca | 32,4% | 18,4% | 1,9% | 0,3 | 51,2 s | 197,5 s | 80 |
-| **EDF with swap-time slack** | **40,6%** | **21,2%** | 1,5% | 0,7 | **24,5 s** | 181,0 s | 94 |
-| Residency-aware VLT, antes | 21,8% | 12,6% | 5,3% | 0,3 | 71,6 s | 118,0 s | 94 |
-| Residency-aware VLT, prazo 2× troca | **29,8%** | 14,8% | **11,9%** | **0,3** | **54,2 s** | **111,2 s** | 77 |
-| Size-aware residency-aware VLT | 24,4% | **15,6%** | 6,6% | 1,3 | 72,3 s | 131,6 s | **62** |
+<!-- tabela:p5_32 -->
+| Política | No prazo (2× troca) | TTFT < 1 s | TTFT < 5 s | 1 s e tpot | Pior modelo | Justiça (Jain) | Modelos a 0% por execução | Execuções com modelo a 0% | TTFT p50 | TTFT p90 | Desativações |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| EDF, antes (prazo 5× a carga) | 32,1 [14,5–48,8] | 16,6 [10,5–20,1] | 20,4 [12,3–24,7] | 16,5 [10,5–20,1] | 8,7 [0,0–24,3] | 0,84 [0,73–0,92] | 0,3 [0,0–1,0] | 1 de 3 | 49,0 s [17,9–95,6] | 167 s [46–244] | 83 [63–114] |
+| EDF (prazo 2× troca) | 32,4 [19,7–43,6] | 18,4 [14,7–23,1] | 21,5 [16,7–26,5] | 18,4 [14,7–23,1] | 1,9 [0,0–4,2] | 0,86 [0,83–0,90] | 0,3 [0,0–1,0] | 1 de 3 | 51,2 s [20,4–85,4] | 197 s [46–331] | 80 [68–101] |
+| EDF with swap-time slack | 40,6 [16,9–58,1] | 21,2 [6,4–31,3] | 25,5 [7,7–36,0] | 21,2 [6,4–31,3] | 1,5 [0,0–4,5] | 0,86 [0,76–0,93] | 0,7 [0,0–1,0] | 2 de 3 | 24,5 s [13,4–44,2] | 181 s [39–305] | 94 [71–124] |
+| Residency-aware VLT, antes (prazo 5× a carga) | 21,8 [12,6–29,5] | 12,6 [6,7–18,5] | 15,2 [8,4–22,1] | 12,6 [6,7–18,5] | 5,3 [0,0–14,3] | 0,81 [0,70–0,87] | 0,3 [0,0–1,0] | 1 de 3 | 71,6 s [28,7–144,0] | 118 s [45–167] | 94 [83–111] |
+| Residency-aware VLT (prazo 2× troca) | 29,8 [12,7–42,1] | 14,8 [5,8–22,2] | 18,7 [7,7–26,5] | 14,8 [5,8–22,2] | 11,9 [0,0–21,3] | 0,85 [0,75–0,91] | 0,3 [0,0–1,0] | 1 de 3 | 54,2 s [20,9–108,9] | 111 s [46–169] | 77 [69–82] |
+| Size-aware residency-aware VLT | 24,4 [14,4–36,2] | 15,6 [7,2–27,0] | 18,6 [10,2–30,4] | 15,6 [7,2–27,0] | 6,6 [0,0–19,7] | 0,79 [0,64–0,90] | 1,3 [0,0–3,0] | 2 de 3 | 72,3 s [42,1–126,5] | 132 s [89–171] | 62 [50–72] |
+<!-- /tabela -->
 
 **Resultado sem o 32B** (3 cenários):
 
-| Política | No prazo | TTFT < 1 s | Pior modelo | TTFT p50 | TTFT p90 | 1–3B | 4–8B | 14B |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| EDF, prazo 2× troca | **74,8%** | **58,3%** | **59,5%** | **2,4 s** | 31,4 s | **76,8%** | 73,3% | **70,7%** |
-| EDF with swap-time slack | 72,9% | 55,4% | 56,0% | 3,5 s | **29,5 s** | **77,1%** | 66,4% | 68,8% |
-| Residency-aware VLT, prazo 2× troca | 70,3% | 54,4% | **54,0%** | 3,2 s | 31,5 s | **73,9%** | 69,2% | 57,7% |
-| Size-aware residency-aware VLT | **74,1%** | **59,8%** | 51,7% | **0,3 s** | **29,1 s** | 65,2% | **93,9%** | **99,4%** |
+<!-- tabela:p5_n32 -->
+| Política | No prazo (2× troca) | TTFT < 1 s | TTFT < 5 s | 1 s e tpot | Pior modelo | Justiça (Jain) | Modelos a 0% por execução | Execuções com modelo a 0% | TTFT p50 | TTFT p90 | Desativações |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| EDF (prazo 2× troca) | 74,8 [61,9–89,2] | 58,3 [38,0–75,6] | 64,4 [46,7–80,6] | 58,2 [38,0–75,6] | 59,5 [45,2–77,0] | 0,98 [0,97–1,00] | 0,0 | 0 de 3 | 2,4 s [0,1–6,9] | 31 s [12–43] | 101 [76–125] |
+| EDF with swap-time slack | 72,9 [56,7–88,0] | 55,4 [33,9–75,5] | 61,1 [40,2–80,7] | 55,4 [33,8–75,5] | 56,0 [45,3–61,7] | 0,98 [0,97–0,99] | 0,0 | 0 de 3 | 3,5 s [0,1–10,0] | 30 s [15–44] | 97 [81–109] |
+| Residency-aware VLT (prazo 2× troca) | 70,3 [56,4–83,2] | 54,4 [35,7–70,0] | 60,3 [43,0–75,1] | 54,4 [35,7–70,0] | 54,0 [42,9–69,0] | 0,99 [0,98–1,00] | 0,0 | 0 de 3 | 3,2 s [0,2–9,3] | 31 s [18–42] | 103 [86–129] |
+| Size-aware residency-aware VLT | 74,1 [68,3–79,9] | 59,8 [54,3–66,5] | 66,6 [60,8–73,9] | 59,7 [54,2–66,4] | 51,7 [47,0–59,5] | 0,96 [0,95–0,98] | 0,0 | 0 de 3 | 0,3 s [0,2–0,4] | 29 s [25–36] | 90 [85–95] |
+<!-- /tabela -->
+
+Por classe de tamanho:
+
+<!-- tabela:p5_n32_classe -->
+| Política | 1–3B | 4–8B | 14B |
+| --- | --- | --- | --- |
+| EDF (prazo 2× troca) | 76,8 [67,1–89,8] | 73,3 [69,6–80,7] | 70,7 [45,2–89,2] |
+| EDF with swap-time slack | 77,1 [67,5–88,1] | 66,4 [46,2–83,7] | 68,8 [47,1–93,8] |
+| Residency-aware VLT (prazo 2× troca) | 73,9 [64,6–83,2] | 69,2 [55,2–85,2] | 57,7 [42,9–80,0] |
+| Size-aware residency-aware VLT | 65,2 [60,5–72,0] | 93,9 [90,5–96,4] | 99,4 [98,2–100,0] |
+<!-- /tabela -->
+
+Memória × tempo ÷ fração das requisições, por classe (1 = memória proporcional à demanda):
+
+<!-- tabela:p5_n32_gbs -->
+| Política | 1–3B | 4–8B | 14B |
+| --- | --- | --- | --- |
+| EDF (prazo 2× troca) | 0,63 [0,51–0,81] | 2,61 [1,30–4,67] | 4,99 [1,06–9,77] |
+| EDF with swap-time slack | 0,65 [0,49–0,87] | 2,56 [1,12–4,83] | 5,07 [1,12–9,96] |
+| Residency-aware VLT (prazo 2× troca) | 0,62 [0,51–0,80] | 2,56 [1,10–4,66] | 5,03 [1,26–9,80] |
+| Size-aware residency-aware VLT | 0,53 [0,42–0,71] | 3,03 [1,27–5,47] | 5,62 [1,26–11,23] |
+<!-- /tabela -->
 
 - Com o 32B: o desconto do tempo de troca é a melhor das adaptações por prazo (EDF 32 → 41%, TTFT p50 51 → 25 s);
   o prazo novo sozinho ajuda a *Residency-aware VLT* (22 → 30%). Todas continuam muito abaixo da *Idle eviction 10 s*.
@@ -458,43 +628,64 @@ Três versões, cada uma corrigindo o que o teste curto da anterior mostrou:
 
 **Sem o 32B** (3 cenários, 1 repetição; mesmas execuções dos slides 7, 13 e 14):
 
-| Política | Tipo | No prazo (2× troca) | TTFT < 1 s | TTFT < 5 s | 1 s e geração | Pior modelo | Modelos a 0% | TTFT p50 | TTFT p90 | Desativações |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Idle eviction 10 s | base (Prism) | **85,8%** | **77,3%** | **82,2%** | **77,2%** | 33,5% | 0 | **0,2 s** | 37,5 s | 63 |
-| Throughput swap | base | 80,7% | 70,9% | 75,1% | 70,8% | 44,0% | 0 | 0,3 s | **23,0 s** | **53** |
-| EDF (prazo 2× troca) | base | 74,8% | 58,3% | 64,4% | 58,2% | **59,5%** | 0 | 2,4 s | 31,4 s | 101 |
-| Residency-aware VLT (prazo 2× troca) | base | 70,3% | 54,4% | 60,3% | 54,4% | 54,0% | 0 | 3,2 s | 31,5 s | 103 |
-| EDF with swap-time slack | modificada | 72,9% | 55,4% | 61,1% | 55,4% | 56,0% | 0 | 3,5 s | 29,5 s | 97 |
-| Size-aware residency-aware VLT | modificada | 74,1% | 59,8% | 66,6% | 59,7% | 51,7% | 0 | 0,3 s | 29,1 s | 90 |
-| Starvation-aware Throughput swap v1 | modificada | 77,6% | 65,0% | 69,4% | 65,0% | 46,4% | 0 | 2,5 s | 25,2 s | 85 |
-| Starvation-aware Throughput swap v2 ¹ | modificada | 78,6% | 67,3% | 71,8% | 67,2% | 49,6% | 0 | 0,6 s | 24,5 s | 75 |
-| Starvation-aware Throughput swap v3 ¹ | modificada | 81,3% | 69,9% | 74,2% | 69,9% | 47,3% | 0 | 0,3 s | 23,3 s | 77 |
+<!-- tabela:final_n32 -->
+| Política | Tipo | No prazo (2× troca) | TTFT < 1 s | TTFT < 5 s | 1 s e tpot | Pior modelo | Justiça (Jain) | Modelos a 0% por execução | Execuções com modelo a 0% | TTFT p50 | TTFT p90 | Desativações |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Idle eviction 10 s | base (Prism) | 85,8 [76,2–97,6] | 77,3 [66,9–92,8] | 82,2 [72,0–95,2] | 77,2 [66,8–92,8] | 33,5 [11,0–66,2] | 0,92 [0,86–0,98] | 0,0 | 0 de 3 | 0,2 s [0,1–0,3] | 38 s [0–73] | 63 [40–79] |
+| Throughput swap | base | 80,7 [69,6–94,6] | 70,9 [53,3–90,6] | 75,1 [61,1–92,2] | 70,8 [53,2–90,5] | 44,0 [38,9–52,9] | 0,96 [0,94–0,98] | 0,0 | 0 de 3 | 0,3 s [0,1–0,6] | 23 s [1–37] | 53 [28–82] |
+| EDF (prazo 2× troca) | base | 74,8 [61,9–89,2] | 58,3 [38,0–75,6] | 64,4 [46,7–80,6] | 58,2 [38,0–75,6] | 59,5 [45,2–77,0] | 0,98 [0,97–1,00] | 0,0 | 0 de 3 | 2,4 s [0,1–6,9] | 31 s [12–43] | 101 [76–125] |
+| Residency-aware VLT (prazo 2× troca) | base | 70,3 [56,4–83,2] | 54,4 [35,7–70,0] | 60,3 [43,0–75,1] | 54,4 [35,7–70,0] | 54,0 [42,9–69,0] | 0,99 [0,98–1,00] | 0,0 | 0 de 3 | 3,2 s [0,2–9,3] | 31 s [18–42] | 103 [86–129] |
+| EDF with swap-time slack | modificada | 72,9 [56,7–88,0] | 55,4 [33,9–75,5] | 61,1 [40,2–80,7] | 55,4 [33,8–75,5] | 56,0 [45,3–61,7] | 0,98 [0,97–0,99] | 0,0 | 0 de 3 | 3,5 s [0,1–10,0] | 30 s [15–44] | 97 [81–109] |
+| Size-aware residency-aware VLT | modificada | 74,1 [68,3–79,9] | 59,8 [54,3–66,5] | 66,6 [60,8–73,9] | 59,7 [54,2–66,4] | 51,7 [47,0–59,5] | 0,96 [0,95–0,98] | 0,0 | 0 de 3 | 0,3 s [0,2–0,4] | 29 s [25–36] | 90 [85–95] |
+| Starvation-aware Throughput swap v1 | modificada | 77,6 [57,7–95,1] | 65,0 [39,6–89,8] | 69,4 [46,3–91,9] | 65,0 [39,5–89,8] | 46,4 [35,3–57,1] | 0,96 [0,96–0,97] | 0,0 | 0 de 3 | 2,5 s [0,1–7,3] | 25 s [1–45] | 85 [41–124] |
+| Starvation-aware Throughput swap v2 ¹ | modificada | 78,6 [64,2–95,2] | 67,3 [48,5–90,3] | 71,8 [55,1–92,5] | 67,2 [48,5–90,2] | 52,6 [49,6–58,6] | 0,97 [0,96–0,98] | 0,0 | 0 de 3 | 0,6 s [0,1–1,5] | 25 s [1–42] | 75 [43–104] |
+| Starvation-aware Throughput swap v3 ¹ | modificada | 81,3 [71,2–95,7] | 69,9 [55,3–91,8] | 74,2 [61,5–93,4] | 69,9 [55,2–91,8] | 49,9 [47,3–51,4] | 0,97 [0,96–0,98] | 0,0 | 0 de 3 | 0,3 s [0,1–0,5] | 23 s [0–37] | 77 [40–108] |
+<!-- /tabela -->
 
 **Com o 32B, campanha nova** (3 dos 8 cenários: grandes populares 0,9 e 2,1, popularidade real; 1 repetição, todas no
 mesmo job):
 
-| Política | Tipo | No prazo (2× troca) | TTFT < 1 s | TTFT < 5 s | 1 s e geração | Pior modelo | Modelos a 0% por execução | TTFT p50 | TTFT p90 | Desativações |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Idle eviction 10 s | base (Prism) | **74,8%** | **59,8%** | **69,5%** | **59,8%** | 0% | 2,0 | **1,6 s** | 253,3 s | 78 |
-| Throughput swap | base ² | 46,3% | 33,6% | 39,0% | 33,6% | **15,3%** | **0** | 42,9 s | **102,6 s** | 74 |
-| EDF (prazo 2× troca) | base | 32,4% | 18,4% | 21,5% | 18,4% | 1,9% | 0,3 | 51,2 s | 197,5 s | 80 |
-| Residency-aware VLT (prazo 2× troca) | base | 29,8% | 14,8% | 18,7% | 14,8% | 11,9% | 0,3 | 54,2 s | 111,2 s | 77 |
-| EDF with swap-time slack | modificada | 40,6% | 21,2% | 25,5% | 21,2% | 1,5% | 0,7 | 24,5 s | 181,0 s | 94 |
-| Size-aware residency-aware VLT | modificada | 24,4% | 15,6% | 18,6% | 15,6% | 6,6% | 1,3 | 72,3 s | 131,6 s | **62** |
-| Starvation-aware Throughput swap v3 | modificada | 28,3% | 17,9% | 20,5% | 17,9% | 3,3% | 2,0 | 52,4 s | 115,5 s | 68 |
+<!-- tabela:final_d76 -->
+| Política | Tipo | No prazo (2× troca) | TTFT < 1 s | TTFT < 5 s | 1 s e tpot | Pior modelo | Justiça (Jain) | Modelos a 0% por execução | Execuções com modelo a 0% | TTFT p50 | TTFT p90 | Desativações |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Idle eviction 10 s | base (Prism) | 74,8 [54,1–95,7] | 59,8 [43,3–90,0] | 69,5 [51,2–94,6] | 59,8 [43,3–89,8] | 0,0 | 0,75 [0,58–0,93] | 2,0 [1,0–4,0] | 3 de 3 | 1,6 s [0,2–3,2] | 253 s [1–443] | 78 [62–88] |
+| Throughput swap | base ² | 46,3 [22,8–84,3] | 33,6 [9,3–68,7] | 39,0 [13,8–77,5] | 33,6 [9,3–68,6] | 15,3 [7,4–25,2] | 0,84 [0,77–0,92] | 0,0 | 0 de 3 | 42,9 s [0,3–84,2] | 103 s [28–152] | 74 [57–94] |
+| EDF (prazo 2× troca) | base | 32,4 [19,7–43,6] | 18,4 [14,7–23,1] | 21,5 [16,7–26,5] | 18,4 [14,7–23,1] | 1,9 [0,0–4,2] | 0,86 [0,83–0,90] | 0,3 [0,0–1,0] | 1 de 3 | 51,2 s [20,4–85,4] | 197 s [46–331] | 80 [68–101] |
+| Residency-aware VLT (prazo 2× troca) | base | 29,8 [12,7–42,1] | 14,8 [5,8–22,2] | 18,7 [7,7–26,5] | 14,8 [5,8–22,2] | 11,9 [0,0–21,3] | 0,85 [0,75–0,91] | 0,3 [0,0–1,0] | 1 de 3 | 54,2 s [20,9–108,9] | 111 s [46–169] | 77 [69–82] |
+| EDF with swap-time slack | modificada | 40,6 [16,9–58,1] | 21,2 [6,4–31,3] | 25,5 [7,7–36,0] | 21,2 [6,4–31,3] | 1,5 [0,0–4,5] | 0,86 [0,76–0,93] | 0,7 [0,0–1,0] | 2 de 3 | 24,5 s [13,4–44,2] | 181 s [39–305] | 94 [71–124] |
+| Size-aware residency-aware VLT | modificada | 24,4 [14,4–36,2] | 15,6 [7,2–27,0] | 18,6 [10,2–30,4] | 15,6 [7,2–27,0] | 6,6 [0,0–19,7] | 0,79 [0,64–0,90] | 1,3 [0,0–3,0] | 2 de 3 | 72,3 s [42,1–126,5] | 132 s [89–171] | 62 [50–72] |
+| Starvation-aware Throughput swap v3 | modificada | 28,3 [11,8–43,8] | 17,9 [7,4–26,2] | 20,5 [8,6–30,6] | 17,9 [7,4–26,2] | 3,3 [0,0–9,9] | 0,72 [0,54–0,89] | 2,0 [0,0–3,0] | 2 de 3 | 52,4 s [26,1–87,6] | 116 s [60–179] | 68 [56–86] |
+<!-- /tabela -->
 
 **Com o 32B, primeira campanha, os mesmos 3 cenários** (2 repetições; EDF e VLT 1 repetição, prazo de 5× a carga):
 
-| Política | Tipo | No prazo (2× troca) | TTFT < 1 s | Pior modelo | Modelos a 0% por execução | TTFT p50 | TTFT p90 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Idle eviction 10 s | base (Prism) | **74,3%** | **55,1%** | 0% | 1,8 | **3,2 s** | 241,2 s |
-| Throughput swap (com o vazamento) | base | 53,3% | 39,1% | **17,2%** | **0** | 58,1 s | 231,5 s |
-| EDF | base | 32,1% | 16,6% | 8,7% | 0,3 | 49,0 s | 166,5 s |
-| Residency-aware VLT | base | 21,8% | 12,6% | 5,3% | 0,3 | 71,6 s | **118,0 s** |
-| Idle eviction 10 s + reserva k = 0 | modificada (retirada) | 68,2% | 49,2% | 0% | 5,7 | 22,9 s | 202,7 s |
-| Idle eviction 10 s + reserva k = 2 | modificada (retirada) | 66,9% | 45,0% | 0,6% | 3,3 | 21,4 s | 195,2 s |
-| Throughput swap + Best-fit victims | modificada | 48,9% | 40,7% | 14,0% | 0 | 63,8 s | 285,1 s |
-| Residency-aware VLT + Best-fit victims | modificada | 26,5% | 16,9% | 11,4% | 0,7 | 62,7 s | 130,1 s |
+<!-- tabela:final_r12 -->
+| Política | Tipo | No prazo (2× troca) | TTFT < 1 s | TTFT < 5 s | 1 s e tpot | Pior modelo | Justiça (Jain) | Modelos a 0% por execução | Execuções com modelo a 0% | TTFT p50 | TTFT p90 | Desativações |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Idle eviction 10 s | base (Prism) | 74,3 [52,7–95,0] | 55,1 [35,0–88,2] | 65,8 [49,4–94,1] | 55,0 [35,0–88,0] | 0,0 | 0,76 [0,56–0,93] | 1,8 [1,0–4,0] | 6 de 6 | 3,2 s [0,2–5,7] | 241 s [1–441] | 78 [61–86] |
+| Throughput swap (com o vazamento) | base | 53,3 [28,6–84,8] | 39,1 [9,6–72,1] | 43,6 [11,4–78,9] | 39,0 [9,6–71,7] | 17,2 [3,4–26,4] | 0,89 [0,85–0,92] | 0,0 | 0 de 6 | 58,1 s [0,2–196,0] | 231 s [29–451] | 70 [58–91] |
+| EDF | base | 32,1 [14,5–48,8] | 16,6 [10,5–20,1] | 20,4 [12,3–24,7] | 16,5 [10,5–20,1] | 8,7 [0,0–24,3] | 0,84 [0,73–0,92] | 0,3 [0,0–1,0] | 1 de 3 | 49,0 s [17,9–95,6] | 167 s [46–244] | 83 [63–114] |
+| Residency-aware VLT | base | 21,8 [12,6–29,5] | 12,6 [6,7–18,5] | 15,2 [8,4–22,1] | 12,6 [6,7–18,5] | 5,3 [0,0–14,3] | 0,81 [0,70–0,87] | 0,3 [0,0–1,0] | 1 de 3 | 71,6 s [28,7–144,0] | 118 s [45–167] | 94 [83–111] |
+| Idle eviction 10 s + reserva k = 0 | modificada (retirada) | 68,2 [40,5–90,1] | 49,2 [27,7–85,8] | 58,7 [34,1–87,9] | 49,2 [27,7–85,7] | 0,0 | 0,31 [0,13–0,47] | 5,7 [4,0–10,0] | 6 de 6 | 22,9 s [0,2–75,3] | 203 s [14–395] | 32 [21–45] |
+| Idle eviction 10 s + reserva k = 2 | modificada (retirada) | 66,9 [34,5–90,1] | 45,0 [26,6–80,4] | 54,3 [29,9–88,9] | 44,7 [26,6–79,5] | 0,6 [0,0–1,8] | 0,41 [0,17–0,61] | 3,3 [0,0–9,0] | 4 de 6 | 21,4 s [0,2–69,6] | 195 s [16–394] | 34 [19–49] |
+| Throughput swap + Best-fit victims | modificada | 48,9 [28,3–66,7] | 40,7 [14,7–61,6] | 43,7 [18,6–65,1] | 40,6 [14,7–61,2] | 14,0 [4,5–19,0] | 0,89 [0,87–0,93] | 0,0 | 0 de 3 | 63,8 s [0,3–181,6] | 285 s [97–452] | 64 [60–70] |
+| Residency-aware VLT + Best-fit victims | modificada | 26,5 [14,6–35,5] | 16,9 [8,1–26,7] | 19,5 [9,8–29,7] | 16,9 [8,1–26,7] | 11,4 [0,0–25,0] | 0,81 [0,64–0,90] | 0,7 [0,0–2,0] | 2 de 6 | 62,7 s [33,6–114,7] | 130 s [58–196] | 68 [55–75] |
+<!-- /tabela -->
+
+**Com o 32B, primeira campanha, os 7 cenários** (2 repetições; EDF, VLT e Best-fit victims da Throughput swap: 1 repetição):
+
+<!-- tabela:final_r12_h7 -->
+| Política | Tipo | No prazo (2× troca) | TTFT < 1 s | TTFT < 5 s | 1 s e tpot | Pior modelo | Justiça (Jain) | Modelos a 0% por execução | Execuções com modelo a 0% | TTFT p50 | TTFT p90 | Desativações |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Idle eviction 10 s | base (Prism) | 77,9 [52,7–99,7] | 65,2 [35,0–94,3] | 72,5 [49,4–98,2] | 65,1 [35,0–94,3] | 10,7 [0,0–75,0] | 0,83 [0,56–0,99] | 1,2 [0,0–4,0] | 12 de 14 | 2,0 s [0,0–5,7] | 173 s [0–441] | 78 [32–125] |
+| Throughput swap (com o vazamento) | base | 69,0 [28,6–99,5] | 59,0 [9,6–97,7] | 62,1 [11,4–98,7] | 58,6 [9,6–97,7] | 19,2 [0,0–75,0] | 0,91 [0,85–0,99] | 0,2 [0,0–1,0] | 3 de 14 | 26,2 s [0,0–196,0] | 180 s [0–461] | 67 [44–91] |
+| EDF | base | 52,6 [14,5–98,6] | 38,6 [10,5–93,8] | 43,4 [12,3–96,5] | 38,6 [10,5–93,8] | 23,8 [0,0–75,0] | 0,89 [0,73–1,00] | 0,1 [0,0–1,0] | 1 de 7 | 25,4 s [0,0–95,6] | 107 s [0–244] | 90 [63–132] |
+| Residency-aware VLT | base | 44,7 [12,6–98,6] | 33,0 [6,7–88,9] | 37,4 [8,4–94,8] | 32,9 [6,7–88,9] | 22,9 [0,0–75,0] | 0,89 [0,70–0,99] | 0,1 [0,0–1,0] | 1 de 7 | 38,0 s [0,0–144,0] | 78 s [2–167] | 105 [77–155] |
+| Idle eviction 10 s + reserva k = 0 | modificada (retirada) | 65,2 [32,6–99,3] | 53,1 [24,2–93,7] | 59,1 [29,8–97,5] | 53,0 [24,1–93,7] | 15,6 [0,0–75,0] | 0,55 [0,13–1,00] | 3,2 [0,0–10,0] | 8 de 14 | 27,9 s [0,0–75,3] | 185 s [0–434] | 50 [21–124] |
+| Idle eviction 10 s + reserva k = 2 | modificada (retirada) | 65,4 [34,5–99,7] | 52,8 [26,6–94,3] | 58,6 [29,9–98,0] | 52,7 [26,6–94,3] | 18,3 [0,0–75,0] | 0,62 [0,17–0,99] | 2,3 [0,0–9,0] | 6 de 14 | 25,4 s [0,0–92,7] | 180 s [0–412] | 51 [19–124] |
+| Throughput swap + Best-fit victims | modificada | 67,5 [28,3–99,6] | 60,0 [14,7–97,4] | 62,5 [18,6–98,4] | 59,5 [14,7–97,4] | 19,2 [0,0–75,0] | 0,91 [0,87–0,99] | 0,1 [0,0–1,0] | 1 de 7 | 28,3 s [0,0–181,6] | 204 s [0–452] | 64 [51–81] |
+| Residency-aware VLT + Best-fit victims | modificada | 47,6 [14,6–98,4] | 37,5 [8,1–91,4] | 40,9 [9,8–94,4] | 37,4 [8,1–91,4] | 28,2 [0,0–75,0] | 0,89 [0,64–0,99] | 0,3 [0,0–2,0] | 2 de 14 | 33,1 s [0,0–114,7] | 88 s [0–196] | 78 [55–125] |
+<!-- /tabela -->
 
 ¹ Em jobs à parte (sem par no mesmo job com as linhas de base). ² Com a retenção da memória da troca e o vazamento
 corrigido.
@@ -518,8 +709,11 @@ corrigido.
    10 s*.
 4. **Sem o 32B, a escolha volta a ser a de sempre, total contra justiça:** *Idle eviction 10 s* com o maior total
    (85,8%) e o pior modelo mais baixo (33,5%); EDF com o melhor pior modelo (59,5%) e 11 pontos a menos no total;
-   *Starvation-aware Throughput swap v3* no meio (81,3% e 47,3%).
-5. **Políticas por prazo:** medir o prazo pelo tempo de troca corrigiu o alvo; descontar o tempo de troca na folga
+   *Starvation-aware Throughput swap v3* no meio (81,3% e 49,9%).
+5. **Justiça:** sem o 32B, todas ficam com Jain ≥ 0,92 e as políticas por prazo chegam a 0,98–0,99; com o 32B, a
+   mais justa fica em 0,84–0,86 (*Throughput swap*, EDF e *Residency-aware VLT*) e as modificações que protegem os
+   grandes baixam a justiça (reserva 0,55, *Starvation-aware Throughput swap v3* 0,72).
+6. **Políticas por prazo:** medir o prazo pelo tempo de troca corrigiu o alvo; descontar o tempo de troca na folga
    (*EDF with swap-time slack*) é a adaptação que mais ajuda com o 32B, mas elas continuam trocando demais.
 
 > **Nota do apresentador:** fechar com o que mudou desde a primeira versão: o teste sem o 32B mostrou que o problema
@@ -573,7 +767,9 @@ corrigido.
 - Análise: `/mnt/scratch/scheduler/opt-env/bin/python polyaxon/f14_analysis.py <destino> <validador>.csv ...` para
   cada campanha (destinos `reports/data/F14/apresentacao/r12`, `reports/data/F14/n32/analise`,
   `reports/data/F14/apresentacao/d76_parcial`); tabelas desta apresentação:
-  `polyaxon/f14_apresentacao_tabelas.py reports/data/F14/apresentacao/tabelas.md`.
+  `polyaxon/f14_apresentacao_tabelas.py reports/data/F14/apresentacao/tabelas.md "<esta apresentação>.md"` (preenche
+  as tabelas entre os marcadores `<!-- tabela:... -->`; média [mín–máx] sobre as execuções, justiça de Jain e memória ×
+  tempo por classe).
 - Diagnóstico da reserva parada: `polyaxon/f14_diag_stall.py`; ocupação da GPU por política:
   `polyaxon/f14_diag_ocupacao.py`.
 - Decisões D62–D80 em `reports/registro/decisoes.md`; referências R1 (Prism), R5 (MuxServe), R11 (DeltaZip),
