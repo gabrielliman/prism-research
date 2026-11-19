@@ -72,11 +72,13 @@ A14.8 Starvation-aware Throughput swap (D76, throughput/value only; needs `PRISM
 v2 (D78): while the forced swap is not possible the starving model holds the GPU as the head (placed first,
 no new ordinary swaps there); forced-swap victims need only `PRISM_MIN_RESIDENCY` (10 s). Tests:
 `tests/policy/test_sizeaware.py` `StarvationAwareSwap`.
-`PRISM_SWAP_HOLD_SHORTFALL=1` (D80 item 3, throughput/value with the D69 swap hold; arm `A14.8_S5_SF`): a swap target
+`PRISM_SWAP_HOLD_SHORTFALL=1` (D80 item 3, throughput/value with the D69 swap hold; never run, its arm was dropped in D81): a swap target
 that does not fit yet holds only its need minus the weights of its own victims still DEACTIVATING, so other models may
 use the memory beyond what it will need while the victims finish their batch (decision-log note `hold` gains `held_gb`,
 `victims_leaving_gb`). Tests: `HoldShortfall`. Idle eviction 10 s is the unmodified baseline (D80): no adaptation is
-built on it; A14.5 (`PRISM_RESERVE`) stays in the code only to reproduce F14 runs.
+built on it; A14.5 (`PRISM_RESERVE`) stays in the code only to reproduce F14 runs. D81 item 6: A14.6
+(`PRISM_VICTIM_BESTFIT`, Best-fit victims) and A14.8 (`PRISM_SWAP_AGING=hrrn`, Starvation-aware Throughput swap) are
+stopped too (kept only to reproduce F14); A14.3 (EDF with swap-time slack) is kept and A14.2 is under reassessment.
 
 Cross-cutting knobs: `PRISM_ACTIVATION_HEADROOM_GB` (default 0; extra GB beyond the weights needed to activate,
 which avoids the ovl_mix freeze), `PRISM_ACTIVATION_ACCOUNTING` (default 1 = R2.1; 0 = Prism as published),

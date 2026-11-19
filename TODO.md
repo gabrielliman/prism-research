@@ -121,7 +121,7 @@ Leia `PLANO_AGENTE.md` antes de começar. Regras principais:
 - [ ] F14.9 Confirmação, 5 rep., do que passar
 - [ ] F14.10 Relatório F14; [HUMANO] ordem das fases seguintes
 - [x] F14.11 Reserva planejada A14.7 sobre a Idle eviction 10 s: implementada (commit `60c187e`), smoke `c95598d0` 6/6 VALIDA (parada sem saída 0–4% no 14B/32B contra ~80% da A14.5) — **descartada na D80** (a Idle eviction 10 s é a linha de base e não recebe adaptações); código revertido, ficam R19/R20, `f14_diag_stall.py` e os dados do smoke
-  - herdado pela A14.8: reter só o que falta (`PRISM_SWAP_HOLD_SHORTFALL`, D80 item 3): implementado + testes (`HoldShortfall`); [ ] smoke e campanha pareada do braço `A14.8_S5_SF` contra `A14.8_S5` depois do resultado da campanha da D76 (cluster pausado)
+  - herdado pela A14.8: reter só o que falta (`PRISM_SWAP_HOLD_SHORTFALL`, D80 item 3): implementado + testes (`HoldShortfall`); ~~smoke e campanha pareada do braço `A14.8_S5_SF`~~ — **cancelado na D81** (A14.8 parada; braço retirado, nunca rodou)
   - depois: outros critérios de quem conta como faminto (hoje espera ≥ S × Ĉ_rot na A14.8), pedido do Gabriel em 2026-11-18
 - [ ] F14.12 Revisão da F14 (D75, 2026-11-18)
   - [x] P18 (Swap hold da Throughput swap vazava) corrigido + testes; errata no relatório e na apresentação da F14
@@ -129,7 +129,13 @@ Leia `PLANO_AGENTE.md` antes de começar. Regras principais:
   - [x] desenho da A14.8 aprovado (D76; Starvation-aware Throughput swap: HRRN + limite de fome S)
   - [x] A14.8 implementada + testes (D76)
   - [x] smoke `f14_d75_smoke_suite.tsv` (job `0ea0a529`, 4/4 VALIDA; P18 sem vazamento, S6 = 2 × Ĉ_rot por modelo; A14.8 só disparou com σ = 16,5: residência mínima de 20 s das vítimas, ver `reports/data/F14/d75smoke/smoke_check.txt`)
-  - [ ] campanha aprovada (D76): 7 braços × 8 cargas, 1 rep., S6 `k_R`=2; depois relatório
+  - [x] campanha aprovada (D76): 7 braços × 8 cargas, 1 rep., S6 `k_R`=2 — **cortada na D81** com g09, g21, real, g09b completas e unif com 5 de 7 braços (todas VALIDA); análise em `reports/data/F14/apresentacao/d76_parcial`, desaceleração na apresentação de 2026-11-19
+- [ ] F14.13 Desaceleração por modelo como métrica-alvo e política guiada por ela (D81)
+  - [x] ler as fontes primárias e registrar (R22 Themis, R23 Duru, R24 Eyerman e Eeckhout CAL 2013); [ ] ler Eyerman e Eeckhout 2008 e Luo et al. 2001 quando houver o texto
+  - [x] poda (D81 item 6): fica A14.3; A14.2 em reavaliação; A14.6 e A14.8 paradas; braço `A14.8_S5_SF` retirado
+  - [ ] desaceleração nos resultados com modelos de tamanho igual (F6.0, F6.15, F6.16; F5 se houver base) e comparação de rankings com a visão por SLO
+  - [ ] [HUMANO] nota de desenho da política guiada pela desaceleração + base nova (braços, cargas, repetições); só rodar depois do OK
+  - [ ] implementação + testes; smoke; base nova; relatório (oferecer)
 
 ## F12 — Redução do custo da troca (A13) · gate [HUMANO] · depois da F14 (ordem revista no gate da F14)
 - [ ] F12.1 Decomposição do custo da troca nos dados da F6.15 e da F14 (`swap_cost.py`), por política e tamanho; ordem de ataque

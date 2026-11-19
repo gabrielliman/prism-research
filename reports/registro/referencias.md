@@ -31,6 +31,9 @@ PDFs: `referencias/pdf/` (R no nome do arquivo; não versionados, `referencias/f
 | R19 | Kubernetes, Pod Priority and Preemption (documentação) | A14.7 (D74 item 4; descartada na D80); D80 item 3: reter só o que falta na A14.8 (os outros continuam sendo escalonados enquanto as vítimas saem) |
 | R20 | Borg (EuroSys'15) | A14.7 (descartada na D80): viabilidade conta os residentes despejáveis; menor perda; vítimas terminam o que executam |
 | R21 | HRRN — Highest Response Ratio Next (Brinch Hansen, SOSP 1971; Ruschitzka 1977) | D75 item 5: envelhecimento da Throughput swap pela razão espera / custo próprio (proposta A14.8) |
+| R22 | Themis (NSDI'20) | D81 itens 2–3: pior desaceleração (ρ máximo) como critério de justiça; prioridade a quem tem maior ρ estimado no momento |
+| R23 | Duru — fair resource sharing in agentic LLM serving (arXiv 2611.23558) | D81 itens 2–3: desaceleração contra execução sozinha em serving de LLM; ordenar a fila pela desaceleração estimada ao vivo |
+| R24 | Eyerman e Eeckhout, "Restating the Case for Weighted-IPC Metrics" (IEEE CAL 2013) | D81 item 2: ANTT = média das desacelerações contra a execução isolada = 1/Hmean das acelerações (Luo et al. 2001); usar ANTT com uma métrica de vazão |
 
 ## R1 — Prism: Unleashing GPU Sharing for Cost-Efficient Multi-LLM Serving
 
@@ -424,3 +427,58 @@ análise formal em M. Ruschitzka, relatório técnico da Rutgers, 1977.
   trazê-lo (`espera / Ĉ_rot(m)`), e o valor da troca crescendo com ela. Diferença declarada: no HRRN o "serviço" é o tempo
   de execução do trabalho; aqui é o tempo de troca do modelo, e a razão multiplica a demanda em vez de ordenar sozinha.
 - Leitura pendente: o artigo original (cópia digitalizada no aminer.org) antes de citar a fórmula como dele.
+
+## R22 — Themis: Fair and Efficient GPU Cluster Scheduling
+
+Mahajan, Balasubramanian, Singhvi, Venkataraman, Akella, Phanishayee e Chawla, NSDI 2020.
+<https://www.usenix.org/conference/nsdi20/presentation/mahajan>
+
+- **Verificado (PDF, §3.2, §3.3, §4.3.1, §6.1):** §3.2 define a *finish-time fairness* "ρ = T_sh / T_id", com T_sh o
+  término no cluster compartilhado ("encompasses the slowdown due to the placement and any queuing delays") e T_id o
+  término "in its own independent and exclusive 1/N share of the cluster"; o incentivo a compartilhar vale se ρ ≤ 1.
+  §3.3 (Pseudocódigo 1 e "Round-by-Round Filtering"): a cada rodada, os leilões ficam restritos à fração 1 − f dos apps
+  "with the greatest values of current estimate of their finish-time fair metric ρ", isto é, aos que correm risco de
+  perder o incentivo; a alocação dentro da rodada maximiza o produto dos 1/ρ (justiça proporcional). §4.3.1 (Eq. 1): ρ é
+  estimado ao vivo, T_sh = tempo já decorrido (inclui fila e fome) + iterações restantes × tempo por iteração com a
+  alocação. §6.1: avalia-se a distribuição de ρ e "the maximum value across apps"; mais baixo é melhor.
+- **Por que foi adicionada:** D81: a pior desaceleração por modelo entra ao lado da ANTT na métrica-alvo (item 2), e a
+  política nova dá a GPU ao modelo com maior desaceleração estimada no momento (item 3), como o filtro da Themis.
+  **Diferença declarada:** na Themis o denominador é o término numa fatia exclusiva 1/N do cluster; aqui é o modelo
+  sozinho numa GPU inteira (bases dedicadas), então os nossos valores são bem maiores que 1 e não há o limiar ρ ≤ 1.
+
+## R23 — Towards Fair Resource Sharing in Agentic LLM Serving (Duru)
+
+Lee, Xia, Hong, Hu, Pandey, Zhao, Nayak e Talati, arXiv 2611.23558 (cs.OS, 17/11/2026). <https://arxiv.org/abs/2611.23558>
+
+- **Verificado (HTML, §3, §5.1, §5.3–5.5; últimos ~30% do texto não lidos):** Def. 3.1 (Eq. 1): desaceleração da sessão
+  S_i = (T_i^shared + T_i^queue) / T_i^alone ≥ 1. Def. 3.3: desaceleração normalizada U_j = (1/T_j^alone) ∫ ρ_j(t) dt
+  sobre o intervalo da sessão, com ρ_j a fatia de direito sob *processor sharing* ideal; U = 1 é a fatia justa.
+  T^alone é estimado por medições offline de prefill e decode isolados (decode interpolado pelo tamanho do cache KV;
+  erro < ~4,2%). §5.1 (Eq. 6): objetivo minimizar o p99 de U sob restrição de vazão. §5.3–5.4 (Alg. 1): roteador e
+  runtime consideram os candidatos em ordem decrescente da desaceleração estimada ao vivo Ū_a (chegadas novas com
+  estimativa de 5 iterações à frente); quem não cabe é pulado e outro preenche (*backfill*). §5.5: admissão forçada de
+  quem não cabe se Ū_a ≥ α (α = 1).
+- **Por que foi adicionada:** D81: trabalho de serving de LLM que mede a justiça pela desaceleração contra a execução
+  sozinha (item 2) e escalona pela desaceleração estimada ao vivo, maior primeiro (item 3). Diferença declarada: o Duru
+  escalona requisições/agentes dentro de uma instância; aqui a decisão é qual modelo fica na GPU, com custo de troca.
+
+## R24 — Restating the Case for Weighted-IPC Metrics to Evaluate Multiprogram Workload Performance
+
+Eyerman e Eeckhout, IEEE Computer Architecture Letters, 2013. <https://users.elis.ugent.be/~leeckhou/papers/cal13.pdf>
+
+- **Verificado (PDF, texto inteiro):** §1: "Luo et al. [3] proposed the harmonic mean of the speedups [...] Because the
+  harmonic mean tends to be lower when there is much variance, it incorporates a notion of fairness." §2: as métricas
+  ponderadas dividem o desempenho de cada programa no experimento multiprograma pelo desempenho dele isolado; "The
+  harmonic mean of weighted IPCs is the reciprocal of the average normalized turnaround time (ANTT), i.e., the average
+  slowdown of each program in the multiprogram workload versus isolated execution" (e STP, a soma, mede vazão; as duas
+  vêm do artigo [2] dos autores). O isolado deve cobrir o mesmo trabalho executado no experimento. §3 (Tabela 1): STP e
+  ANTT medem aspectos diferentes (máquina com mais vazão pode ter ANTT pior); §7: usar STP e ANTT, e uma métrica de
+  justiça específica quando necessário.
+- **Por que foi adicionada:** D81 item 2: ANTT (média das desacelerações por modelo) e Hmean das acelerações = 1/ANTT.
+  Aqui "desempenho" é o tempo de resposta médio das mesmas requisições do modelo sozinho (`servico_medio_s`), o que
+  segue a regra do "mesmo trabalho".
+- **Leitura pendente (textos não encontrados abertos):** [2] S. Eyerman e L. Eeckhout, "System-level performance
+  metrics for multiprogram workloads", IEEE Micro 28(3):42–53, 2008 (DOI 10.1109/MM.2008.44), e [3] K. Luo,
+  J. Gummaraju e M. Franklin, "Balancing throughput and fairness in SMT processors", ISPASS 2001, pp. 164–171. Só são
+  citados aqui pelo que a R24 diz deles; ganham entrada própria quando o texto for lido.
+

@@ -43,10 +43,10 @@ for k in 1 2 4; do
   ENV[A14.2_S6k$k]="PRISM_EVICTION=lvf PRISM_LVF_COST_AWARE=1 PRISM_LVF_SIZE_AWARE=1 $NOHR $A1 $S6 $CROT"
 done
 # D76: A14.8 starvation-aware Throughput swap (HRRN aging + starvation bound S × Ĉ_rot(m)), S ∈ {5, 10}
+# D81 item 6: A14.8 and A14.6 (the *_BF arms) are stopped; their arms stay only to reproduce F14. The never-run arm
+# A14.8_S*_SF (D80 item 3, PRISM_SWAP_HOLD_SHORTFALL) was dropped; the flag stays in the code, default off.
 for S in 5 10; do
   ENV[A14.8_S$S]="PRISM_EVICTION=throughput $NOHR $A1 PRISM_SWAP_AGING=hrrn PRISM_SWAP_STARVE_S=$S $CROT"
-  # D80 item 3: the same, the swap target holds only its shortfall while its victims leave
-  ENV[A14.8_S${S}_SF]="${ENV[A14.8_S$S]} PRISM_SWAP_HOLD_SHORTFALL=1"
 done
 read -r -a ARMS <<<"${F14_ARMS:-A0.2_A1 A0.4 A9.2 A2.1 A0.2_A1_R0 A0.2_A1_R2 A0.4_BF A9.2_BF}"
 # workload -> step and rate

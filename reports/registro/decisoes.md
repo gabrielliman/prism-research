@@ -1274,3 +1274,40 @@ sobrecarga — e mudar o comportamento dela tira essa comparação.
 5. Numeração: D75–D79, A14.8, R21 e F14.12 são da sessão da revisão (ramos `worktree-f14-english-names` e
    `worktree-f14-no32b`, incorporados aqui por merge); esta decisão é a D80.
 6. Cluster pausado para esta linha até sair o resultado da campanha da D76 (Gabriel, 2026-11-18/19).
+
+## D81 — Campanha da D76 cortada; desaceleração por modelo como métrica-alvo; política guiada pela desaceleração (desenho antes); poda das adaptações da F14 (2026-11-19, Gabriel)
+
+Contexto: com a desaceleração por modelo (apresentação de 2026-11-19), nenhuma adaptação da F14 ganha em geral; o
+problema se concentra no 32B; forçar justiça para o modelo grande custa muitos outros, e contar o custo real da troca
+(A14.3) foi a única melhora consistente com o 32B nos três primeiros cenários da campanha da D76.
+
+1. **Campanha da D76 cortada.** O job `f14d76-unif-r1` (`a7472e9d`) já estava parado (13:13 UTC, durante o 6.º braço) e
+   o driver (PID 2582950, worktree `f14-no32b`) já tinha saído quando esta sessão começou; nada mais desta campanha roda.
+   Usados: `f14d76-{g09,g21,real}-r1` (já analisados), `f14d76-g09b-r1` (`6612b527`, 7/7 VALIDA, pod conferido) e
+   `f14d76-unif-r1` (5 braços completos VALIDA: A0.2+A1, A0.4, A9.2 S6k2, A14.2 S6k2, A14.8 v3; o A0.4 terminou a carga e
+   foi cortado só no encerramento, sem `health_after.log`; A2.1 S6k2 e A14.3 S6k2 não rodaram). `f14_analysis.py` passa a
+   tirar a média só das cargas em que todos os braços rodaram (o uniforme fica de fora da média e aparece sozinho).
+   Resultado novo: em grandes populares com rajadas a *EDF with swap-time slack* **piora** a EDF (ANTT 22,3× contra
+   18,2×; pior modelo 60×, um 3B); a *Throughput swap* é a melhor (14,5×). No uniforme, todas as políticas que trocam
+   ficam em 15–16× e a *Idle eviction 10 s* em 19,6× (32B a 68×). A conclusão 5 da apresentação foi corrigida.
+2. **Métrica-alvo: desaceleração por modelo contra a execução sozinha.** desaceleração_m = tempo de resposta médio
+   (chegada → último token) das requisições do modelo m na execução compartilhada ÷ o das mesmas requisições com m
+   sozinho numa GPU (`latencia_ded.json`, `servico_medio_s`, mesmo cenário); requisição não atendida conta até o fim da
+   execução (limite inferior). Por execução: **ANTT** = média das desacelerações (R24; menor é melhor), **Hmean** das
+   acelerações = 1/ANTT (Luo et al. 2001 via R24) e **pior modelo** (maior desaceleração e qual; ρ máximo da Themis, R22).
+   Trabalho de serving de LLM com a mesma métrica: Duru (R23). Os textos de Eyerman e Eeckhout 2008 e de Luo et al. 2001
+   não foram encontrados abertos; ficam citados pelo que a R24 diz deles (leitura pendente). As tabelas no padrão D56
+   (SLO) continuam geradas pelos scripts de análise; a decisão sobre elas fica para o relatório.
+3. **Política nova que otimiza a desaceleração diretamente:** dar a GPU ao modelo com a maior desaceleração estimada no
+   momento, descontando o custo da troca (Themis R22: minimizar o pior ρ, prioridade a quem tem o maior ρ corrente;
+   Duru R23: ordem pela desaceleração estimada ao vivo). Bases candidatas: *EDF with swap-time slack* (A14.3) ou
+   *Throughput swap* com o envelhecimento trocado pela desaceleração estimada. **Nota de desenho antes; implementar só
+   depois do OK do Gabriel.** Também: calcular a desaceleração nos resultados com modelos de tamanho igual (F6.0, F6.15,
+   F6.16; F5 se houver base dedicada) para ver como as conclusões anteriores ficam com ela.
+4. **Redução do custo da troca (F12): depois**, fora do foco agora.
+5. **Sem tratamento especial nem limites para o 32B** (rejeitado).
+6. **Poda.** Fica a *EDF with swap-time slack* (A14.3); a *Size-aware residency-aware VLT* (A14.2) será reavaliada;
+   **param** a *Best-fit victims* (A14.6) e a *Starvation-aware Throughput swap* (A14.8, sem corrigir a cascata de trocas
+   forçadas do 32B). O braço `A14.8_S5_SF` (D80 item 3, nunca rodado) saiu de `f14_suites.sh`; `PRISM_SWAP_HOLD_SHORTFALL`,
+   `PRISM_VICTIM_BESTFIT` e `PRISM_SWAP_AGING=hrrn` ficam no código (padrão desligado) só para reproduzir a F14. Daqui em
+   diante, rodar só o necessário para avaliar o que ficou e a política nova, não campanhas completas.
