@@ -48,6 +48,14 @@ and the `--policy` choices are in `multi_model_server_args.py` (around line 908,
 | `lvf` (A9.1, F6a) | SuperInfer's Largest Virtual-lag First between models; an active model scores −(time active), so its victims are the longest active, busy or not (`lvf_select`) | `PRISM_LVF_ALPHA` (3), `PRISM_LVF_BETA_F` (0.5), `PRISM_LVF_BETA_B` (0), `PRISM_LVF_BUDGET` (1), `PRISM_SWAP_PREEMPT` |
 | `lvf` + `PRISM_LVF_COST_AWARE=1` (A9.2, F6, 2026-11-09) | Residency-aware lag: the same request lag for active and inactive models plus the measured swap time Ĉ_rot (`reports/registro/c_rot.json`, with/without preemption); rotates m in only if its lag when it could start, G_m, beats the lag its victims' requests take if they leave, K_v (with preemption their running requests restart: α·Ĉ_rot), victims cheapest per GB first (`_lvf_cost_aware`, tests `tests/policy/test_lvf_cost_aware.py`) | `PRISM_LVF_MARGIN` (0), `PRISM_CROT_FILE`, the `lvf` knobs; missing table = error |
 
+A14.9 Max-slowdown swap (D82, `PRISM_EVICTION=slowdown`, `policy/deadline.py` `slowdown_select`; needs
+`PRISM_CROT_FILE` and `reports/registro/tpot_sozinho.json` = TPOT alone per model path, `polyaxon/tpot_alone_table.py`):
+per-model live slowdown estimate (finished requests in the last `PRISM_SLOWDOWN_WINDOW_S` = 120 s, running and
+waiting ones; time alone = prefill estimate + mean declared output length × TPOT alone); the inactive model with the
+highest slowdown including its own swap time enters first; it evicts only victims whose slowdown after their own swap
+stays below its own (idle ones first). No SLO is used. The controller now passes `model_path` in each model's weights
+info. Tests: `tests/policy/test_slowdown.py`.
+
 Structural constraints A1 (F4, `policy/structural.py`; apply to every strategy, all off by default; D34):
 `PRISM_KV_RESERVE_REQS` (A1.1 `b`: activate only with KV for `b` mean-size requests **plus kvcached's 5% floor**,
 `PRISM_KV_FLOOR_FRAC`), `PRISM_DEADLOCK_S` (A1.2 `Δ_imp`: no token served for that long while an active model has
