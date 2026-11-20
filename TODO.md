@@ -139,7 +139,9 @@ Leia `PLANO_AGENTE.md` antes de começar. Regras principais:
   - [x] A14.9 implementada + testes (`tests/policy/test_slowdown.py`); estimativa do tempo sozinho conferida offline (razão mediana 0,85)
   - [x] smoke `f14_a149_smoke_suite.tsv` (job `517057cc`): 2/2 VALIDA; 63 trocas, regra s_out < s_in respeitada em todas; nenhuma requisição cortada
   - [x] limites de aceitação: não fixados antes; decisão depois das execuções (D83)
-  - [ ] base nova (`F14_TAG=D82`, `PRISM_OVL_DRAIN=3600`); relatório (oferecer)
+  - [x] base nova (`F14_TAG=D82`, `PRISM_OVL_DRAIN=3600`): 12/12 jobs, 72/72 níveis VALIDA (2026-11-19 18:49 a 2026-11-20 13:03 UTC); resumo `reports/data/F14/d82/resumo_d82.md`
+  - [ ] [HUMANO] reservas de troca presas nas políticas por prazo (orçamento de 1 troca; `polyaxon/d82_reservas_presas.py`): investigar/corrigir?
+  - [ ] relatório da base D82 (oferecer)
 
 ## F12 — Redução do custo da troca (A13) · gate [HUMANO] · depois da F14 (ordem revista no gate da F14)
 - [ ] F12.1 Decomposição do custo da troca nos dados da F6.15 e da F14 (`swap_cost.py`), por política e tamanho; ordem de ataque
