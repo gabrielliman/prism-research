@@ -1,17 +1,17 @@
-# F14 — Resumo (f14d82-c1n10-r1, f14d82-c1n10-r2, f14d82-g09-r1, f14d82-g09b-r1, f14d82-g21-r1, f14d82-t1-r1, f14d82-t1-r2)
+# F14 — Resumo (f14d82-c1n10-r1, f14d82-c1n10-r2, f14d82-g09-r1, f14d82-g09b-r1, f14d82-g21-r1, f14d82-real-r1, f14d82-t1-r1, f14d82-t1-r2)
 
 Gerado por `polyaxon/f14_analysis.py`. Uma repetição: sem intervalo de confiança (triagem, D70). Atendimento em % de todas as requisições enviadas; TTFT em s das atendidas.
 
-## Média das 3 cargas H com todos os braços
+## Média das 4 cargas H com todos os braços
 
 | braço | TTFT<1s | <2s | <5s | TPOT 2×P95 | TPOT 5×P95 | comb 1s+5×P95 | TPOT 100ms | S3 kA5 | S6 kR1 | S6 kR2 | pior classe S3 | pior modelo S3 (≥20) | pior modelo S3 (todos) | TTFT p50 | TTFT p90 | desativações |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| A0.2+A1 (Idle eviction 10 s) | 39.7 | 44.1 | 50.1 | 64.4 | 97.4 | 39.6 | 76.1 | 56.5 | 57.1 | 59.7 | 0.0 | 0.0 | 0.0 | 4.6 | 361.3 | 74.7 |
-| A0.4 (Throughput swap) | 17.9 | 19.0 | 21.2 | 55.7 | 91.4 | 17.8 | 68.2 | 23.8 | 23.0 | 28.8 | 6.9 | 6.9 | 4.4 | 72.5 | 155.2 | 85.3 |
-| A2.1 (EDF) S6 kR=2 | 19.9 | 20.9 | 23.0 | 60.5 | 88.6 | 19.4 | 74.9 | 24.5 | 24.2 | 29.5 | 11.3 | 7.9 | 7.4 | 106.7 | 264.0 | 79.3 |
-| A14.3 (EDF with swap-time slack) S6 kR=2 | 15.5 | 16.3 | 18.5 | 56.0 | 91.5 | 15.0 | 63.9 | 21.2 | 20.3 | 27.1 | 9.3 | 9.3 | 8.8 | 47.2 | 169.6 | 85.3 |
-| A9.2 (Residency-aware VLT) S6 kR=2 | 15.1 | 16.1 | 18.5 | 53.0 | 90.3 | 14.6 | 74.7 | 20.6 | 20.7 | 25.1 | 10.5 | 8.2 | 6.0 | 80.6 | 152.9 | 81.3 |
-| A14.9 (Max-slowdown swap) | 17.7 | 18.6 | 21.0 | 55.5 | 90.1 | 17.5 | 73.6 | 21.7 | 22.2 | 26.8 | 2.5 | 2.5 | 2.0 | 62.6 | 151.5 | 104.0 |
+| A0.2+A1 (Idle eviction 10 s) | 52.3 | 56.1 | 61.3 | 67.2 | 97.9 | 52.2 | 79.8 | 66.0 | 66.7 | 68.7 | 0.0 | 0.0 | 0.0 | 3.5 | 271.2 | 77.8 |
+| A0.4 (Throughput swap) | 28.0 | 29.6 | 32.6 | 55.8 | 93.2 | 27.8 | 71.9 | 35.2 | 34.5 | 40.2 | 10.3 | 10.3 | 3.3 | 54.5 | 126.1 | 79.8 |
+| A2.1 (EDF) S6 kR=2 | 18.2 | 19.2 | 21.4 | 57.6 | 90.7 | 17.8 | 74.4 | 24.5 | 23.2 | 34.0 | 13.8 | 11.2 | 5.5 | 84.5 | 208.9 | 78.0 |
+| A14.3 (EDF with swap-time slack) S6 kR=2 | 16.5 | 17.5 | 20.9 | 54.3 | 93.3 | 16.1 | 66.3 | 27.0 | 24.7 | 37.1 | 13.5 | 18.1 | 6.6 | 38.4 | 135.3 | 83.2 |
+| A9.2 (Residency-aware VLT) S6 kR=2 | 14.1 | 15.0 | 17.2 | 53.7 | 92.0 | 13.7 | 75.7 | 19.4 | 19.3 | 23.7 | 10.9 | 9.2 | 4.5 | 69.4 | 128.2 | 81.8 |
+| A14.9 (Max-slowdown swap) | 21.4 | 22.7 | 25.9 | 58.0 | 91.9 | 21.3 | 76.4 | 28.6 | 28.2 | 35.6 | 7.0 | 10.9 | 1.5 | 49.7 | 123.4 | 97.0 |
 
 ## H-unif
 
@@ -54,6 +54,12 @@ Gerado por `polyaxon/f14_analysis.py`. Uma repetição: sem intervalo de confian
 
 | braço | TTFT<1s | <2s | <5s | TPOT 2×P95 | TPOT 5×P95 | comb 1s+5×P95 | TPOT 100ms | S3 kA5 | S6 kR1 | S6 kR2 | pior classe S3 | pior modelo S3 (≥20) | pior modelo S3 (todos) | TTFT p50 | TTFT p90 | desativações |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A0.2+A1 (Idle eviction 10 s) | 90.3 | 92.1 | 94.8 | 75.6 | 99.4 | 90.2 | 91.2 | 94.3 | 95.4 | 95.7 | 0.0 | 0.0 | 0.0 | 0.2 | 1.0 | 87.0 |
+| A0.4 (Throughput swap) | 58.1 | 61.2 | 66.8 | 56.2 | 98.5 | 57.9 | 82.9 | 69.5 | 69.0 | 74.5 | 20.4 | 20.4 | 0.0 | 0.4 | 38.6 | 63.0 |
+| A2.1 (EDF) S6 kR=2 | 13.1 | 14.2 | 16.7 | 49.1 | 96.9 | 13.1 | 73.1 | 24.7 | 20.2 | 47.5 | 21.1 | 21.1 | 0.0 | 17.9 | 43.5 | 74.0 |
+| A14.3 (EDF with swap-time slack) S6 kR=2 | 19.5 | 21.1 | 28.2 | 49.3 | 98.7 | 19.5 | 73.6 | 44.4 | 38.1 | 67.2 | 26.0 | 44.3 | 0.0 | 12.2 | 32.3 | 77.0 |
+| A9.2 (Residency-aware VLT) S6 kR=2 | 11.2 | 11.9 | 13.3 | 55.8 | 96.9 | 11.2 | 78.8 | 16.0 | 15.0 | 19.8 | 12.2 | 12.2 | 0.0 | 36.0 | 54.0 | 83.0 |
+| A14.9 (Max-slowdown swap) | 32.5 | 34.9 | 40.5 | 65.5 | 97.1 | 32.5 | 84.7 | 49.3 | 46.3 | 62.2 | 20.5 | 36.1 | 0.0 | 10.9 | 39.3 | 76.0 |
 
 ## H-G-0,9 rajadas
 
@@ -93,24 +99,24 @@ Gerado por `polyaxon/f14_analysis.py`. Uma repetição: sem intervalo de confian
 | A9.2 (Residency-aware VLT) S6 kR=2 | 53.6 | 54.7 | 57.8 | 69.1 | 99.5 | 53.2 | 99.4 | 59.7 | 59.3 | 64.5 | 59.7 | 31.6 | 31.6 | 0.3 | 50.8 | 63.5 |
 | A14.9 (Max-slowdown swap) | 54.9 | 56.4 | 59.6 | 69.4 | 98.5 | 54.1 | 96.7 | 61.3 | 61.0 | 67.9 | 61.3 | 36.4 | 36.4 | 0.2 | 52.9 | 74.0 |
 
-## Por classe de tamanho, média das 3 cargas H com todos os braços (S3 kA=5 TTFT; fração de GB·s contra fração de requisições)
+## Por classe de tamanho, média das 4 cargas H com todos os braços (S3 kA=5 TTFT; fração de GB·s contra fração de requisições)
 
 | braço | 1-3B S3 | 1-3B GB·s/req | 4-8B S3 | 4-8B GB·s/req | 9-30B S3 | 9-30B GB·s/req | 31-70B S3 | 31-70B GB·s/req |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| A0.2+A1 (Idle eviction 10 s) | 33.8 | 0.76 | 46.4 | 0.91 | 0.0 | 0.16 | 97.8 | 2.05 |
-| A0.4 (Throughput swap) | 35.7 | 0.88 | 30.7 | 0.92 | 13.6 | 0.95 | 10.6 | 1.48 |
+| A0.2+A1 (Idle eviction 10 s) | 39.0 | 1.52 | 59.8 | 1.80 | 25.0 | 0.26 | 73.4 | 1.86 |
+| A0.4 (Throughput swap) | 38.8 | 2.27 | 44.4 | 1.59 | 28.0 | 0.81 | 13.0 | 2.08 |
 | A9.2 (Residency-aware VLT) | — | — | — | — | — | — | — | — |
 | A2.1 (EDF) | — | — | — | — | — | — | — | — |
 | A0.2+A1 + A14.5 Reservation kF=0 | — | — | — | — | — | — | — | — |
 | A0.2+A1 + A14.5 Reservation kF=2 | — | — | — | — | — | — | — | — |
 | A0.4 + A14.6 Best-fit victims | — | — | — | — | — | — | — | — |
 | A9.2 + A14.6 Best-fit victims | — | — | — | — | — | — | — | — |
-| A2.1 (EDF) S6 kR=2 | 40.8 | 0.97 | 43.0 | 1.23 | 26.7 | 1.11 | 14.6 | 1.40 |
-| A14.3 (EDF with swap-time slack) S6 kR=2 | 34.8 | 0.83 | 31.4 | 0.91 | 11.5 | 0.63 | 15.1 | 1.72 |
-| A9.2 (Residency-aware VLT) S6 kR=2 | 28.7 | 0.72 | 25.5 | 0.83 | 22.3 | 1.17 | 10.5 | 1.49 |
+| A2.1 (EDF) S6 kR=2 | 36.8 | 1.78 | 43.9 | 1.47 | 25.3 | 0.93 | 23.8 | 3.19 |
+| A14.3 (EDF with swap-time slack) S6 kR=2 | 32.6 | 1.72 | 35.5 | 1.21 | 19.7 | 0.57 | 24.4 | 3.40 |
+| A9.2 (Residency-aware VLT) S6 kR=2 | 27.4 | 1.57 | 28.9 | 1.09 | 19.7 | 0.97 | 17.8 | 3.39 |
 | A14.2 (Size-aware residency-aware VLT) S6 kR=2 | — | — | — | — | — | — | — | — |
 | A14.8 v1 (Starvation-aware Throughput swap) S=5 | — | — | — | — | — | — | — | — |
 | A14.8 v2 (Starvation-aware Throughput swap) S=5 | — | — | — | — | — | — | — | — |
 | A14.8 v3 (Starvation-aware Throughput swap) S=5 | — | — | — | — | — | — | — | — |
-| A14.9 (Max-slowdown swap) | 38.3 | 0.91 | 36.2 | 1.08 | 21.5 | 0.98 | 2.5 | 1.40 |
+| A14.9 (Max-slowdown swap) | 33.8 | 1.61 | 37.1 | 1.29 | 28.9 | 0.83 | 15.2 | 3.40 |
 
