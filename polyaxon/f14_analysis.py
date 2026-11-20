@@ -59,7 +59,8 @@ MIN_REQS = 20
 ARMS = ["A0.2_A1", "A0.4", "A9.2", "A2.1", "A0.2_A1_R0", "A0.2_A1_R2", "A0.4_BF", "A9.2_BF",
         # D75-D79: deadline-based at S6 kR=2, their size adaptations, A14.8 by version (v1 D76, v2 D78, v3 D79)
         "A2.1_S6k2", "A14.3_S6k2", "A9.2_S6k2", "A14.2_S6k2", "A14.8_S5_v1", "A14.8_S5_v2", "A14.8_S5_v3",
-        "A14.9"]  # D82: Max-slowdown swap
+        "A14.9",  # D82: Max-slowdown swap
+        "A0.1_A1", "A2.1_S6k2_RA", "A14.3_S6k2_RA", "A9.2_S6k2_RA", "A14.9_RA"]  # D84
 NAMES = {"A0.2_A1": "A0.2+A1 (Idle eviction 10 s)", "A0.4": "A0.4 (Throughput swap)", "A9.2": "A9.2 (Residency-aware VLT)",
          "A2.1": "A2.1 (EDF)", "A0.2_A1_R0": "A0.2+A1 + A14.5 Reservation kF=0", "A0.2_A1_R2": "A0.2+A1 + A14.5 Reservation kF=2",
          "A0.4_BF": "A0.4 + A14.6 Best-fit victims", "A9.2_BF": "A9.2 + A14.6 Best-fit victims",
@@ -68,7 +69,10 @@ NAMES = {"A0.2_A1": "A0.2+A1 (Idle eviction 10 s)", "A0.4": "A0.4 (Throughput sw
          "A14.8_S5_v1": "A14.8 v1 (Starvation-aware Throughput swap) S=5",
          "A14.8_S5_v2": "A14.8 v2 (Starvation-aware Throughput swap) S=5",
          "A14.8_S5_v3": "A14.8 v3 (Starvation-aware Throughput swap) S=5",
-         "A14.9": "A14.9 (Max-slowdown swap)"}
+         "A14.9": "A14.9 (Max-slowdown swap)",
+         "A0.1_A1": "A0.1+A1 (Idle eviction 50 s)", "A2.1_S6k2_RA": "A2.1 (EDF) S6 kR=2 + re-arm",
+         "A14.3_S6k2_RA": "A14.3 (EDF with swap-time slack) S6 kR=2 + re-arm",
+         "A9.2_S6k2_RA": "A9.2 (Residency-aware VLT) S6 kR=2 + re-arm", "A14.9_RA": "A14.9 (Max-slowdown swap) + re-arm"}
 ORDER = ["unif", "g09", "g21", "p09", "p21", "real", "g09b", "c10", "c1n10", "t1"]
 NOT_H = {"c10", "c1n10", "t1"}  # D82: C1n10 (10 x 8B) and T1 (12 x 8B) are equal-size workloads, not H
 WNAME = {"unif": "H-unif", "g09": "H-G-0,9", "g21": "H-G-2,1", "p09": "H-P-0,9", "p21": "H-P-2,1", "real": "H-real",
@@ -81,7 +85,7 @@ SPECS = {"t1": "S1:ttft=1,tpot=1000", "t2": "S1:ttft=2,tpot=1000", "t5": "S1:ttf
 def job_workload(job):
     """(workload, rep, suffix) from the job name; workload None for jobs holding several workloads (f14n32v2/v3:
     one line per workload, the workload is taken from each level's step)."""
-    m = re.match(r"f14(?:p|r2|n32|d76|d82)-(\w+?)-r(\d+)([a-z]?)$", job)
+    m = re.match(r"f14(?:p|r2|n32|d76|d82|d84)-(\w+?)-r(\d+)([a-z]?)$", job)
     if m:
         return (m.group(1), int(m.group(2)), m.group(3))
     m = re.match(r"f14n32v\d-r(\d+)$", job)

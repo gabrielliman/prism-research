@@ -68,6 +68,12 @@ elif [ "${1:-}" = f14d82 ]; then  # F14 D82 base: 6 arms x g09 g21 g09b real C1n
     F4_RAW=/mnt/scratch/scheduler/prism-raw/F14/d82 F4_VAL=reports/data/F14/d82/validador F4_TIMEOUT=25200 \
     F4_MAX_WORKERS=0 F4_MAX_BIG=1
   log=reports/data/F14/d82/driver.log
+elif [ "${1:-}" = f14d84 ]; then  # F14 D84: 4 deadline arms + re-arm, Throughput swap, Idle eviction 50 s; one 15-model job at a time
+  mkdir -p reports/data/F14/d84/validador
+  export F4_QUEUE=polyaxon/configs/f14_camp_D84_queue.tsv F4_STATE=reports/data/F14/d84/jobs.tsv \
+    F4_RAW=/mnt/scratch/scheduler/prism-raw/F14/d84 F4_VAL=reports/data/F14/d84/validador F4_TIMEOUT=25200 \
+    F4_MAX_WORKERS=0 F4_MAX_BIG=1
+  log=reports/data/F14/d84/driver.log
 fi
 setsid nohup /mnt/scratch/scheduler/opt-env/bin/python polyaxon/f4_driver.py >> "$log" 2>&1 < /dev/null &
 echo "driver pid $! (log $log)"
