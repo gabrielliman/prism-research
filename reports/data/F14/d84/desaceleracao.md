@@ -338,12 +338,12 @@
 
 | Política | Tipo | ANTT (média das desacelerações) | Hmean (= 1/ANTT) | Pior modelo (desaceleração máx.) | TTFT p90 (s) | TTFT p99 (s) | 1–3B | 4–8B | 14B | 32B |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Idle eviction 50 s | modificada | 17,6× | 0,06 | 62,2× (8B) | 271 | 343 | — | 17,6× | — | — |
-| Throughput swap | base | 7,5× | 0,13 | 9,6× (8B) | 36 | 52 | — | 7,5× | — | — |
-| EDF + re-arm | modificada | 10,6× | 0,09 | 29,0× (8B) | 63 | 178 | — | 10,6× | — | — |
-| Residency-aware VLT + re-arm | modificada | 8,0× | 0,12 | 10,9× (8B) | 50 | 71 | — | 8,0× | — | — |
-| EDF with swap-time slack + re-arm | modificada | 8,2× | 0,12 | 13,7× (8B) | 45 | 102 | — | 8,2× | — | — |
-| Max-slowdown swap + re-arm | modificada | 8,7× | 0,12 | 11,8× (8B) | 52 | 81 | — | 8,7× | — | — |
+| Idle eviction 50 s | modificada | 17,6× | 0,06 | 61,9 [61,6–62,2]× (8B) | 272 | 343 | — | 17,6× | — | — |
+| Throughput swap | base | 7,5× | 0,13 | 10,1 [9,6–10,6]× (8B) | 38 [36–40] | 52 [52–52] | — | 7,5× | — | — |
+| EDF + re-arm | modificada | 10,0 [9,4–10,6]× | 0,10 [0,09–0,11] | 21,9 [14,8–29,0]× (8B) | 56 [48–63] | 137 [96–178] | — | 10,0 [9,4–10,6]× | — | — |
+| Residency-aware VLT + re-arm | modificada | 8,3 [8,0–8,6]× | 0,12 [0,12–0,12] | 10,6 [10,3–10,9]× (8B) | 51 [50–53] | 73 [71–76] | — | 8,3 [8,0–8,6]× | — | — |
+| EDF with swap-time slack + re-arm | modificada | 8,3 [8,2–8,4]× | 0,12 | 14,6 [13,7–15,6]× (8B) | 46 [45–48] | 101 [100–102] | — | 8,3 [8,2–8,4]× | — | — |
+| Max-slowdown swap + re-arm | modificada | 9,2 [8,7–9,7]× | 0,11 [0,10–0,12] | 12,9 [11,8–14,0]× (8B) | 56 [52–60] | 86 [81–91] | — | 9,2 [8,7–9,7]× | — | — |
 
 ## d84_t1
 
@@ -362,7 +362,7 @@
 | --- | --- | --- | --- | --- | --- |
 | Idle eviction 50 s | modificada | 135,9× | 261,1× | 17,6× | 40,2× |
 | Throughput swap | base | 17,1× | 32,8× | 7,5× | 9,3× |
-| EDF + re-arm | modificada | 24,5× | 15,0× | 10,6× | 10,2× |
-| Residency-aware VLT + re-arm | modificada | 18,7× | 19,8× | 8,0× | 8,0× |
-| EDF with swap-time slack + re-arm | modificada | 12,7× | 32,6× | 8,2× | 10,0× |
-| Max-slowdown swap + re-arm | modificada | 13,8× | 16,3× | 8,7× | 9,0× |
+| EDF + re-arm | modificada | 24,5× | 15,0× | 10,0 [9,4–10,6]× | 10,2× |
+| Residency-aware VLT + re-arm | modificada | 18,7× | 19,8× | 8,3 [8,0–8,6]× | 8,0× |
+| EDF with swap-time slack + re-arm | modificada | 12,7× | 32,6× | 8,3 [8,2–8,4]× | 10,0× |
+| Max-slowdown swap + re-arm | modificada | 13,8× | 16,3× | 9,2 [8,7–9,7]× | 9,0× |
