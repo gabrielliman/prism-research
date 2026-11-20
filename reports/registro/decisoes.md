@@ -1358,3 +1358,24 @@ problema se concentra no 32B; forçar justiça para o modelo grande custa muitos
 2. Errata D82 escrita no relatório `2026-11-17 F14 Modelos de tamanhos diferentes numa GPU (SGLang).md` (base de TPOT
    do 7B/14B/32B); tabelas das seções 6 e 10 corrigidas, com os valores antigos na errata; `reports/data/F14/f144_r12/`
    e `f144_R2/` refeitos com a base corrigida.
+
+## D84 — Correção das reservas de troca presas nas políticas por prazo; *Idle eviction 50 s* do Prism como referência (2026-11-20, Gabriel: "try to fix it ... run the default prism eviction behavior (the idle 50s) with only the improvements so it doesnt crash")
+
+1. **Problema (D82, `f14d82-real-r1`, braço A14.9):** a rotação para um 3B despejou as vítimas, mas a memória liberada
+   foi tomada pelo KV dos residentes ocupados (14B, 32B); o modelo nunca coube, manteve a reserva de troca e, com o
+   orçamento de 1 rotação em voo, nenhuma outra troca aconteceu por ~120 s (até o limite de segurança). As quatro
+   políticas por prazo passam 80–360 s de ~700 s com a reserva em voo e o modelo ainda sem caber
+   (`polyaxon/d82_reservas_presas.py`).
+2. **Correção `PRISM_SWAP_REARM=1`** (só `edf|lvf|loss|slowdown`, reservas por evento; padrão 0, as execuções antigas
+   não mudam): cada reserva das políticas por prazo guarda as suas vítimas; quando todas estão INACTIVE (memória já
+   devolvida) e o modelo ainda não está ativo, a reserva termina na hora (nota `reservation_rearmed`, cooldown zerado) e
+   o mesmo ciclo pode planejar outra rotação para ele, com mais vítimas. Testes `tests/policy/test_slowdown.py`
+   (`Rearm`). Braços `<braço>_RA` em `f14_suites.sh`.
+3. **Referência do Prism:** *Idle eviction 50 s* (A0.1, o limiar padrão do Prism) com as mesmas restrições
+   estruturais A1 da *Idle eviction 10 s* (reserva de KV, desbloqueio de impasse, residência mínima): sem A1 ela congelou
+   em 69% dos níveis da F5 e, com o prazo de 3600 s, um nível congelado prenderia o job por até 1 h. Braço `A0.1_A1`.
+   Interpretação de "only the improvements so it doesnt crash"; a política continua sem nenhuma adaptação.
+4. **Campanha D84:** os 4 braços por prazo com a correção (A2.1, A14.3, A9.2, A14.9 `_RA`), *Throughput swap* (âncora no
+   mesmo job) e *Idle eviction 50 s* × g09, g21, g09b, real, C1n10, T1 × 2 rep., `PRISM_OVL_DRAIN=3600`; as versões sem a
+   correção vêm da D82 (comparação entre campanhas só com TPOT dentro do normal, regra 3). Smoke antes
+   (`f14_d84_smoke_suite.tsv`).

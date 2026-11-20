@@ -50,6 +50,11 @@ for S in 5 10; do
 done
 # D82: A14.9 Max-slowdown swap (PRISM_EVICTION=slowdown, policy/deadline.py slowdown_select; no SLO used)
 ENV[A14.9]="PRISM_EVICTION=slowdown $NOHR $A1 $CROT"
+# D84: the deadline-style arms with the stuck-reservation fix (PRISM_SWAP_REARM=1), and Prism's default idle threshold
+# (50 s) with the same structural constraints A1 as the Idle eviction 10 s baseline (without A1 it froze in 69% of the
+# F5 levels)
+for a in A2.1_S6k2 A14.3_S6k2 A9.2_S6k2 A14.9; do ENV[${a}_RA]="${ENV[$a]} PRISM_SWAP_REARM=1"; done
+ENV[A0.1_A1]="PRISM_IDLE_THRESHOLD=50 $A1 $CROT"
 read -r -a ARMS <<<"${F14_ARMS:-A0.2_A1 A0.4 A9.2 A2.1 A0.2_A1_R0 A0.2_A1_R2 A0.4_BF A9.2_BF}"
 # workload -> step and rate
 declare -A STEP=([unif]=ovl_h_unif [g09]=ovl_h_g09 [g21]=ovl_h_g21 [p09]=ovl_h_p09 [p21]=ovl_h_p21 [real]=ovl_h_real

@@ -383,6 +383,14 @@ class SimpleGlobalPolicy(GlobalPolicy):
         self.SWAP_RESERVATION_END = os.environ.get("PRISM_SWAP_RESERVATION_END", "event")
         assert self.SWAP_RESERVATION_END in ("event", "timer")
         self.SWAP_RESERVATION_MAX_S = float(os.environ.get("PRISM_SWAP_RESERVATION_MAX_S", 120))
+        # D84: re-arm a stuck swap reservation (deadline-style strategies, event mode). When every victim evicted for
+        # a reserved model is INACTIVE (its memory released) and the model still is not active, the memory went
+        # elsewhere (busy residents' KV grows into it: D82 real-r1); the reservation ends at once (note
+        # "reservation_rearmed", cooldown cleared) instead of keeping the only rotation slot until the 120 s bound, so
+        # the same cycle may plan a new rotation for it with more victims. Default 0 (D82 and earlier runs).
+        self.SWAP_REARM = os.environ.get("PRISM_SWAP_REARM", "0") == "1"
+        if self.SWAP_REARM and (self.EVICTION not in DEADLINE_STRATEGIES or self.SWAP_RESERVATION_END != "event"):
+            raise ValueError("PRISM_SWAP_REARM=1 (D84) is for PRISM_EVICTION=edf|lvf|loss|slowdown with event reservations")
         self.DEMAND_WINDOW = 30.0  # s over which a waiting model's queued tokens count as its demand
         self.served_history: DefaultDict[str, deque] = defaultdict(deque)  # (time, served_tokens) per model
         self.served_tput: Dict[str, float] = {}  # tokens/s each active model served over DEMAND_WINDOW
@@ -921,7 +929,8 @@ class SimpleGlobalPolicy(GlobalPolicy):
     def _reserved(self, model_name: str, now: float) -> bool:
         return self.swap_reservation_until.get(model_name, 0) > now
 
-    def _end_reservations(self, now: float, active_models: Set[str], model_queues: Dict[str, ModelQueueTracker]):
+    def _end_reservations(self, now: float, active_models: Set[str], model_queues: Dict[str, ModelQueueTracker],
+                          states: Optional[Dict[Tuple[str, int], "ModelState"]] = None):
         """D45 (event mode): a reservation ends when its model is activated (being activated counts: its memory is
         then a pending activation) or no longer has waiting requests; the 120 s safety bound is its `until`, and
         _log_lapsed_reservations reports it if reached. Timer mode: untouched (they run out after 15 s)."""
@@ -930,7 +939,15 @@ class SimpleGlobalPolicy(GlobalPolicy):
         for name in [n for n in self.swap_reservation_until if self._reserved(n, now)]:
             queue = model_queues.get(name)
             waiting = queue is not None and any(not r.is_warmup for r in queue.waiting_reqs)
-            if name in active_models or not waiting:
+            vict = self.swap_victims.get(name, {})
+            # D84: every victim already left (INACTIVE) and the model is still not active: re-arm
+            rearm = bool(self.SWAP_REARM and states is not None and vict and name not in active_models and waiting
+                         and all(states.get(k) == ModelState.INACTIVE for k in vict))
+            if rearm:
+                self.dlog.note("reservation_rearmed", name, reserved_s=now - self.swap_reservation_start[name],
+                               victims=sorted(k[0] for k in vict))
+                self.pressure_cooldown_until.pop(name, None)
+            if name in active_models or not waiting or rearm:
                 if not waiting and name not in active_models:
                     self.dlog.note("reservation_dropped", name, reserved_s=now - self.swap_reservation_start[name])
                 del self.swap_reservation_until[name]
@@ -1537,14 +1554,18 @@ class SimpleGlobalPolicy(GlobalPolicy):
                                      best_fit=self.VICTIM_BESTFIT, hold=self.HOLD_SWAP, size_aware=self.LVF_SIZE_AWARE)
             dec = deadline.lvf_select(snap, params)
         self.dlog.policy(self.EVICTION, dec.scores, in_flight=snap.in_flight, rotated_for=dec.rotated_for)
+        by_name = {inst.model_name: inst for insts in gpu_to_active_instances.values() for inst in insts}
         for name in dec.rotated_for:
             self.pressure_cooldown_until[name] = now + self.PRESSURE_COOLDOWN
-            self._reserve(name, now)
+            # D84: the victims of this rotation (reason "... rotation for <name>"), so the reservation knows when
+            # they have all left
+            vict = {(v, by_name[v].instance_idx): self.model_weights_info[v]["model_size"]
+                    for v, _, reason in dec.victims if reason.endswith(f" for {name}") and v in by_name}
+            self._reserve(name, now, vict)
         for name in dec.unplaced:
             logger.warning(f"No suitable GPU found for inactive model {name}")
             self.dlog.note("no_fit", name, need_gb=snap.models[name].need_gb)
         activation_plan = {(name, gpu): gpu for name, gpu in dec.activations}
-        by_name = {inst.model_name: inst for insts in gpu_to_active_instances.values() for inst in insts}
         evictions = [(by_name[name], gpu, reason, dec.preempt.get(name)) for name, gpu, reason in dec.victims]
         for name, score in dec.scores.items():
             logger.info(f"{self.EVICTION} score {name}: {score}")
@@ -1656,7 +1677,8 @@ class SimpleGlobalPolicy(GlobalPolicy):
         if self.dlog.enabled:
             self.dlog.models(time.time(), model_queues, model_instance_state_dict, self.model_weights_info,
                              self.active_since)
-        self._end_reservations(time.time(), active_models, model_queues)
+        states = {(i.model_name, i.instance_idx): i.state for insts in model_instance_state_dict.values() for i in insts}
+        self._end_reservations(time.time(), active_models, model_queues, states)
         self._log_lapsed_reservations(time.time(), active_models)
         end_precompute = time.time()
         logger.info(f"Time for preprocessing data structures: {end_precompute - start_precompute:.4f}s")

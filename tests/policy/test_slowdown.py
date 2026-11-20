@@ -138,5 +138,34 @@ class Wiring(_Env):
             _policy(1.0, {"a": "x"})
 
 
+class Rearm(_Env):
+    """D84 (PRISM_SWAP_REARM): a reservation whose victims all left without the model fitting (the freed memory went
+    to the residents' KV) gives the rotation slot back at once, so a new rotation evicts more victims."""
+    SIZES = {"x8": "8B", **{f"{c}3": "3B" for c in "abcdefgh"}}
+    RES = [f"{c}3" for c in "abcdefgh"]
+
+    def _two_cycles(self, **env):
+        p = _policy(1.0, self.SIZES, **env)  # 1 GB free in both cycles: whatever is freed is taken again
+        first = {"x8": (False, 20, 120.0), **{n: (True, 0, 0.0) for n in self.RES}}
+        out1, _ = _run(p, first)
+        self.assertTrue(out1)  # victims evicted for x8 (idle 3Bs)
+        second = {"x8": (False, 20, 125.0), **{n: (n not in out1, 0, 0.0) for n in self.RES}}
+        out2, _ = _run(p, second)
+        return out1, out2, p
+
+    def test_without_rearm_the_slot_stays_taken(self):
+        _, out2, _ = self._two_cycles()
+        self.assertEqual(out2, [])
+
+    def test_rearm_evicts_more_victims(self):
+        out1, out2, _ = self._two_cycles(PRISM_SWAP_REARM="1")
+        self.assertTrue(out2)
+        self.assertFalse(set(out1) & set(out2))
+
+    def test_rearm_only_for_deadline_strategies(self):
+        with self.assertRaises(ValueError):
+            _policy(1.0, self.SIZES, PRISM_EVICTION="throughput", PRISM_SWAP_REARM="1")
+
+
 if __name__ == "__main__":
     unittest.main()
