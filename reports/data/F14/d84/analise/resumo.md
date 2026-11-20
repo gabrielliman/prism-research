@@ -1,4 +1,4 @@
-# F14 — Resumo (f14d84-c1n10-r1, f14d84-g09-r1)
+# F14 — Resumo (f14d84-c1n10-r1, f14d84-g09-r1, f14d84-t1-r1)
 
 Gerado por `polyaxon/f14_analysis.py`. Uma repetição: sem intervalo de confiança (triagem, D70). Atendimento em % de todas as requisições enviadas; TTFT em s das atendidas.
 
@@ -74,6 +74,12 @@ Gerado por `polyaxon/f14_analysis.py`. Uma repetição: sem intervalo de confian
 
 | braço | TTFT<1s | <2s | <5s | TPOT 2×P95 | TPOT 5×P95 | comb 1s+5×P95 | TPOT 100ms | S3 kA5 | S6 kR1 | S6 kR2 | pior classe S3 | pior modelo S3 (≥20) | pior modelo S3 (todos) | TTFT p50 | TTFT p90 | desativações |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A0.4 (Throughput swap) | 75.8 | 77.0 | 79.0 | 49.3 | 98.0 | 74.1 | 97.2 | 79.7 | 79.5 | 83.6 | 79.7 | 22.5 | 22.5 | 0.1 | 27.2 | 54.0 |
+| A0.1+A1 (Idle eviction 50 s) | 79.8 | 80.9 | 81.2 | 82.5 | 98.3 | 78.7 | 98.2 | 81.3 | 81.3 | 82.2 | 81.3 | 0.0 | 0.0 | 0.1 | 210.3 | 15.0 |
+| A2.1 (EDF) S6 kR=2 + re-arm | 52.5 | 53.6 | 57.7 | 70.9 | 99.7 | 52.2 | 99.7 | 60.0 | 59.8 | 70.1 | 60.0 | 20.0 | 20.0 | 0.2 | 41.1 | 82.0 |
+| A14.3 (EDF with swap-time slack) S6 kR=2 + re-arm | 56.9 | 58.2 | 61.6 | 77.8 | 100.0 | 56.9 | 100.0 | 65.1 | 64.3 | 76.6 | 65.1 | 25.0 | 25.0 | 0.1 | 29.9 | 87.0 |
+| A9.2 (Residency-aware VLT) S6 kR=2 + re-arm | 49.9 | 51.8 | 55.1 | 80.8 | 99.6 | 49.6 | 99.5 | 57.4 | 56.8 | 66.0 | 57.4 | 47.5 | 47.5 | 1.1 | 37.2 | 81.0 |
+| A14.9 (Max-slowdown swap) + re-arm | 48.6 | 50.3 | 53.2 | 74.6 | 99.5 | 48.4 | 99.5 | 56.5 | 56.1 | 63.9 | 56.5 | 28.3 | 28.3 | 1.8 | 48.3 | 94.0 |
 
 ## Por classe de tamanho, média das 1 cargas H com todos os braços (S3 kA=5 TTFT; fração de GB·s contra fração de requisições)
 
