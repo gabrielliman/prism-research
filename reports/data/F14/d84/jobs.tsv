@@ -6,4 +6,5 @@ f14d84-g21-r1	polyaxon/configs/f14_camp_D84_g21_r1_suite.tsv	938a757bf3d3408d91a
 f14d84-c1n10-r2	polyaxon/configs/f14_camp_D84_C1n10_r2_suite.tsv	73518d3c1c8640e0a70001545a266d14	2026-11-20 19:13	succeeded	1
 f14d84-t1-r2	polyaxon/configs/f14_camp_D84_T1_r2_suite.tsv	47cfddc703194f64a9f6c7857267c04c	2026-11-20 20:20	succeeded	1
 f14d84-g09b-r1	polyaxon/configs/f14_camp_D84_g09b_r1_suite.tsv	1844b9338ca94cba9b6463ad8796abc4	2026-11-20 21:09	succeeded	1
-f14d84-real-r1	polyaxon/configs/f14_camp_D84_real_r1_suite.tsv	87de60a056f444629ec286cfab54c5b0	2026-11-20 23:26	created	0
+f14d84-real-r1	polyaxon/configs/f14_camp_D84_real_r1_suite.tsv	87de60a056f444629ec286cfab54c5b0	2026-11-20 23:26	succeeded	1
+f14d84-g09-r2	polyaxon/configs/f14_camp_D84_g09_r2_suite.tsv	fc161955e4be44b9b9eba931e8b12691	2026-11-21 00:57	created	0

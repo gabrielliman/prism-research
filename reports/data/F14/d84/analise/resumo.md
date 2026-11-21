@@ -1,17 +1,17 @@
-# F14 — Resumo (f14d84-c1n10-r1, f14d84-c1n10-r2, f14d84-g09-r1, f14d84-g09b-r1, f14d84-g21-r1, f14d84-t1-r1, f14d84-t1-r2)
+# F14 — Resumo (f14d84-c1n10-r1, f14d84-c1n10-r2, f14d84-g09-r1, f14d84-g09b-r1, f14d84-g21-r1, f14d84-real-r1, f14d84-t1-r1, f14d84-t1-r2)
 
 Gerado por `polyaxon/f14_analysis.py`. Uma repetição: sem intervalo de confiança (triagem, D70). Atendimento em % de todas as requisições enviadas; TTFT em s das atendidas.
 
-## Média das 3 cargas H com todos os braços
+## Média das 4 cargas H com todos os braços
 
 | braço | TTFT<1s | <2s | <5s | TPOT 2×P95 | TPOT 5×P95 | comb 1s+5×P95 | TPOT 100ms | S3 kA5 | S6 kR1 | S6 kR2 | pior classe S3 | pior modelo S3 (≥20) | pior modelo S3 (todos) | TTFT p50 | TTFT p90 | desativações |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| A0.4 (Throughput swap) | 20.1 | 21.4 | 24.5 | 58.9 | 92.4 | 19.6 | 74.3 | 26.6 | 26.0 | 31.4 | 9.8 | 9.8 | 5.3 | 54.5 | 158.0 | 91.3 |
-| A0.1+A1 (Idle eviction 50 s) | 12.2 | 13.2 | 15.0 | 67.1 | 96.6 | 12.2 | 88.3 | 21.2 | 17.3 | 22.3 | 0.0 | 0.0 | 0.0 | 166.1 | 568.6 | 16.3 |
-| A2.1 (EDF) S6 kR=2 + re-arm | 18.6 | 19.6 | 21.9 | 62.5 | 94.0 | 18.2 | 84.9 | 23.4 | 23.4 | 29.8 | 5.6 | 5.6 | 5.1 | 156.0 | 289.9 | 95.7 |
-| A14.3 (EDF with swap-time slack) S6 kR=2 + re-arm | 20.6 | 21.8 | 25.5 | 59.9 | 95.7 | 20.0 | 76.9 | 29.8 | 27.5 | 38.9 | 3.0 | 3.0 | 3.0 | 24.7 | 326.9 | 121.7 |
-| A9.2 (Residency-aware VLT) S6 kR=2 + re-arm | 13.3 | 14.4 | 17.0 | 61.3 | 91.6 | 12.9 | 71.6 | 18.3 | 18.5 | 23.3 | 4.4 | 4.4 | 3.7 | 71.1 | 145.8 | 101.3 |
-| A14.9 (Max-slowdown swap) + re-arm | 18.8 | 19.9 | 23.2 | 57.6 | 93.9 | 18.3 | 75.8 | 24.1 | 24.8 | 31.8 | 2.0 | 2.0 | 1.5 | 88.0 | 252.9 | 128.7 |
+| A0.4 (Throughput swap) | 32.7 | 34.7 | 38.1 | 59.6 | 93.9 | 32.3 | 76.9 | 40.1 | 39.6 | 44.5 | 14.4 | 14.4 | 4.0 | 40.9 | 125.5 | 83.2 |
+| A0.1+A1 (Idle eviction 50 s) | 31.8 | 33.2 | 34.9 | 69.3 | 97.3 | 31.7 | 89.2 | 39.5 | 36.7 | 40.6 | 0.0 | 0.0 | 0.0 | 124.6 | 426.6 | 23.2 |
+| A2.1 (EDF) S6 kR=2 + re-arm | 16.1 | 17.3 | 19.8 | 59.4 | 94.5 | 15.9 | 82.0 | 23.2 | 22.1 | 33.4 | 8.7 | 8.7 | 7.4 | 121.6 | 227.9 | 92.5 |
+| A14.3 (EDF with swap-time slack) S6 kR=2 + re-arm | 19.3 | 21.1 | 25.5 | 58.4 | 96.3 | 18.9 | 76.8 | 33.1 | 30.1 | 46.0 | 10.1 | 12.5 | 2.2 | 21.6 | 252.3 | 113.5 |
+| A9.2 (Residency-aware VLT) S6 kR=2 + re-arm | 11.4 | 12.5 | 14.7 | 58.4 | 93.1 | 11.2 | 71.6 | 16.0 | 16.0 | 21.2 | 4.2 | 4.2 | 3.7 | 61.8 | 121.6 | 99.2 |
+| A14.9 (Max-slowdown swap) + re-arm | 17.4 | 19.5 | 24.1 | 56.6 | 94.7 | 17.1 | 76.1 | 28.8 | 27.9 | 39.8 | 9.7 | 10.3 | 1.1 | 69.0 | 198.7 | 118.8 |
 
 ## H-unif
 
@@ -54,6 +54,12 @@ Gerado por `polyaxon/f14_analysis.py`. Uma repetição: sem intervalo de confian
 
 | braço | TTFT<1s | <2s | <5s | TPOT 2×P95 | TPOT 5×P95 | comb 1s+5×P95 | TPOT 100ms | S3 kA5 | S6 kR1 | S6 kR2 | pior classe S3 | pior modelo S3 (≥20) | pior modelo S3 (todos) | TTFT p50 | TTFT p90 | desativações |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A0.4 (Throughput swap) | 70.5 | 74.6 | 79.0 | 61.5 | 98.7 | 70.2 | 84.8 | 80.5 | 80.5 | 83.9 | 28.2 | 28.2 | 0.0 | 0.2 | 28.2 | 59.0 |
+| A0.1+A1 (Idle eviction 50 s) | 90.6 | 93.3 | 94.6 | 76.0 | 99.4 | 90.4 | 91.8 | 94.2 | 94.9 | 95.4 | 0.0 | 0.0 | 0.0 | 0.2 | 0.9 | 44.0 |
+| A2.1 (EDF) S6 kR=2 + re-arm | 8.7 | 10.4 | 13.7 | 50.2 | 96.0 | 8.7 | 73.4 | 22.8 | 18.4 | 44.4 | 18.0 | 18.0 | 14.3 | 18.5 | 41.8 | 83.0 |
+| A14.3 (EDF with swap-time slack) S6 kR=2 + re-arm | 15.4 | 18.9 | 25.5 | 53.9 | 97.9 | 15.4 | 76.3 | 43.2 | 38.1 | 67.4 | 31.5 | 41.0 | 0.0 | 12.4 | 28.5 | 89.0 |
+| A9.2 (Residency-aware VLT) S6 kR=2 + re-arm | 6.0 | 6.7 | 7.9 | 49.9 | 97.7 | 6.0 | 71.6 | 9.4 | 8.7 | 14.8 | 3.6 | 3.6 | 3.6 | 33.9 | 48.9 | 93.0 |
+| A14.9 (Max-slowdown swap) + re-arm | 13.3 | 18.1 | 26.8 | 53.7 | 97.1 | 13.3 | 77.0 | 42.9 | 37.1 | 63.8 | 32.9 | 35.0 | 0.0 | 12.2 | 36.0 | 89.0 |
 
 ## H-G-0,9 rajadas
 
@@ -93,12 +99,12 @@ Gerado por `polyaxon/f14_analysis.py`. Uma repetição: sem intervalo de confian
 | A9.2 (Residency-aware VLT) S6 kR=2 + re-arm | 51.7 | 53.2 | 56.5 | 78.5 | 99.7 | 51.5 | 99.6 | 58.8 | 58.3 | 66.2 | 58.8 | 43.4 | 43.4 | 0.7 | 37.8 | 80.0 |
 | A14.9 (Max-slowdown swap) + re-arm | 48.1 | 49.8 | 53.4 | 83.0 | 99.6 | 47.8 | 99.6 | 56.1 | 55.6 | 63.5 | 56.1 | 33.6 | 33.6 | 2.2 | 51.4 | 95.0 |
 
-## Por classe de tamanho, média das 3 cargas H com todos os braços (S3 kA=5 TTFT; fração de GB·s contra fração de requisições)
+## Por classe de tamanho, média das 4 cargas H com todos os braços (S3 kA=5 TTFT; fração de GB·s contra fração de requisições)
 
 | braço | 1-3B S3 | 1-3B GB·s/req | 4-8B S3 | 4-8B GB·s/req | 9-30B S3 | 9-30B GB·s/req | 31-70B S3 | 31-70B GB·s/req |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | A0.2+A1 (Idle eviction 10 s) | — | — | — | — | — | — | — | — |
-| A0.4 (Throughput swap) | 40.4 | 0.94 | 31.5 | 0.90 | 16.9 | 1.02 | 12.2 | 1.45 |
+| A0.4 (Throughput swap) | 40.9 | 2.24 | 41.9 | 1.42 | 34.0 | 0.87 | 16.2 | 2.30 |
 | A9.2 (Residency-aware VLT) | — | — | — | — | — | — | — | — |
 | A2.1 (EDF) | — | — | — | — | — | — | — | — |
 | A0.2+A1 + A14.5 Reservation kF=0 | — | — | — | — | — | — | — | — |
@@ -113,9 +119,9 @@ Gerado por `polyaxon/f14_analysis.py`. Uma repetição: sem intervalo de confian
 | A14.8 v2 (Starvation-aware Throughput swap) S=5 | — | — | — | — | — | — | — | — |
 | A14.8 v3 (Starvation-aware Throughput swap) S=5 | — | — | — | — | — | — | — | — |
 | A14.9 (Max-slowdown swap) | — | — | — | — | — | — | — | — |
-| A0.1+A1 (Idle eviction 50 s) | 4.6 | 0.52 | 32.5 | 1.76 | 0.0 | 0.12 | 49.8 | 1.89 |
-| A2.1 (EDF) S6 kR=2 + re-arm | 45.3 | 1.09 | 42.6 | 1.11 | 31.8 | 1.09 | 6.1 | 1.57 |
-| A14.3 (EDF with swap-time slack) S6 kR=2 + re-arm | 39.6 | 0.86 | 49.8 | 1.27 | 34.2 | 1.10 | 7.6 | 1.09 |
-| A9.2 (Residency-aware VLT) S6 kR=2 + re-arm | 31.8 | 0.79 | 28.6 | 0.84 | 19.6 | 1.02 | 4.4 | 1.61 |
-| A14.9 (Max-slowdown swap) + re-arm | 39.5 | 0.97 | 42.7 | 1.20 | 29.8 | 1.14 | 2.0 | 1.21 |
+| A0.1+A1 (Idle eviction 50 s) | 18.8 | 2.32 | 48.6 | 2.42 | 25.0 | 0.20 | 37.4 | 1.64 |
+| A2.1 (EDF) S6 kR=2 + re-arm | 43.5 | 2.04 | 47.6 | 1.59 | 28.3 | 0.92 | 11.6 | 2.57 |
+| A14.3 (EDF with swap-time slack) S6 kR=2 + re-arm | 37.6 | 1.82 | 50.5 | 1.59 | 36.3 | 0.93 | 17.1 | 2.48 |
+| A9.2 (Residency-aware VLT) S6 kR=2 + re-arm | 32.4 | 1.73 | 31.8 | 1.22 | 15.6 | 0.86 | 14.0 | 3.08 |
+| A14.9 (Max-slowdown swap) + re-arm | 37.9 | 1.86 | 45.4 | 1.56 | 33.0 | 0.97 | 10.3 | 2.46 |
 
