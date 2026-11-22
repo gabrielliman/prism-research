@@ -140,8 +140,8 @@ Leia `PLANO_AGENTE.md` antes de começar. Regras principais:
   - [x] smoke `f14_a149_smoke_suite.tsv` (job `517057cc`): 2/2 VALIDA; 63 trocas, regra s_out < s_in respeitada em todas; nenhuma requisição cortada
   - [x] limites de aceitação: não fixados antes; decisão depois das execuções (D83)
   - [x] base nova (`F14_TAG=D82`, `PRISM_OVL_DRAIN=3600`): 12/12 jobs, 72/72 níveis VALIDA (2026-11-19 18:49 a 2026-11-20 13:03 UTC); resumo `reports/data/F14/d82/resumo_d82.md`
-  - [ ] [HUMANO] reservas de troca presas nas políticas por prazo (orçamento de 1 troca; `polyaxon/d82_reservas_presas.py`): investigar/corrigir?
-  - [ ] relatório da base D82 (oferecer)
+  - [x] reservas de troca presas: corrigidas na D84 (`PRISM_SWAP_REARM`); campanha D84 12/12 jobs, 72/72 VALIDA (2026-11-20 16:45 a 2026-11-22 06:46 UTC), resumo `reports/data/F14/d84/resumo_d84.md` (`polyaxon/d84_resumo.py`), com a *Idle eviction 50 s*
+  - [ ] relatório D82 + D84 (oferecer)
 
 ## F12 — Redução do custo da troca (A13) · gate [HUMANO] · depois da F14 (ordem revista no gate da F14)
 - [ ] F12.1 Decomposição do custo da troca nos dados da F6.15 e da F14 (`swap_cost.py`), por política e tamanho; ordem de ataque
