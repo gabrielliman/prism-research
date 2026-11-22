@@ -1403,3 +1403,13 @@ problema se concentra no 32B; forçar justiça para o modelo grande custa muitos
    `_RA` (só a D84), `_RA_HA` (+ `arbiter`), `_RA_HF` (+ `file`); 2 rep. com a ordem rodada, uma de cada vez (D82: um
    job de 15 modelos por vez), `PRISM_OVL_DRAIN=3600`. Driver `f4_driver_start.sh f14d85`. A escolha entre as três fica
    com Gabriel depois dos resultados (D83: sem limites fixados antes).
+4. **Resultado (2026-11-22, 6/6 níveis VALIDA, `reports/data/F14/d85/compara.md`, `polyaxon/d85_compara.py`):** o nível
+   só re-arm da rep. 1 rodou num episódio lento do nó (TPOT p50 89 ms contra 41–43 nas outras execuções do mesmo braço,
+   todos os modelos ×2, uso da GPU 70% contra ~94%; regra 3) e fica fora. Sem ele (re-arm = D84 r1, r2 + D85 r2):
+   ANTT 17,7× (16,2–18,7), pior modelo 30,3×, TTFT p99 168 s; `arbiter` 18,8× (17,0–20,7), 28,9×, 185 s, TPOT 41/52 ms,
+   ~2% do tempo dos engines no lock (≈250 s somados em 15 engines por nível, esperas de até ~1 s); `file` 16,1×
+   (14,7–17,6), 27,4×, 258 s (158/359), TPOT 49/50 ms. Diferenças dentro da variação entre execuções.
+   **Diagnóstico:** no instante do re-arm o modelo já cabe (memória livre 14–21 GB acima da necessidade, mediana, com e sem
+   retenção) e é ativado no mesmo ciclo: em g09 o tempo "com reserva sem caber" é sobretudo o das vítimas terminando o
+   lote (sem preempção, D68), não o KV dos residentes. A causa da D82 (`f14d82-real-r1`, KV tomando a memória) não é o
+   caso dominante aqui; os re-arms da D84 contados como resgates são em boa parte benignos.

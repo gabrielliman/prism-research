@@ -393,14 +393,14 @@
 
 | Política | Tipo | ANTT (média das desacelerações) | Hmean (= 1/ANTT) | Pior modelo (desaceleração máx.) | TTFT p90 (s) | TTFT p99 (s) | 1–3B | 4–8B | 14B | 32B |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Residency-aware VLT + re-arm | modificada | 33,4× | 0,03 | 50,3× (1B) | 215 | 297 | 32,2× | 40,2× | 33,7× | 32,4× |
-| Residency-aware VLT + re-arm + KV hold (arbiter) | modificada | 20,7× | 0,05 | 28,7× (1B) | 131 | 161 | 19,7× | 24,3× | 25,1× | 20,1× |
-| Residency-aware VLT + re-arm + KV hold (file) | modificada | 14,7× | 0,07 | 20,5× (7B) | 107 | 158 | 13,5× | 18,9× | 16,8× | 17,9× |
+| Residency-aware VLT + re-arm | modificada | 25,8 [18,3–33,4]× | 0,04 [0,03–0,05] | 40,0 [29,7–50,3]× (1B) | 155 [95–215] | 207 [118–297] | 25,2 [18,3–32,2]× | 30,9 [21,5–40,2]× | 24,9 [16,1–33,7]× | 23,2 [14,0–32,4]× |
+| Residency-aware VLT + re-arm + KV hold (arbiter) | modificada | 18,8 [17,0–20,7]× | 0,05 [0,05–0,06] | 28,9 [28,7–29,0]× (1B) | 144 [131–156] | 185 [161–208] | 17,6 [15,4–19,7]× | 21,7 [19,1–24,3]× | 24,0 [22,9–25,1]× | 22,0 [20,1–23,9]× |
+| Residency-aware VLT + re-arm + KV hold (file) | modificada | 16,1 [14,7–17,6]× | 0,06 [0,06–0,07] | 27,4 [20,5–34,2]× (7B/32B) | 171 [107–236] | 258 [158–359] | 14,4 [13,5–15,3]× | 19,5 [18,9–20,1]× | 18,5 [16,8–20,3]× | 26,0 [17,9–34,2]× |
 
 ## d85_resumo
 
 | Política | Tipo | Grandes populares, moderado |
 | --- | --- | --- |
-| Residency-aware VLT + re-arm | modificada | 33,4× |
-| Residency-aware VLT + re-arm + KV hold (arbiter) | modificada | 20,7× |
-| Residency-aware VLT + re-arm + KV hold (file) | modificada | 14,7× |
+| Residency-aware VLT + re-arm | modificada | 25,8 [18,3–33,4]× |
+| Residency-aware VLT + re-arm + KV hold (arbiter) | modificada | 18,8 [17,0–20,7]× |
+| Residency-aware VLT + re-arm + KV hold (file) | modificada | 16,1 [14,7–17,6]× |

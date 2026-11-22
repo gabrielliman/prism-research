@@ -141,7 +141,8 @@ Leia `PLANO_AGENTE.md` antes de começar. Regras principais:
   - [x] limites de aceitação: não fixados antes; decisão depois das execuções (D83)
   - [x] base nova (`F14_TAG=D82`, `PRISM_OVL_DRAIN=3600`): 12/12 jobs, 72/72 níveis VALIDA (2026-11-19 18:49 a 2026-11-20 13:03 UTC); resumo `reports/data/F14/d82/resumo_d82.md`
   - [x] reservas de troca presas: corrigidas na D84 (`PRISM_SWAP_REARM`); campanha D84 12/12 jobs, 72/72 VALIDA (2026-11-20 16:45 a 2026-11-22 06:46 UTC), resumo `reports/data/F14/d84/resumo_d84.md` (`polyaxon/d84_resumo.py`), com a *Idle eviction 50 s*
-  - [ ] D85: causa raiz das reservas presas (`PRISM_KV_HOLD` arbiter/file): teste curto *Residency-aware VLT* + re-arm em g09, 2 rep. (`f4_driver_start.sh f14d85`); Gabriel escolhe entre re-arm, arbiter e file
+  - [x] D85: teste curto `PRISM_KV_HOLD` arbiter/file vs re-arm (*Residency-aware VLT*, g09, 2 rep., 6/6 VALIDA; `reports/data/F14/d85/compara.md`): diferenças dentro do ruído; no re-arm o modelo já cabe (espera = vítimas terminando o lote)
+  - [ ] [HUMANO] Gabriel escolhe entre re-arm, arbiter e file (D85 item 4)
   - [ ] relatório D82 + D84 (oferecer)
 
 ## F12 — Redução do custo da troca (A13) · gate [HUMANO] · depois da F14 (ordem revista no gate da F14)

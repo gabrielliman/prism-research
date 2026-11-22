@@ -1,3 +1,3 @@
 suffix	suite	uuid	submitted_utc	status	downloaded
 f14d85-g09-r1	polyaxon/configs/f14_camp_D85_g09_r1_suite.tsv	b154f5137bcf44b791e7bf42382d8bba	2026-11-22 12:16	succeeded	1
-f14d85-g09-r2	polyaxon/configs/f14_camp_D85_g09_r2_suite.tsv	8c9235d68939446cb3fdfb2bff2c24b9	2026-11-22 13:08	warning	0
+f14d85-g09-r2	polyaxon/configs/f14_camp_D85_g09_r2_suite.tsv	8c9235d68939446cb3fdfb2bff2c24b9	2026-11-22 13:08	succeeded	1
