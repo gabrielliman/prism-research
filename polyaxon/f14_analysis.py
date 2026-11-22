@@ -85,7 +85,7 @@ SPECS = {"t1": "S1:ttft=1,tpot=1000", "t2": "S1:ttft=2,tpot=1000", "t5": "S1:ttf
 def job_workload(job):
     """(workload, rep, suffix) from the job name; workload None for jobs holding several workloads (f14n32v2/v3:
     one line per workload, the workload is taken from each level's step)."""
-    m = re.match(r"f14(?:p|r2|n32|d76|d82|d84)-(\w+?)-r(\d+)([a-z]?)$", job)
+    m = re.match(r"f14(?:p|r2|n32|d76|d82|d84|d85)-(\w+?)-r(\d+)([a-z]?)$", job)
     if m:
         return (m.group(1), int(m.group(2)), m.group(3))
     m = re.match(r"f14n32v\d-r(\d+)$", job)
