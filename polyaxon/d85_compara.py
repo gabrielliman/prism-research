@@ -51,18 +51,15 @@ def logs(camp, job, arm):
                 if n["kind"] == "kv_hold":
                     hold_on = n.get("held_gb", 0) > 0
             prev = c["t"]
-    lock_ms = 0.0
-    log = RAW / camp / job / "outputs" / "run.log"
-    if log.exists():  # the last "Arbiter stats" line of each engine pid in this arm's section is its running total
-        section, last = None, {}
+    # the last "Arbiter stats" line of each engine pid is its running total (wait + hold); the controller's own
+    # handle (GlobalController lines, a few dozen locks for its holds) is left out
+    last = {}
+    for log in glob.glob(str(RAW / camp / job / "outputs" / arm / "*" / "*" / "server_file.log*")):
         for line in open(log, errors="replace"):
-            m = re.match(r"======== suite: (\S+) \(", line)
-            if m:
-                section = m.group(1)
             m = re.search(r"Arbiter stats GPU \d+ pid (\d+): locks \d+, wait ([\d.]+) ms .*hold ([\d.]+) ms", line)
-            if m and section == arm:
+            if m and "GlobalController" not in line:
                 last[m.group(1)] = float(m.group(2)) + float(m.group(3))
-        lock_ms = sum(last.values())
+    lock_ms = sum(last.values())
     return held, rearm, lapsed, kvh, lock_ms
 
 
