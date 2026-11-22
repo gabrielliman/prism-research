@@ -266,7 +266,7 @@ def _place(order: List[ModelSnap], free: Dict[int, float], dec: Decision, hold: 
             if hold and m.reserved and free:
                 g = max(free, key=lambda x: free[x])
                 free[g] -= m.need_gb
-                dec.scores.setdefault(m.name, {})["hold_gb"] = round(m.need_gb, 3)
+                dec.scores.setdefault(m.name, {}).update(hold_gb=round(m.need_gb, 3), hold_gpu=g)
             left.append(m)
     return left
 

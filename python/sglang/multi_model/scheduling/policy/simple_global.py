@@ -391,6 +391,18 @@ class SimpleGlobalPolicy(GlobalPolicy):
         self.SWAP_REARM = os.environ.get("PRISM_SWAP_REARM", "0") == "1"
         if self.SWAP_REARM and (self.EVICTION not in DEADLINE_STRATEGIES or self.SWAP_RESERVATION_END != "event"):
             raise ValueError("PRISM_SWAP_REARM=1 (D84) is for PRISM_EVICTION=edf|lvf|loss|slowdown with event reservations")
+        # D85: the swap hold (D69) also stops the engines' KV growth: each cycle the per-GPU holds are published as the
+        # controller's reservation in the GPU's memory arbiter state ('arbiter': the engines' locked checks subtract
+        # it; 'file': a lock-free patched kvcached free size does)
+        self.KV_HOLD = os.environ.get("PRISM_KV_HOLD", "0")
+        arbiter_on = os.environ.get("PRISM_MEMORY_ARBITER", "0") == "1"
+        if self.KV_HOLD not in ("0", "arbiter", "file"):
+            raise ValueError(f"PRISM_KV_HOLD={self.KV_HOLD!r}: expected 0, arbiter or file")
+        if self.KV_HOLD != "0" and (not self.HOLD_SWAP or (self.KV_HOLD == "arbiter") != arbiter_on):
+            raise ValueError("PRISM_KV_HOLD (D85) needs PRISM_HOLD_SWAP=1, and PRISM_MEMORY_ARBITER=1 exactly for "
+                             "'arbiter' (0 for 'file')")
+        self._kv_hold_published: Dict[int, int] = {}
+        self._kv_hold_handles: Dict[int, object] = {}
         self.DEMAND_WINDOW = 30.0  # s over which a waiting model's queued tokens count as its demand
         self.served_history: DefaultDict[str, deque] = defaultdict(deque)  # (time, served_tokens) per model
         self.served_tput: Dict[str, float] = {}  # tokens/s each active model served over DEMAND_WINDOW
@@ -925,6 +937,31 @@ class SimpleGlobalPolicy(GlobalPolicy):
         if not self.HOLD_SHORTFALL:
             return need_gb, leaving
         return max(0.0, need_gb - leaving), leaving
+
+    def _kv_hold_set(self, gpu_id: int, nbytes: int):
+        from sglang.multi_model.memory_arbiter import GPUMemoryArbiter
+        handle = self._kv_hold_handles.get(gpu_id)
+        if handle is None:  # never allocates: no CUDA context for the controller
+            handle = self._kv_hold_handles[gpu_id] = GPUMemoryArbiter(gpu_id, mem_get_info=lambda: (0, 0))
+        handle.set_reservation(nbytes)
+
+    def _publish_kv_hold(self, holds_gb: Dict[int, float], gpus, holders: List[str]):
+        """D85 (PRISM_KV_HOLD): this cycle's swap holds per GPU become the controller's reservation on that GPU, so the
+        residents' KV cannot grow into the memory freed for a swap target that does not fit yet. Written only when a
+        GPU's hold changes; a model placed this cycle no longer holds, so its activation finds the memory."""
+        if self.KV_HOLD == "0":
+            return
+        for g in gpus:
+            nbytes = int(max(0.0, holds_gb.get(g, 0.0)) * (1 << 30))
+            if self._kv_hold_published.get(g, 0) == nbytes:
+                continue
+            try:
+                self._kv_hold_set(g, nbytes)
+            except Exception as e:  # never stop scheduling over it; the note below is then missing
+                logger.error(f"KV hold of {nbytes / (1 << 30):.1f} GB on GPU {g} not published: {e}")
+                continue
+            self._kv_hold_published[g] = nbytes
+            self.dlog.note("kv_hold", ",".join(sorted(holders)) or None, gpu=g, held_gb=round(nbytes / (1 << 30), 2))
 
     def _reserved(self, model_name: str, now: float) -> bool:
         return self.swap_reservation_until.get(model_name, 0) > now
@@ -1565,6 +1602,12 @@ class SimpleGlobalPolicy(GlobalPolicy):
         for name in dec.unplaced:
             logger.warning(f"No suitable GPU found for inactive model {name}")
             self.dlog.note("no_fit", name, need_gb=snap.models[name].need_gb)
+        holds: Dict[int, float] = defaultdict(float)
+        for name, score in dec.scores.items():
+            if "hold_gpu" in score:
+                holds[score["hold_gpu"]] += score["hold_gb"]
+        self._publish_kv_hold(holds, gpu_available_memory.keys(),
+                              [n for n, s in dec.scores.items() if "hold_gpu" in s])
         activation_plan = {(name, gpu): gpu for name, gpu in dec.activations}
         evictions = [(by_name[name], gpu, reason, dec.preempt.get(name)) for name, gpu, reason in dec.victims]
         for name, score in dec.scores.items():
@@ -1832,6 +1875,9 @@ class SimpleGlobalPolicy(GlobalPolicy):
                 logger.warning(f"No suitable GPU found for inactive model {model_name}")
                 self.dlog.note("no_fit", model_name, need_gb=model_memory_required)
                 unplaced_models.append(model_name)
+
+        if self.EVICTION not in DEADLINE_STRATEGIES:  # the deadline strategies published theirs in _deadline_actions
+            self._publish_kv_hold(swap_hold, gpu_available_memory.keys(), list(own_hold))
 
         # 3b. Alternative eviction strategies (PRISM_EVICTION): free room for the models that did not fit
         preempt = False

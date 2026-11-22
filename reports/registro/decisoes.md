@@ -1379,3 +1379,27 @@ problema se concentra no 32B; forçar justiça para o modelo grande custa muitos
    mesmo job) e *Idle eviction 50 s* × g09, g21, g09b, real, C1n10, T1 × 2 rep., `PRISM_OVL_DRAIN=3600`; as versões sem a
    correção vêm da D82 (comparação entre campanhas só com TPOT dentro do normal, regra 3). Smoke antes
    (`f14_d84_smoke_suite.tsv`).
+
+## D85 — Causa raiz das reservas presas: a retenção da troca também para o crescimento do KV; teste curto de três correções (2026-11-22, Gabriel: "test the fix already tested, the expensive fix, the cheaper one and compare all of them in a short test (only one policy and workload) so i can decide which one we follow with")
+
+1. **Causa raiz:** a retenção da D69 só impede que *outras ativações* usem a memória liberada para o modelo da troca; o
+   KV dos modelos residentes (kvcached) cresce página a página com a memória livre do dispositivo, sem passar pelo
+   escalonador, e a toma. A D84 (`PRISM_SWAP_REARM`) só desiste da troca que não cabe mais.
+2. **`PRISM_KV_HOLD`** (padrão 0; exige `PRISM_HOLD_SWAP=1`): a cada ciclo o controlador publica a retenção por GPU como a
+   sua reserva no estado do árbitro de memória (`memory_arbiter.GPUMemoryArbiter.set_reservation`, sem contexto CUDA);
+   um modelo ativado no ciclo deixa de reter, e a sua ativação encontra a memória. Nota `kv_hold` no registro de decisões.
+   - `arbiter` (cara): com `PRISM_MEMORY_ARBITER=1` (desligado desde a D5, até 16% do tempo dos workers no lock); as
+     checagens travadas dos engines (KV e ativação) já descontam reservas de outros processos.
+   - `file` (barata): árbitro desligado; só `KVCacheManager._physical_free_size` do kvcached é trocado
+     (`kvcached_patches._apply_hold_file`), descontando a reserva lida sem lock (`memory_arbiter.HeldByOthers`, cache
+     de `PRISM_KV_HOLD_REFRESH_S` = 0,2 s); o `alloc` do kvcached já recusa quando `available_size` não basta. A
+     pré-alocação de páginas do kvcached (poucas páginas) não é checada.
+   - A retenção é a necessidade inteira do modelo (como na D69), que inclui o piso de 5% do kvcached: os residentes
+     param ~5% antes do necessário (margem conservadora).
+   Testes: `tests/policy/test_slowdown.py` (`KvHold`), `test/multi-model/test_memory_robustness.py`
+   (`test_kv_hold_*`, com `KVCACHED_SRC=/mnt/scratch/scheduler/kvcached`).
+3. **Teste curto D85:** *Residency-aware VLT* + re-arm (A9.2_S6k2_RA) em g09 — onde, na D84, ainda havia ~226 s por
+   execução com reserva em voo e o modelo sem caber (`polyaxon/d82_reservas_presas.py`) — com três braços no mesmo job:
+   `_RA` (só a D84), `_RA_HA` (+ `arbiter`), `_RA_HF` (+ `file`); 2 rep. com a ordem rodada, uma de cada vez (D82: um
+   job de 15 modelos por vez), `PRISM_OVL_DRAIN=3600`. Driver `f4_driver_start.sh f14d85`. A escolha entre as três fica
+   com Gabriel depois dos resultados (D83: sem limites fixados antes).

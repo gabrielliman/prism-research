@@ -167,5 +167,51 @@ class Rearm(_Env):
             _policy(1.0, self.SIZES, PRISM_EVICTION="throughput", PRISM_SWAP_REARM="1")
 
 
+class KvHold(_Env):
+    """D85 (PRISM_KV_HOLD): the hold of a reserved model that does not fit yet is published per GPU (it becomes the
+    controller's reservation in the arbiter state, which stops the residents' KV growth), and dropped once it fits."""
+    SIZES = Rearm.SIZES
+    RES = Rearm.RES
+
+    def _policy(self, **env):
+        p = _policy(1.0, self.SIZES, **env)
+        p.published = []
+        p._kv_hold_set = lambda gpu, nbytes: p.published.append((gpu, nbytes))
+        return p
+
+    def test_hold_is_published_then_released(self):
+        p = self._policy(PRISM_KV_HOLD="file")
+        first = {"x8": (False, 20, 120.0), **{n: (True, 0, 0.0) for n in self.RES}}
+        out1, _ = _run(p, first)
+        self.assertTrue(out1)
+        self.assertEqual(p.published, [])  # victims just chosen: x8 is reserved only from now on
+        second = {"x8": (False, 20, 125.0), **{n: (n not in out1, 0, 0.0) for n in self.RES}}
+        _run(p, second)  # victims left, 1 GB free: x8 does not fit and holds its need
+        self.assertEqual(len(p.published), 1)
+        gpu, nbytes = p.published[0]
+        self.assertEqual(gpu, 0)
+        self.assertGreater(nbytes, 15 * (1 << 30))  # an 8B's weights alone are ~15 GB
+        sg.get_available_gpu_memory = lambda device, gpu_id: 100.0
+        _, acts = _run(p, second)  # now it fits: activated, the hold goes to 0
+        self.assertIn("x8", acts)
+        self.assertEqual(p.published[-1], (0, 0))
+
+    def test_off_by_default(self):
+        p = self._policy()
+        first = {"x8": (False, 20, 120.0), **{n: (True, 0, 0.0) for n in self.RES}}
+        out1, _ = _run(p, first)
+        _run(p, {"x8": (False, 20, 125.0), **{n: (n not in out1, 0, 0.0) for n in self.RES}})
+        self.assertEqual(p.published, [])
+
+    def test_mode_must_match_the_arbiter(self):
+        with self.assertRaises(ValueError):
+            _policy(1.0, self.SIZES, PRISM_KV_HOLD="arbiter")  # arbiter off
+        with self.assertRaises(ValueError):
+            _policy(1.0, self.SIZES, PRISM_KV_HOLD="file", PRISM_MEMORY_ARBITER="1")
+        with self.assertRaises(ValueError):
+            _policy(1.0, self.SIZES, PRISM_KV_HOLD="file", PRISM_HOLD_SWAP="0")
+        _policy(1.0, self.SIZES, PRISM_KV_HOLD="arbiter", PRISM_MEMORY_ARBITER="1")
+
+
 if __name__ == "__main__":
     unittest.main()

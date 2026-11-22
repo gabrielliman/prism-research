@@ -69,10 +69,51 @@ def _alive(pid: int) -> bool:
     return state not in ("Z", "X")
 
 
+def _arbiter_base(gpu_id: int) -> str:
+    return f"/dev/shm/prism_gpu{gpu_id}_{os.environ.get('USER', 'prism')}_arbiter"
+
+
+def kv_hold_mode() -> str:
+    """D85 PRISM_KV_HOLD: whether the controller's swap holds (memory freed for a swap target that does not fit yet,
+    D69) also stop the engines' KV growth. '0' (default): no, the hold only keeps other activations out of it;
+    'arbiter': published as the controller's reservation in the arbiter state, which the engines' locked checks
+    already subtract (needs PRISM_MEMORY_ARBITER=1); 'file': the same entry, read by a patched kvcached
+    _physical_free_size without the arbiter lock (PRISM_MEMORY_ARBITER=0)."""
+    mode = os.environ.get("PRISM_KV_HOLD", "0")
+    if mode not in ("0", "arbiter", "file"):
+        raise ValueError(f"PRISM_KV_HOLD={mode!r}: expected 0, arbiter or file")
+    return mode
+
+
+class HeldByOthers:
+    """D85 PRISM_KV_HOLD=file: bytes the other processes reserve on this GPU (the controller's swap holds), read from
+    the arbiter state file without its lock (the file is replaced atomically) and cached for
+    PRISM_KV_HOLD_REFRESH_S seconds (default 0.2), so a KV free-size check costs no lock and almost never a read."""
+
+    def __init__(self, gpu_id: int, refresh_s: Optional[float] = None):
+        self.state_path = _arbiter_base(gpu_id) + ".json"
+        self.pid = os.getpid()
+        self.refresh_s = float(os.environ.get("PRISM_KV_HOLD_REFRESH_S", 0.2)) if refresh_s is None else refresh_s
+        self._at = float("-inf")
+        self._bytes = 0
+
+    def bytes(self) -> int:
+        now = time.monotonic()
+        if now - self._at >= self.refresh_s:
+            try:
+                with open(self.state_path) as f:
+                    state = {int(k): int(v) for k, v in json.load(f).items()}
+            except (FileNotFoundError, ValueError):
+                state = {}
+            self._bytes = sum(b for pid, b in state.items() if pid != self.pid and b > 0 and _alive(pid))
+            self._at = now
+        return self._bytes
+
+
 class GPUMemoryArbiter:
     def __init__(self, gpu_id: int, mem_get_info=None):
         self.gpu_id = gpu_id
-        base = f"/dev/shm/prism_gpu{gpu_id}_{os.environ.get('USER', 'prism')}_arbiter"
+        base = _arbiter_base(gpu_id)
         self.lock_path, self.state_path = base + ".lock", base + ".json"
         self.pid = os.getpid()
         self._mem_get_info = mem_get_info or (lambda: torch.cuda.mem_get_info(self.gpu_id))
@@ -171,6 +212,18 @@ class GPUMemoryArbiter:
                 self.last_reserve_wait_s = time.monotonic() - start
                 return False
             time.sleep(poll)
+
+    def set_reservation(self, nbytes: int):
+        """D85: set this process's reservation to nbytes whatever is free (0 removes it). The controller publishes
+        its swap holds with it; it never allocates GPU memory, so a handle built with mem_get_info=lambda: (0, 0)
+        needs no CUDA context."""
+        with self.locked():
+            state = self._read()
+            if nbytes > 0:
+                state[self.pid] = int(nbytes)
+            elif state.pop(self.pid, None) is None:
+                return
+            self._write(state)
 
     def release(self):
         with self.locked():

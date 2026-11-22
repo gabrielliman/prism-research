@@ -15,6 +15,11 @@ allocation paths so that a page is mapped only after checking, under the GPU's m
 
 Applied by the worker pool model runner before its first KV pool (apply(gpu_id)), only with
 PRISM_MEMORY_ARBITER=1 (off by default: kvcached runs as published).
+
+D85, PRISM_KV_HOLD=file with the arbiter off: only KVCacheManager._physical_free_size is patched, to subtract what
+the other processes reserve on the GPU (the controller's swap holds; memory_arbiter.HeldByOthers, read without the
+lock). kvcached's alloc already refuses when available_size is too small, so the residents' KV stops growing into
+memory held for a swap target. (With the arbiter on, the patched _physical_free_size above already subtracts it.)
 """
 import logging
 from typing import List
@@ -30,10 +35,15 @@ class KVMemoryUnavailable(Exception):
 
 def apply(gpu_id: int):
     global _APPLIED
-    from sglang.multi_model.memory_arbiter import get_arbiter_or_none
+    from sglang.multi_model.memory_arbiter import get_arbiter_or_none, kv_hold_mode
 
+    if _APPLIED:
+        return
     arbiter = get_arbiter_or_none(gpu_id)
-    if _APPLIED or arbiter is None:
+    if arbiter is None:
+        if kv_hold_mode() == "file":
+            _apply_hold_file(gpu_id)
+            _APPLIED = True
         return
     from kvcached import slab_allocator as sa
 
@@ -154,3 +164,24 @@ def apply(gpu_id: int):
     sa.KVCacheManager._physical_free_size = _physical_free_size
     _APPLIED = True
     logger.info(f"kvcached patched: KV pages are mapped under GPU {gpu_id}'s memory arbiter")
+
+
+def _apply_hold_file(gpu_id: int):
+    """D85 PRISM_KV_HOLD=file: kvcached's _physical_free_size minus the other processes' reservations on this GPU."""
+    from kvcached import slab_allocator as sa
+    from sglang.multi_model.memory_arbiter import HeldByOthers
+
+    held = HeldByOthers(gpu_id)
+    original = sa.KVCacheManager._physical_free_size
+
+    def _physical_free_size(self) -> int:
+        blocks = original(self)
+        nbytes = held.bytes()
+        if nbytes <= 0:
+            return blocks
+        pages = -(-nbytes // sa.PAGE_SIZE)  # rounded up: never less than what is held
+        held_blocks = -(-pages // (self.num_layers * 2)) * (sa.PAGE_SIZE // self.block_mem_size)
+        return max(0, blocks - held_blocks)
+
+    sa.KVCacheManager._physical_free_size = _physical_free_size
+    logger.info(f"kvcached patched (D85, PRISM_KV_HOLD=file): GPU {gpu_id}'s KV free size excludes the swap holds")

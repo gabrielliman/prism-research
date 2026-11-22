@@ -235,6 +235,63 @@ class TestMemoryRobustness(unittest.TestCase):
         self.assertEqual(_DEV[0], 1 * GB)  # nothing mapped, thread still alive
         self.assertTrue(mgr.page_allocator.prealloc_thd.is_alive())
 
+    def _controller_holds(self, nbytes, secs=3.0):
+        """D85: a live process (the controller) publishes a swap hold with set_reservation (no CUDA: (0, 0))."""
+        gpu_id = self.gpu_id
+
+        def hold():
+            self.ma.GPUMemoryArbiter(gpu_id, mem_get_info=lambda: (0, 0)).set_reservation(nbytes)
+            __import__("time").sleep(secs)
+
+        p = mp.get_context("fork").Process(target=hold)
+        p.start()
+        __import__("time").sleep(1)
+        return p
+
+    def _avail_gb(self, mgr):
+        return mgr.available_size() * mgr.block_mem_size * 32 * 2 / GB
+
+    def test_kv_hold_arbiter_stops_kv_growth(self):
+        self.kp.apply(self.gpu_id)
+        mgr = self._manager()
+        self.assertGreater(self._avail_gb(mgr), 70)
+        p = self._controller_holds(70 * GB)
+        avail_gb = self._avail_gb(mgr)
+        p.join()
+        self.assertLess(avail_gb, 10)  # 80 free - 70 held - 1 headroom
+        self.assertGreater(self._avail_gb(mgr), 70)  # the controller is gone: its hold no longer counts
+
+    def test_kv_hold_file_stops_kv_growth_without_the_arbiter(self):
+        os.environ.update(PRISM_MEMORY_ARBITER="0", PRISM_KV_HOLD="file")
+        try:
+            self.kp.apply(self.gpu_id)
+            self.assertTrue(self.kp._APPLIED)
+            self.assertIs(self.sa.PageAllocator.alloc_page, self.original["alloc_page"])  # only the free size
+            mgr = self._manager()
+            before = self._avail_gb(mgr)
+            p = self._controller_holds(70 * GB)
+            during = self._avail_gb(mgr)
+            blocks_per_page = mgr.page_allocator.page_size // mgr.block_mem_size
+            refused = mgr.alloc(int(20 * GB / (mgr.block_mem_size * 32 * 2)) // blocks_per_page * blocks_per_page)
+            p.join()
+            __import__("time").sleep(0.3)  # the cached value expires
+            after = self._avail_gb(mgr)
+        finally:
+            os.environ.update(PRISM_MEMORY_ARBITER="1", PRISM_KV_HOLD="0")
+        self.assertGreater(before, 70)
+        self.assertLess(during, before - 69)
+        self.assertIsNone(refused)  # 20 GB of KV do not fit beside the 70 GB hold
+        self.assertGreater(after, 70)
+
+    def test_kv_hold_file_off_leaves_kvcached_as_published(self):
+        os.environ.update(PRISM_MEMORY_ARBITER="0", PRISM_KV_HOLD="0")
+        try:
+            self.kp.apply(self.gpu_id)
+        finally:
+            os.environ["PRISM_MEMORY_ARBITER"] = "1"
+        self.assertFalse(self.kp._APPLIED)
+        self.assertIs(self.sa.KVCacheManager._physical_free_size, self.original["_physical_free_size"])
+
 
 if __name__ == "__main__":
     unittest.main()
