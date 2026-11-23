@@ -1,6 +1,6 @@
 # Plano do artigo parcial (modelos de tamanho igual) e da F15 (2026-11-23)
 
-**Estado: proposta do agente, aguardando aprovação do Gabriel (D91).** Este documento é o roteiro para a sessão que vai
+**Estado: proposta do agente; decisões D-1, D-2, D-3, D-6 e D-7 tomadas pelo Gabriel (D92); D-4 e D-5 pendentes.** Este documento é o roteiro para a sessão que vai
 executar a campanha e depois escrever o artigo. Ele não roda nada; as decisões marcadas **[HUMANO]** (seção 7) vêm antes
 de qualquer execução.
 
@@ -86,30 +86,33 @@ nas medições de outubro é igual ao upstream no caminho de uma GPU com SGLang;
 
 As comparações usam o Prism com a política dele intacta (despejo por ociosidade de 50 s) e as correções base. Proposta:
 
-- **Correções base** = tabela B (R2.1–R2.5, desfazer ativação, detecção de mortes) + restrições estruturais A1:
-  `PRISM_KV_RESERVE_REQS=4`, `PRISM_DEADLOCK_S=30`, `PRISM_MIN_RESIDENCY=10`.
-  - É a configuração `A0.1_A1` (*Idle eviction 50 s*), a mesma da D84.
-  - Sem A1, 69% dos níveis travam. Isso não invalida o nível, mas faz a comparação medir o impasse, não a decisão de
-    despejo; o impasse já é mostrado à parte, no E3.
-  - As nossas políticas usam as mesmas correções base e a mesma A1. Assim a diferença medida é só a decisão de quem sai.
-- **[HUMANO] D-1:** confirmar se a A1 entra nas correções base (recomendado) ou se as comparações usam o Prism só com as
-  correções de robustez (A0.1), aceitando os travamentos como resultado.
+- **Correções base (D92, D-1)** = tabela B (R2.1–R2.5, desfazer ativação, detecção de mortes) + as duas restrições
+  contra o impasse:
+  - reserva de KV na ativação: `PRISM_KV_RESERVE_REQS=4`, com o piso de 5% do kvcached;
+  - detector de impasse: `PRISM_DEADLOCK_S=30`.
+
+  **Sem residência mínima:** o Prism só despeja quem está ocioso há 50 s, então a residência mínima de 10 s nunca age
+  nele. As nossas políticas de troca mantêm `PRISM_MIN_RESIDENCY=10`, porque nelas um modelo pode sair ocupado.
+  - Sem essas restrições, 69% dos níveis travam. Isso não invalida o nível, mas faz a comparação medir o impasse, não a
+    decisão de despejo; o impasse é mostrado à parte, no E3.
+  - Com as mesmas correções base nas nossas políticas, a diferença medida é a decisão de quem sai.
 
 ### 1.5 Políticas
 
 | nome no artigo | config. | papel | onde roda |
 | --- | --- | --- | --- |
-| *Prism* (Idle eviction 50 s, com correções base) | `A0.1_A1` | linha de base | E1, E2, E4, E5 |
-| *Idle eviction* com janela 1 / 5 / 10 / 25 s (com correções base) | `PRISM_IDLE_THRESHOLD=k` + A1 | varredura da janela | só E2 |
+| *Prism* (Idle eviction 50 s, com correções base) | `PRISM_IDLE_THRESHOLD=50 PRISM_KV_RESERVE_REQS=4 PRISM_DEADLOCK_S=30` (novo braço, sem residência mínima) | linha de base | E1, E2, E4, E5 |
+| *Idle eviction* com janela 1 / 5 / 10 / 25 s (com correções base) | `PRISM_IDLE_THRESHOLD=k` + as mesmas correções base | varredura da janela | só E2 |
 | ***Throughput swap*** | `A0.4` | contribuição | E1, E4, E5 |
-| ***Residency-aware VLT*** + re-arm | `A9.2_S6k2_RA` | proposta | E1, E4, E5 |
+| ***Residency-aware VLT*** + re-arm | `A9.2_S6k<k>_RA`, com `k` escolhido no E0 | proposta | E0, E1, E4, E5 |
 | *Prism* sem A1 (só correções de robustez) | `A0.1` | exemplo do impasse | só E3 |
 | *Prism* código upstream (`595ec1f`) | — | exemplo das quedas | só E3, opcional |
 
-**[HUMANO] D-2:** prazo da *Residency-aware VLT*:
-- **S6 `k_R`=2** (2 × o tempo de troca do modelo, como na D82/D84): recomendado, por consistência com a política
-  escolhida na D86;
-- ou S3 `k_A`=5 (onde ela teve o maior ganho de justiça na F6.15).
+**Prazo da *Residency-aware VLT* (D92, D-2): decidido por teste.** O prazo S6 é `k_R` × o tempo de troca medido do
+modelo (`Ĉ_rot`, `c_rot.json`): com `k_R`=2, o primeiro token do modelo que está fora deve sair em até 2 trocas. O E0
+compara `k_R` ∈ {1, 2, 4} numa carga só e escolhe o valor do E1. Evidência anterior (F6.15, 5 rep., sem re-arm): `k_R`=1
+deu a menor ANTT (C1n10 15,2× contra 17,8× com 2; T1 14,9× contra 18,0×), então o 2× da campanha heterogênea não deve
+ser assumido.
 
 ### 1.6 Métricas
 
@@ -171,7 +174,7 @@ As comparações usam o Prism com a política dele intacta (despejo por ociosida
 ### 2.1 Princípios
 
 - **Do zero:**
-  - integrar o worktree `f14-no32b` no `scheduling-research` e marcar o commit (proposta de tag: `artigo-parcial-v1`);
+  - integrar o worktree `f14-no32b` no `scheduling-research` e registrar o hash do commit usado (sem tag por ora, D-7);
   - imagem `gabrielliman/prism:sglang0.3.4-cu121` sem mudança;
   - registrar commit e imagem no relatório.
 
@@ -179,12 +182,12 @@ As comparações usam o Prism com a política dele intacta (despejo por ociosida
 - **Pareamento:** cada job roda uma carga com todos os braços do experimento, intercalados, com a ordem rodada entre
   repetições (`f14_suites.sh` faz isso; para as cargas de tamanho igual, gerar suítes no mesmo padrão).
 - **Repetições:** 5 nas comparações principais; 3 nos exemplos e controles.
-- **Fim da execução uniforme:**
-  - todos os braços comparados usam o mesmo `PRISM_OVL_DRAIN` (proposta: 3600 s, como na D82/D84). Com as correções
-    base não há impasse, então ninguém fica preso;
-  - no E3 (sem A1), drenagem curta (proposta: 600 s), porque um nível travado prenderia o job por até 1 h. Nesses
-    níveis a ANTT é limite inferior, e isso é declarado;
-  - **[HUMANO] D-3.**
+- **Fim da execução uniforme (D92, D-3):** `PRISM_OVL_DRAIN=600` em **todos** os braços e experimentos, inclusive no E3.
+  - Depois de cada job, conferir se alguma requisição ficou sem resposta no limite (`nao_atendidas` > 0, ou a última
+    resposta encostada no fim da drenagem).
+  - Se ficar: **marcar o nível** (coluna `fora_do_limite` na tabela da campanha e nota no `jobs.tsv`) e **avisar o
+    Gabriel**, que decide o que fazer com ele. O nível não sai das tabelas nem é reexecutado sem essa decisão.
+  - Nos níveis marcados, a ANTT é limite inferior (a não atendida conta até o fim), o que é declarado.
 - **Bases dedicadas:**
   - reutilizar `latencia_ded.json` (D61: não se remede por mudança de dia);
   - conferir que o hash das requisições de cada carga é o do catálogo (`reports/registro/cargas.md`);
@@ -221,13 +224,14 @@ Evidência da F5 com o Prism (média de 3 repetições). "Trava" = níveis com i
 
 | exp. | o quê | cargas | braços (no mesmo job) | rep. | níveis | jobs |
 | --- | --- | --- | --- | --- | --- | --- |
-| **S** | smoke: todos os braços por 300 s, só para conferir que agem e validam | C1n10 | os 4 de E1/E2 + `A0.1` | 1 | 5 | 1 |
-| **E1** | comparação principal | C1n10, C2, C6n10, C7, T1, T2, T3 | *Prism* (`A0.1_A1`), *Throughput swap*, *Residency-aware VLT* + re-arm | 5 | 105 | 35 |
+| **S** | smoke: todos os braços por 300 s, só para conferir que agem e validam | C1n10 | *Prism* com correções base, *Throughput swap*, VLT `k_R`=1/2/4, `A0.1` | 1 | 6 | 1 |
+| **E0** | prazo da *Residency-aware VLT* (D-2) | C1n10 (300 s de carga; proposta) | VLT + re-arm com `k_R` = 1, 2, 4 | 5 | 15 | 5 |
+| **E1** | comparação principal | as cargas aprovadas na D-4 (proposta: C1n10, C2, C6n10, C7, T1, T2, T3) | *Prism* com correções base, *Throughput swap*, *Residency-aware VLT* + re-arm (`k_R` do E0) | 5 | 105 | 35 |
 | **E2** | varredura da janela de ociosidade (com correções base) | C1n10 (obrigatória), C2 (contraste) | janela 1, 5, 10, 25, 50 s | 5 (C1n10), 3 (C2) | 40 | 8 |
-| **E3** | exemplos das limitações do Prism | C6n10, T3, C1n14 | `A0.1` (sem A1) e `A0.1_A1` | 3 | 18 | 9 |
+| **E3** | exemplos das limitações do Prism | C6n10, T3, C1n14 | `A0.1` (só correções de robustez) e *Prism* com correções base | 3 | 18 | 9 |
 | **E3u** (opcional) | quedas do código upstream (`595ec1f`, via `PRISM_PYTHON_SRC`) | C1n10 a 0,2 | Prism upstream | 3 | 3 | 3, sozinho no nó |
 | **E4** | controles | C4, C5 | os 3 de E1 | 3 | 18 | 6 |
-| **E5** (opcional) | intensidade de memória | C1n14, C1n19 | os 3 de E1 | 3 | 18 | 6, sozinhos no nó |
+| **E5** (só se sobrar tempo, D92) | intensidade de memória | C1n14, C1n19 | os 3 de E1 | 3 | 18 | 6, sozinhos no nó |
 
 Notas:
 - **E2:** a janela de 50 s entra no mesmo job da varredura (pareada), não vem do E1. Não se roda a *Idle eviction 10 s*
@@ -256,11 +260,12 @@ Notas:
 
 1. Integrar o código, marcar o commit, regenerar suítes (`F15_TAG`), smoke **S** e conferência (os braços agem;
    validação; TPOT normal).
-2. **E1**, as repetições 1 de todas as cargas primeiro, depois as 2–5 (se o nó cair no meio, já há uma visão completa).
-3. **E2**, depois **E4**.
-4. **E3**, os de C1n14 sozinhos no nó.
-5. Opcionais E5 e E3u, se aprovados.
-6. Análise e relatório da F15 (`reports/fases/F15_*.md`), com o gate antes de escrever o artigo.
+2. **E0** (prazo da VLT): escolher `k_R` pela ANTT, com pior modelo e TTFT p99 ao lado; registrar a escolha.
+3. **E1**, as repetições 1 de todas as cargas primeiro, depois as 2–5 (se o nó cair no meio, já há uma visão completa).
+4. **E2**, depois **E4**.
+5. **E3**, os de C1n14 sozinhos no nó.
+6. E5 só se sobrar tempo; E3u conforme a D-5.
+7. Análise e relatório da F15 (`reports/fases/F15_*.md`), com o gate antes de escrever o artigo.
 
 ### 2.6 Análise (o que reutilizar)
 
@@ -288,14 +293,14 @@ sessão.
 
 ---
 
-## 3. Decisões pendentes do Gabriel (antes de executar)
+## 3. Decisões do Gabriel
 
-| id | decisão | recomendação do agente |
+| id | decisão | situação |
 | --- | --- | --- |
-| D-1 | A1 nas correções base do Prism usado nas comparações | sim (`A0.1_A1`, como na D84); o impasse sem A1 vai para o E3 |
-| D-2 | prazo da *Residency-aware VLT* | S6 `k_R`=2 |
-| D-3 | drenagem: 3600 s nos braços comparados; 600 s no E3 | sim |
-| D-4 | cargas principais (C1n10, C2, C6n10, C7, T1, T2, T3) e o C8 | as 7; C8 fora (janela longa, pouco a mais a dizer) |
-| D-5 | E3u (código upstream) ou reaproveitar o relatório de limites | reaproveitar o relatório (já compara base × corrigido em 54 níveis), conferindo no upstream |
-| D-6 | opcionais E5 (intensidade) | rodar se o calendário permitir; fortalece "não é só uma carga" |
-| D-7 | nome e tag do commit congelado | `artigo-parcial-v1` |
+| D-1 | correções base do Prism | **decidido (D92):** robustez + reserva de KV + detector de impasse; sem residência mínima (não age com o despejo por ociosidade) |
+| D-2 | prazo da *Residency-aware VLT* | **decidido (D92):** testar `k_R` ∈ {1, 2, 4} numa carga (E0) antes do E1 |
+| D-3 | drenagem | **decidido (D92):** 600 s em tudo; nível com requisição fora do limite é marcado e o Gabriel é avisado |
+| D-4 | cargas do E1 | **pendente:** explicação de cada carga pedida pelo Gabriel |
+| D-5 | rodar o código upstream (E3u) ou reaproveitar o relatório de limites de 2026-10-28 | **pendente:** explicação pedida |
+| D-6 | E5 (intensidade de memória) | **decidido (D92):** só se sobrar tempo |
+| D-7 | tag do código | **decidido (D92):** sem tag agora; depois do artigo, um repositório novo e limpo só com as mudanças dele, e talvez um *pull request* das políticas e correções para o Prism (a decidir depois) |

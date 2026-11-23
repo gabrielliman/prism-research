@@ -1497,3 +1497,19 @@ metrica. depois dessa busca decido sobre o f15".
    - comparação principal em 7 cargas de tamanho igual;
    - varredura da janela de ociosidade só em C1n10 e C2 (a *Idle eviction 10 s* não roda contra tudo);
    - exemplos e controles.
+
+## D92 — Decisões D-1, D-2, D-3, D-6 e D-7 do roteiro do artigo (2026-11-23, Gabriel)
+
+Roteiro: `reports/planos/2026-11-23 Plano do artigo parcial e da F15.md` (atualizado).
+
+1. **D-1:** as correções base do Prism nas comparações são as de robustez + reserva de KV na ativação + detector de
+   impasse, **sem residência mínima** ("com ociosidade dele isso não é afetado": o Prism só despeja quem está ocioso há
+   50 s). As nossas políticas de troca mantêm a residência mínima.
+2. **D-2:** o prazo da *Residency-aware VLT* (`k_R`) é escolhido por teste numa carga só (E0: `k_R` ∈ {1, 2, 4}, 5 rep.)
+   antes do E1. A F6.15 favorecia `k_R`=1 na ANTT.
+3. **D-3:** drenagem de 600 s em tudo. Toda execução é conferida; se alguma requisição ficar fora do limite, o nível é
+   marcado e o Gabriel é avisado para decidir.
+4. **D-6:** o E5 (intensidade de memória) só roda se sobrar tempo.
+5. **D-7:** sem tag agora. Depois de escrito o artigo, um repositório novo e limpo só com as mudanças dele; um *pull
+   request* das políticas e correções para o Prism fica para decidir depois.
+6. **Pendentes:** D-4 (cargas do E1) e D-5 (código upstream ou relatório de limites), com explicação pedida.
