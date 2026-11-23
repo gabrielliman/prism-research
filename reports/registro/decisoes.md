@@ -1416,3 +1416,14 @@ problema se concentra no 32B; forçar justiça para o modelo grande custa muitos
 5. **Escolha (2026-11-23, Gabriel: "keep the rearm only"):** fica só a D84 (`PRISM_SWAP_REARM=1`) nas políticas por prazo.
    `PRISM_KV_HOLD` fica no código, desligado por padrão, só para reproduzir a D85; braços `_HA`/`_HF` fora das próximas
    campanhas.
+
+## D86 — *Residency-aware VLT* + re-arm é a política guiada pela desaceleração que segue; F12 sem preempção (2026-11-23, Gabriel: "1 residency aware vlt / 2 do it / 3 do it / we can explore f12, but i dont want to use preemption")
+
+1. **Política que segue:** *Residency-aware VLT* + re-arm (A9.2_S6k2_RA). *Max-slowdown swap* (A14.9) fica no código e nos
+   dados da D82/D84 como comparação; *Throughput swap* (A0.4) continua a referência.
+2. **Desaceleração nos resultados com modelos de tamanho igual** (F14.13: F6.0, F6.15, F6.16; F5 se houver base) e
+   comparação com o ranking por SLO: aprovada.
+3. **Relatório D82 + D84 + D85:** aprovado.
+4. **F12 (custo da troca) pode ser explorada, sem preempção:** nenhum mecanismo da F12 pode interromper requisições em
+   execução das vítimas (`PRISM_SWAP_PREEMPT` fica 0, como na D68); a espera das vítimas terminando o lote (D85 item 4)
+   tem de ser atacada por outros meios.

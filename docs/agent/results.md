@@ -32,6 +32,7 @@ Each report lists the scripts, commands and run IDs needed to reproduce it.
 | `2026-10-28 Limites de carga do Prism base e correções por erro (SGLang).md` | `data/2026-10-28-limites/`, `figs/2026-10-28-limites/` |
 | `2026-10-29 Base para proposta - sobrecarga real, fragilidades e política de estadia no Prism.md` | reuses the above |
 | `2026-10-30 Variação de desempenho do nó GPU do cluster.md` | `data/2026-10-30-cluster/`, `figs/2026-10-30-cluster/` |
+| `2026-11-23 Desaceleração por modelo, reservas presas e re-arm (SGLang).md`: D82/D84/D85, per-model slowdown, the re-arm fix, the KV-hold test, D86 policy choice | `data/2026-11-23-desaceleracao-reservas/`, `figs/2026-11-23-desaceleracao-reservas/` (`polyaxon/rel_desaceleracao_reservas.py`) |
 
 ## Phase reports (`reports/fases/`)
 

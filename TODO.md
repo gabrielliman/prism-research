@@ -133,7 +133,7 @@ Leia `PLANO_AGENTE.md` antes de começar. Regras principais:
 - [ ] F14.13 Desaceleração por modelo como métrica-alvo e política guiada por ela (D81)
   - [x] ler as fontes primárias e registrar (R22 Themis, R23 Duru, R24 Eyerman e Eeckhout CAL 2013); [ ] ler Eyerman e Eeckhout 2008 e Luo et al. 2001 quando houver o texto
   - [x] poda (D81 item 6): fica A14.3; A14.2 em reavaliação; A14.6 e A14.8 paradas; braço `A14.8_S5_SF` retirado
-  - [ ] desaceleração nos resultados com modelos de tamanho igual (F6.0, F6.15, F6.16; F5 se houver base) e comparação de rankings com a visão por SLO
+  - [x] desaceleração nos resultados com modelos de tamanho igual (F5, F6.0, F6.15, F6.16) e comparação de rankings com a visão por SLO: `polyaxon/desaceleracao_iguais.py` → `reports/data/F06/desaceleracao/` (commit `2229f22`, 2026-11-19)
   - [x] [HUMANO] nota de desenho da política guiada pela desaceleração + base nova — **aprovadas na D82** (A14.9 Max-slowdown swap; 6 braços × g09, g21, g09b, real, C1n10, T1 × 2 rep.; sem cargas sem o 32B; TTFT p90/p99 sempre)
   - [x] correção dos rótulos das bases dedicadas da F14 (D82 item 6); [x] errata no relatório da F14 (D83)
   - [x] A14.9 implementada + testes (`tests/policy/test_slowdown.py`); estimativa do tempo sozinho conferida offline (razão mediana 0,85)
@@ -143,8 +143,8 @@ Leia `PLANO_AGENTE.md` antes de começar. Regras principais:
   - [x] reservas de troca presas: corrigidas na D84 (`PRISM_SWAP_REARM`); campanha D84 12/12 jobs, 72/72 VALIDA (2026-11-20 16:45 a 2026-11-22 06:46 UTC), resumo `reports/data/F14/d84/resumo_d84.md` (`polyaxon/d84_resumo.py`), com a *Idle eviction 50 s*
   - [x] D85: teste curto `PRISM_KV_HOLD` arbiter/file vs re-arm (*Residency-aware VLT*, g09, 2 rep., 6/6 VALIDA; `reports/data/F14/d85/compara.md`): diferenças dentro do ruído; no re-arm o modelo já cabe (espera = vítimas terminando o lote)
   - [x] [HUMANO] escolha da correção: só re-arm (D85 item 5, 2026-11-23); `PRISM_KV_HOLD` fica desligado
-  - [ ] [HUMANO] política guiada pela desaceleração a levar adiante: *Max-slowdown swap* + re-arm (menor média e pior modelo, caudas piores) ou *Residency-aware VLT* + re-arm (equilibrada, melhores caudas)
-  - [ ] relatório D82 + D84 (oferecer)
+  - [x] [HUMANO] política guiada pela desaceleração que segue: *Residency-aware VLT* + re-arm (D86)
+  - [x] relatório D82 + D84 + D85 (aprovado na D86): `reports/2026-11-23 Desaceleração por modelo, reservas presas e re-arm (SGLang).md`
 
 ## F12 — Redução do custo da troca (A13) · gate [HUMANO] · depois da F14 (ordem revista no gate da F14)
 - [ ] F12.1 Decomposição do custo da troca nos dados da F6.15 e da F14 (`swap_cost.py`), por política e tamanho; ordem de ataque
