@@ -1480,3 +1480,20 @@ metrica. depois dessa busca decido sobre o f15".
    envelhecimento do HRRN), que são citados. Limites da busca: não exaustiva; textos de Chameleon e Aegaeon (política de
    troca) não lidos na íntegra; refazer antes da submissão.
 3. **F15:** decisão pendente, depois desta busca.
+
+## D91 — Roteiro do artigo parcial e da F15 (proposta) (2026-11-23, Gabriel: "acho que podemos repensar a f15 para ela se tornar a execucao dos testes para o artigo, rodando tudo do zero novamente [...] quero no artigo que voce compare prism padrao (idle 50s) com as nossas politicas [...] faça um planejamento desse artigo e dessa carga de trabalho para mim (so planeje, outra sessao sera responsavel por executar e depois escrever)"; "no artigo a gente identifica esses problemas inerentes do prism e utilizamos ele com as correcoes bases para as comparacoes, deixando isso claro, para evitar termos execucoes invalidas que nao podem ser comparadas")
+
+1. **Roteiro escrito:** `reports/planos/2026-11-23 Plano do artigo parcial e da F15.md`. Proposta do agente; executa-se só depois das decisões D-1 a D-7 do roteiro.
+2. **Erros do Prism padrão (correção do Gabriel):** o artigo relata as limitações e falhas do **Prism padrão**, conferidas
+   no repositório público (`Multi-LLM/prism-research` `595ec1f`, clonado em `/mnt/scratch/scheduler/prism-upstream`) e no
+   artigo (R1):
+   - **de política:** impasse por ativação só pelos pesos; fome por despejo só de ociosos; janela fixa de 50 s;
+   - **de robustez:** tabela de limites de 2026-10-28.
+
+   Os problemas que só existem nas nossas políticas (D69, P18, reservas presas) não são atribuídos ao Prism.
+3. **Comparações com o Prism com correções base**, declaradas no texto. A proposta é incluir a A1 nas correções base
+   (D-1). O comportamento sem as correções aparece só como exemplo das limitações (E3).
+4. **F15 = campanha do artigo, do zero, com o código congelado:**
+   - comparação principal em 7 cargas de tamanho igual;
+   - varredura da janela de ociosidade só em C1n10 e C2 (a *Idle eviction 10 s* não roda contra tudo);
+   - exemplos e controles.

@@ -139,7 +139,7 @@ Os números das fases não mudam, para não quebrar as referências nos relatór
 | F5 | Linhas de base na nova metodologia | [HUMANO] | APROVADO (D49) |
 | F6 | Políticas por prazo e por atraso virtual: triagens e confirmação | [HUMANO] | concluída (gate D60; relatório `F06_politicas_por_prazo.md`) |
 | **F14** | **Modelos heterogêneos: políticas cientes do tamanho e do tempo de ativação** | [HUMANO] | APROVADO (D88; relatório `F14_modelos_heterogeneos.md`) |
-| **F15** | **Generalização com modelos de tamanho igual e confirmação** | [HUMANO] | **próxima (D89)** |
+| **F15** | **Campanha do artigo parcial (modelos de tamanho igual)** | [HUMANO] | **próxima (D89, D91)** |
 | F8 | Classes e pesos (A7), a repensar | [HUMANO] | depois da F15 (D89) |
 | F10 | Campanha final de avaliação | [HUMANO] | planejada |
 | F11 | Consolidação para artigos e dissertação | [HUMANO] | planejada |
@@ -474,16 +474,21 @@ modelo e o seu tempo de ativação melhora a justiça (entre modelos e entre cla
 resultados por modelo e por classe de tamanho, nas três vistas, com justiça e IC 95% pareado; toda diferença grande
 explicada pelos logs de decisão; limitações declaradas (70B fora, modelos substitutos). **Gate [HUMANO].**
 
-### 6.4 F15 — Generalização com modelos de tamanho igual e confirmação (próxima, D89)
+### 6.4 F15 — Campanha do artigo parcial, modelos de tamanho igual (próxima, D89, D91)
 
-**Tarefas:** F15.1 [HUMANO] cargas e políticas (proposta do agente: confirmação nas cargas de tamanho igual já usadas na
-base nova, C1n10 e T1, completando 5 repetições com as 2 da D84; generalização em cargas aprovadas que a F6 e a F14 não
-usaram para escolher políticas, C7, C2 e T2, C8 opcional, com a justificativa da seção 0.9; *Residency-aware VLT* +
-re-arm contra *Idle eviction 10 s* e *Throughput swap* no mesmo job); F15.2 campanha, 5 repetições pareadas; F15.3
-relatório `F15_generalizacao.md` com desaceleração por modelo (ANTT, pior modelo), TTFT p90/p99 e a tabela padrão, IC 95%
-pareado, inclusive onde o resultado não se mantém, com o mecanismo.
+Roteiro completo em `reports/planos/2026-11-23 Plano do artigo parcial e da F15.md` (proposta, aguardando aprovação): o artigo (tese, contribuições, o que é do Prism padrão
+conferido no upstream `Multi-LLM/prism-research` `595ec1f`, tabelas e figuras) e a campanha do zero com o código
+congelado. Resumo:
+- **Comparações:** *Prism* com correções base (*Idle eviction 50 s* + correções de robustez + A1) contra *Throughput swap*
+  e *Residency-aware VLT* + re-arm, no mesmo job, 5 repetições (E1, 7 cargas de tamanho igual).
+- **Varredura da janela de ociosidade:** só em C1n10 e C2 (E2).
+- **Exemplos das limitações do Prism sem A1:** E3.
+- **Controles:** C4, C5 (E4).
 
-**Critérios:** os da F6, por carga, com a desaceleração por modelo como métrica-alvo (D81). **Gate [HUMANO].**
+**Tarefas:** F15.1 [HUMANO] decisões D-1 a D-7 do roteiro; F15.2 código congelado, smoke, E1, E2, E4, E3 (E5 e E3u
+opcionais); F15.3 relatório `reports/fases/F15_*.md`, com o gate antes de escrever o artigo.
+
+**Critérios:** seção 2.7 do roteiro. **Gate [HUMANO].**
 
 ### 6.5 F8 — Classes e pesos (A7), a repensar (D89)
 

@@ -147,10 +147,11 @@ Leia `PLANO_AGENTE.md` antes de começar. Regras principais:
   - [x] [HUMANO] política guiada pela desaceleração que segue: *Residency-aware VLT* + re-arm (D86)
   - [x] relatório D82 + D84 + D85 (aprovado na D86): `reports/2026-11-23 Desaceleração por modelo, reservas presas e re-arm (SGLang).md`
 
-## F15 — Generalização com modelos de tamanho igual e confirmação · gate [HUMANO] · PRÓXIMA (D89)
-- [ ] F15.1 [HUMANO] Cargas e políticas (proposta: C1n10 e T1 até 5 rep. com as 2 da D84; C7, C2, T2, C8 opcional; *Residency-aware VLT* + re-arm contra *Idle eviction 10 s* e *Throughput swap*)
-- [ ] F15.2 Campanha, 5 rep. pareadas
-- [ ] F15.3 Relatório F15 (desaceleração por modelo, TTFT p90/p99, tabela padrão, IC 95% pareado)
+## F15 — Campanha do artigo parcial (modelos de tamanho igual) · gate [HUMANO] · PRÓXIMA (D89, D91)
+Roteiro: `reports/planos/2026-11-23 Plano do artigo parcial e da F15.md`
+- [ ] F15.1 [HUMANO] Decisões D-1 a D-7 do roteiro (A1 nas correções base; prazo da VLT; drenagem; cargas; E3u; E5; tag)
+- [ ] F15.2 Código congelado (tag), suítes, smoke S; E1 (7 cargas × 3 braços × 5 rep.); E2 (janela em C1n10/C2); E4 (C4, C5); E3 (Prism sem A1); opcionais E5, E3u
+- [ ] F15.3 Relatório `reports/fases/F15_*.md` (Tab. 1–7, Fig. 1–3 do roteiro), gate antes de escrever o artigo
 
 ## F8 — Classes e pesos (A7) · a repensar por inteiro depois da F15 (D89)
 - [ ] F8.0 Novo desenho com a desaceleração por modelo como alvo, para aprovação do Gabriel antes de qualquer execução
