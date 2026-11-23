@@ -105,7 +105,7 @@ Leia `PLANO_AGENTE.md` antes de começar. Regras principais:
 - [x] Gate da F6 aprovado (D60, 2026-11-11)
 - [x] F6.9 (2026-11-11, `reports/fases/F06_politicas_por_prazo.md`) Relatório F06 (confirmação + resumo da F6, inclusive os negativos)
 
-## F14 — Modelos heterogêneos: políticas cientes do tamanho e do tempo de ativação · gate [HUMANO] · PRÓXIMA (D58)
+## F14 — Modelos heterogêneos: políticas cientes do tamanho e do tempo de ativação · gate [HUMANO] · APROVADA (D88)
 - [x] F14.0 Ler no texto as fontes das distribuições de popularidade (MuxServe α 0,9/2,1, DeltaZip Zipf 1,5, BurstGPT pequenos populares, Prism §3.1 grandes populares, ServeGen) e registrar em `referencias.md`; popularidade × tamanho do LMSYS-Chat-1M para a H-real; [HUMANO] lista de modelos, cargas H e limiar de "grande perda de SLO"
   - 2026-11-11: fontes lidas no texto e registradas (R5 adendo, R11 DeltaZip, R12 BurstGPT, R13 ServeGen, R14 LMSYS-Chat-1M); popularidade × tamanho do LMSYS em `reports/data/F14/f140/popularidade.md` (`polyaxon/f14_popularity.py`); proposta aprovada (D62)
 - [x] F14.1 Baixar Llama-3.2-1B, Qwen2.5-7B, Mistral-Nemo (`hf_download.sh`); smoke de cada modelo no SGLang 0.3.4
@@ -119,7 +119,8 @@ Leia `PLANO_AGENTE.md` antes de começar. Regras principais:
 - [x] F14.8 Triagem pareada no mesmo job (campanhas 4/2 req/s, D76 parcial, D82, D84, D85)
 - [ ] F14.9 Confirmação, 5 rep.: não feita (D81 trocou a sequência pela métrica nova); proposta para a próxima fase no relatório F14
 - [x] F14.10 Relatório `reports/fases/F14_modelos_heterogeneos.md` (2026-11-23)
-  - [ ] [HUMANO] gate da F14 e ordem das fases seguintes (F13, F15, F8)
+  - [x] [HUMANO] gate da F14: APROVADO (D88, 2026-11-23)
+  - [ ] [HUMANO] ordem das fases seguintes (F13, F15, F8): Gabriel pediu explicação antes de decidir
 - [x] F14.11 Reserva planejada A14.7 sobre a Idle eviction 10 s: implementada (commit `60c187e`), smoke `c95598d0` 6/6 VALIDA (parada sem saída 0–4% no 14B/32B contra ~80% da A14.5) — **descartada na D80** (a Idle eviction 10 s é a linha de base e não recebe adaptações); código revertido, ficam R19/R20, `f14_diag_stall.py` e os dados do smoke
   - herdado pela A14.8: reter só o que falta (`PRISM_SWAP_HOLD_SHORTFALL`, D80 item 3): implementado + testes (`HoldShortfall`); ~~smoke e campanha pareada do braço `A14.8_S5_SF`~~ — **cancelado na D81** (A14.8 parada; braço retirado, nunca rodou)
   - depois: outros critérios de quem conta como faminto (hoje espera ≥ S × Ĉ_rot na A14.8), pedido do Gabriel em 2026-11-18

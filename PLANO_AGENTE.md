@@ -138,7 +138,7 @@ Os números das fases não mudam, para não quebrar as referências nos relatór
 | F4 | Restrições estruturais (A1) | automático | APROVADO (D38) |
 | F5 | Linhas de base na nova metodologia | [HUMANO] | APROVADO (D49) |
 | F6 | Políticas por prazo e por atraso virtual: triagens e confirmação | [HUMANO] | concluída (gate D60; relatório `F06_politicas_por_prazo.md`) |
-| **F14** | **Modelos heterogêneos: políticas cientes do tamanho e do tempo de ativação** | [HUMANO] | **relatório escrito (`F14_modelos_heterogeneos.md`), gate pendente** |
+| **F14** | **Modelos heterogêneos: políticas cientes do tamanho e do tempo de ativação** | [HUMANO] | APROVADO (D88; relatório `F14_modelos_heterogeneos.md`) |
 | F13 | Política candidata: troca por throughput com garantia de justiça (A12) | [HUMANO] | planejada (D55) |
 | F15 | Generalização das políticas finais | [HUMANO] | planejada (D55) |
 | F8 | Prazos ponderados e classes de SLO (A7) | automático | planejada |

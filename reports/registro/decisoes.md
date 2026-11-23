@@ -1436,3 +1436,10 @@ problema se concentra no 32B; forçar justiça para o modelo grande custa muitos
 2. **O que muda:** a F13 deixa de depender de "mecanismos da F12 aprovados"; o gate da F14 decide a ordem de F13, F15 e
    F8; o `Ĉ_rot` da tabela da F14 (`reports/registro/c_rot_f14.json`) fica como está (a F12.5 o remediria).
 3. **Fica:** a restrição de não usar preempção (D86 item 4) vale para o resto do plano, como já valia desde a D68.
+
+## D88 — Gate da F14 aprovado (2026-11-23, Gabriel: "1 aprovar")
+
+1. **F14 aprovada** com os critérios do relatório `reports/fases/F14_modelos_heterogeneos.md`: IC 95% pareado parcial
+   (só na comparação final da D84, 2 pares por carga) e sem a confirmação de 5 repetições (F14.9), que passa adiante.
+2. **Ordem das fases seguintes (F13, F15, F8): pendente.** O Gabriel pediu a explicação de cada ponto da proposta do
+   agente antes de decidir. Nenhuma mudança de código nesta sessão daqui em diante (pedido do Gabriel).
