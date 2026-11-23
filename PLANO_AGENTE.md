@@ -121,8 +121,6 @@ Em todo relatório e toda apresentação com resultados de uma política nova:
   - preempção global piora ou empata; fica só como decisão por troca (A9.4);
   - encerradas com resultado negativo: A9.1, A2.3, A3.1, A10.1;
   - o custo real de uma troca é dominado pela saída da vítima e pela espera do ciclo, não pela carga dos pesos: num 8B, ativação ~1,4 s, troca 6,4 s com preempção e 15,7 s sem (p90 65 s) (`c_rot.json`).
-- **Cortado do plano (D55, D57):** controle de admissão e toda recusa de requisições (F7), arbitragem Moore-Hodgson (A6, A0.5), oráculo offline (F9), e as variantes A2.2, A3.2, A3.3, A4 original, A9.3, A10.2, A10.3. Os números de fase F7 e F9 ficam vagos.
-- **Cortado do plano (D87, 2026-11-23):** redução do custo da troca (F12, mecanismos A13.1–A13.4), por não acrescentar ao artigo pretendido. O número F12 fica vago.
 
 ---
 
@@ -147,7 +145,7 @@ Os números das fases não mudam, para não quebrar as referências nos relatór
 | F10 | Campanha final de avaliação | [HUMANO] | planejada |
 | F11 | Consolidação para artigos e dissertação | [HUMANO] | planejada |
 
-A ordem de F13, F15 e F8 depois da F14 é revista no gate da F14 (a F12 saiu na D87), com os resultados dela. O artigo de resultados parciais foi adiado sem data (D49); a F10 sustenta o artigo final (EuroSys 2028, setembro de 2027, ou MLSys 2028, outubro de 2027).
+A ordem de F13, F15 e F8 depois da F14 é revista no gate da F14, com os resultados dela. O artigo de resultados parciais foi adiado sem data (D49); a F10 sustenta o artigo final (EuroSys 2028, setembro de 2027, ou MLSys 2028, outubro de 2027).
 
 ---
 
@@ -242,13 +240,6 @@ ativação por ciclo). Código: `policy/deadline.py`, `policy/structural.py`, `s
   - **A14.4 Ociosidade e residência mínima por custo** (sobre a A0.2+A1): limiar de ociosidade e `T_min` proporcionais ao
     custo de recarregar o modelo (manter mais tempo quem custa caro para voltar; keep-alive por modelo, R7; custo por
     tamanho, R8).
-- ~~**A13 — mecanismos de redução do custo da troca (F12, D55).**~~ **Cortada na D87 (F12 fora do plano); texto mantido
-  só como registro.** Decomposição do `Ĉ_rot` nos dados da F6.15
-  (`swap_cost.py`: espera pelo ciclo, saída da vítima, liberação da memória/P11, fila do carregador, ativação); depois,
-  na ordem que a decomposição indicar: A13.1 ativação no evento de memória liberada; A13.2 controlador orientado a
-  evento (ciclo de 5 s só como limite de segurança); A13.3 saída parcial da vítima (termina as requisições que acabam
-  dentro da folga de quem entra, preempta o resto); A13.4 cancelar a desativação de um modelo pedido de novo (hoje ele é
-  recarregado noutro worker em 4–7% das desativações; o SwapServeLLM bloqueia a vítima, R3).
 - **A12 — troca por throughput com garantia de justiça (F13, D55).** Parte da A0.4 e acrescenta uma garantia de justiça
   entre modelos, para ter o total da A0.4 com a justiça da A9.2: A12.1 limite de espera por modelo (acima de
   `k_J · Ĉ_rot(m)`, o modelo passa na frente do critério de throughput); A12.2 pontuação mista (throughput/GB + `w_J` ×
@@ -490,20 +481,7 @@ modelo e o seu tempo de ativação melhora a justiça (entre modelos e entre cla
 resultados por modelo e por classe de tamanho, nas três vistas, com justiça e IC 95% pareado; toda diferença grande
 explicada pelos logs de decisão; limitações declaradas (70B fora, modelos substitutos). **Gate [HUMANO].**
 
-### 6.4 F12 — Redução do custo da troca (A13) — CORTADA (D87)
-
-Fora do plano desde a D87 (2026-11-23): não acrescenta ao artigo pretendido. O texto abaixo fica só como registro.
-
-**Tarefas:** F12.1 decomposição do custo da troca nos dados da F6.15 e da F14, por política e por tamanho; F12.2 desenho
-de A13.1–A13.4 na ordem que a decomposição indicar (literatura, aprovação); F12.3 implementação atrás de `PRISM_*`, com
-estados explícitos (D45) e testes; F12.4 triagem pareada (com × sem cada mecanismo) nas melhores políticas, 2
-repetições, e confirmação de 5 do que entrar; F12.5 remedir `Ĉ_rot` (e decidir, com registro, se a base do S6 muda) e
-relatório `F12_custo_da_troca.md`.
-
-**Critérios:** `Ĉ_rot` (p50, p90) e decomposição, pareados, com IC 95%; efeito nas políticas pelo objetivo da seção 7;
-nenhum nível inválido novo sem explicação. **Gate [HUMANO].**
-
-### 6.5 F13 — Política candidata: troca por throughput com garantia de justiça (A12)
+### 6.4 F13 — Política candidata: troca por throughput com garantia de justiça (A12)
 
 **Tarefas:** F13.1 literatura (VTC e justiça em serving multi-modelo e multi-inquilino) e desenho de A12.1–A12.3 para
 aprovação; F13.2 implementação e testes (com as adaptações da F14 aprovadas); F13.3 triagem, 2
@@ -513,7 +491,7 @@ repetições, contra A0.2+A1, A0.4, A9.2 e a vencedora da F6.15, nas cargas da F
 
 **Critérios:** os da F6, com o objetivo da seção 7. **Gate [HUMANO].**
 
-### 6.6 F15 — Generalização das políticas finais
+### 6.5 F15 — Generalização das políticas finais
 
 **Tarefas:** F15.1 escolher, com a justificativa da seção 0.9, cargas aprovadas que a F6 e a F14 não usaram (proposta:
 C7, C2, T2; C8 opcional); F15.2 políticas finais contra A0.2+A1 e A0.4, 5 repetições pareadas; F15.3 relatório
@@ -521,7 +499,7 @@ C7, C2, T2; C8 opcional); F15.2 políticas finais contra A0.2+A1 e A0.4, 5 repet
 
 **Critérios:** os da F6, por carga. **Gate [HUMANO].**
 
-### 6.7 F8 — Prazos ponderados e classes (A7)
+### 6.6 F8 — Prazos ponderados e classes (A7)
 
 **Tarefas:** F8.0 reapresentar ao Gabriel os SLOs das classes (provisórios na D19) com os dados até aqui e esperar a
 confirmação; F8.1 classes e pesos nas políticas finais; F8.2 campanha em C9 e C6 com proporções de classe variadas; F8.3
@@ -530,7 +508,7 @@ ou ponderado) decidido pelo Gabriel; relatório F08.
 
 **Critérios:** curvas completas nas três vistas e por classe; objetivo registrado em `decisoes.md`. **Gate automático.**
 
-### 6.8 F10 — Campanha final
+### 6.7 F10 — Campanha final
 
 **Tarefas:** congelar commit e imagem; matriz completa (cargas aprovadas, incluindo as heterogêneas, × políticas finais ×
 níveis de sobrecarga × SLOs) com as repetições mínimas; tabelas e figuras regeneráveis por um comando a partir de
@@ -539,7 +517,7 @@ níveis de sobrecarga × SLOs) com as repetições mínimas; tabelas e figuras r
 **Critérios:** C-V1–C-V3; zero execuções inválidas sem explicação; toda figura e tabela nas três vistas e com justiça.
 **Gate [HUMANO].**
 
-### 6.9 F11 — Consolidação
+### 6.8 F11 — Consolidação
 
 Pacote de artefatos (código, configurações, cargas ou scripts de adaptação, dados agregados, scripts de figuras) e
 rascunhos das seções de avaliação dos artigos e da dissertação. **Gate [HUMANO].**
@@ -612,7 +590,6 @@ Para o TPOT: a fração das violações que ocorrem durante uma troca (`viol_tpo
 2. Início da F14: lista final de modelos e cargas heterogêneas.
 3. Durante a F14: desenho das adaptações A14 antes de implementar.
 4. Gate da F14: ordem das fases seguintes (F13, F15, F8).
-5. (F12 cortada na D87.)
-6. F13: política candidata principal e parâmetros.
-7. Início da F15: cargas da generalização. Início da F8: SLOs das classes.
-8. Após F8: objetivo padrão. Após F10: conclusões e limitações a declarar.
+5. F13: política candidata principal e parâmetros.
+6. Início da F15: cargas da generalização. Início da F8: SLOs das classes.
+7. Após F8: objetivo padrão. Após F10: conclusões e limitações a declarar.

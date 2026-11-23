@@ -449,8 +449,8 @@ deixava um modelo para trás.
 ## 9. Próximos passos
 
 - **Relatório da F14 e gate (F14.10):** ordem das fases seguintes (F13, F15, F8).
-- A espera que sobra (vítimas terminando as requisições em curso) fica como limitação declarada: a F12 (redução do
-  custo da troca) saiu do plano na D87, por não acrescentar ao artigo pretendido, e a preempção continua fora (D68, D86).
+- A espera que sobra (vítimas terminando as requisições em curso) fica como limitação declarada; a preempção continua
+  fora (D68, D86).
 
 ## Reprodução
 

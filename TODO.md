@@ -25,7 +25,7 @@ Leia `PLANO_AGENTE.md` antes de começar. Regras principais:
 
 ## F2 — Instrumentação, validador e estimadores · gate [HUMANO]
 - [x] F2.1 Logs estruturados do controlador (retrato de estado + ações + motivo) e das requisições (prazo, classe, estado final) (2026-11-04, `decision_log.py` + `PRISM_DECISION_LOG`, `overload_load.py`; tests/controller/test_decision_log.py; reports/fases/F02_instrumentacao.md)
-- [x] F2.2 `validate_run.py` (V1–V15) e `validate_campaign.py` (C-V1–C-V3) (2026-11-04, polyaxon/; V6 N/A até a F7; decisões D10, D11, D16)
+- [x] F2.2 `validate_run.py` (V1–V15) e `validate_campaign.py` (C-V1–C-V3) (2026-11-04, polyaxon/; V6 N/A; decisões D10, D11, D16)
 - [x] F2.2a Teste retroativo do validador nos dados de 28/10 (falhas conhecidas detectadas; execuções limpas aprovadas) (2026-11-04, reports/data/F02/validador/retro.csv: 17/17 e 37/37)
 - [x] F2.3 Estimador `Ĉ_at(m)` (tamanho + memória livre + ativações concorrentes), erro registrado (2026-11-04, reports/data/F02/cat/: erro mediano 11,8%; D12)
 - [x] F2.4 Estimador de prefill `p̂_r`, erro registrado (2026-11-04, reports/data/F02/iso2/iso_fit.md: 12,4% / 18,0%; D18)
@@ -104,7 +104,6 @@ Leia `PLANO_AGENTE.md` antes de começar. Regras principais:
 - [x] F6.18 (2026-11-11, `polyaxon/f615_decomp.py`, tabela D do relatório da F6.15) Decomposição evitável/inevitável nos níveis S3/S6
 - [x] Gate da F6 aprovado (D60, 2026-11-11)
 - [x] F6.9 (2026-11-11, `reports/fases/F06_politicas_por_prazo.md`) Relatório F06 (confirmação + resumo da F6, inclusive os negativos)
-- [-] Cortados (D55): F6.2 A2.2; A3.2/A3.3; F6.5 A4 (virou a A12, F13); F6.6 ablação ampla (virou a F15); F6.7 sensibilidade de margem/`H`/`θ`/ciclo; F6.11 comparação com `fair`; F6.12 A9.3; A10.2/A10.3; F6.8 absorvido nos critérios de cada fase
 
 ## F14 — Modelos heterogêneos: políticas cientes do tamanho e do tempo de ativação · gate [HUMANO] · PRÓXIMA (D58)
 - [x] F14.0 Ler no texto as fontes das distribuições de popularidade (MuxServe α 0,9/2,1, DeltaZip Zipf 1,5, BurstGPT pequenos populares, Prism §3.1 grandes populares, ServeGen) e registrar em `referencias.md`; popularidade × tamanho do LMSYS-Chat-1M para a H-real; [HUMANO] lista de modelos, cargas H e limiar de "grande perda de SLO"
@@ -146,8 +145,6 @@ Leia `PLANO_AGENTE.md` antes de começar. Regras principais:
   - [x] [HUMANO] política guiada pela desaceleração que segue: *Residency-aware VLT* + re-arm (D86)
   - [x] relatório D82 + D84 + D85 (aprovado na D86): `reports/2026-11-23 Desaceleração por modelo, reservas presas e re-arm (SGLang).md`
 
-## ~~F12 — Redução do custo da troca (A13)~~ · **cortada do plano na D87 (2026-11-23)**: não acrescenta ao artigo pretendido; nada tinha começado
-
 ## F13 — Política candidata: troca por throughput com garantia de justiça (A12) · gate [HUMANO]
 - [ ] F13.1 Literatura (VTC e justiça em serving multi-modelo) + desenho de A12.1–A12.3
 - [ ] F13.2 Implementação + testes (com as adaptações da F14 aprovadas)
@@ -159,9 +156,6 @@ Leia `PLANO_AGENTE.md` antes de começar. Regras principais:
 - [ ] F15.1 [HUMANO] Cargas não usadas na F6 nem na F14 (proposta: C7, C2, T2; C8 opcional), com justificativa da seção 0.9
 - [ ] F15.2 Políticas finais contra A0.2+A1 e A0.4, 5 rep. pareadas
 - [ ] F15.3 Relatório F15
-
-## F7 — **CORTADA (D55, D57)**
-## F9 — **CORTADA (D55)**
 
 ## F8 — Classes e pesos (A7) · gate automático
 - [ ] F8.0 Antes de começar: reapresentar ao Gabriel os SLOs das classes (provisórios na D19: interativa S2 `k_T`=10, `k_D`=5; lote TTFT 60 s, sem TPOT) com os dados da F5–F13, e esperar a confirmação
