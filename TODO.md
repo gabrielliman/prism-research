@@ -110,26 +110,27 @@ Leia `PLANO_AGENTE.md` antes de começar. Regras principais:
   - 2026-11-11: fontes lidas no texto e registradas (R5 adendo, R11 DeltaZip, R12 BurstGPT, R13 ServeGen, R14 LMSYS-Chat-1M); popularidade × tamanho do LMSYS em `reports/data/F14/f140/popularidade.md` (`polyaxon/f14_popularity.py`); proposta aprovada (D62)
 - [x] F14.1 Baixar Llama-3.2-1B, Qwen2.5-7B, Mistral-Nemo (`hf_download.sh`); smoke de cada modelo no SGLang 0.3.4
   - 2026-11-11: 3 modelos baixados e com smoke VALIDA (O5); K1 por memória com 14B+32B no mesmo ciclo (O4), contorno folga 3 GB; decisão (a)/(b) pendente para a F14.2
-- [ ] F14.2 Base dedicada (`latencia_ded.json`) e `Ĉ_at`/`Ĉ_rot` por modelo, com e sem preempção (substitui os extrapolados de 27,5 e 61 GB)
-- [ ] F14.3 Cargas H-unif, H-G-α, H-P-α (α ∈ {0,9; 2,1}; 1,5 opcional), H-real em `workloads.py`; `cargas.md`; dry runs VALIDA
-- [ ] F14.4 Métricas por classe de tamanho (`slo_metrics.py`, `f60_fairness.py`, padrão das tabelas)
-- [ ] F14.5 Linha de base heterogênea, 2 rep.: A0.2+A1, A0.4, A9.2, A2.1 e a vencedora da F6.15, sem adaptação, nas cargas H e no C10
-- [ ] F14.6 Literatura (custo por tamanho: R7, R8, serving multi-modelo heterogêneo) + desenho de A14.1–A14.4 para aprovação
-- [ ] F14.7 Implementação atrás de `PRISM_*` + testes
-- [ ] F14.8 Triagem, 2 rep.: cada adaptação pareada com a versão sem adaptação, A0.2+A1 e A0.4; S3 `k_A`=5, S6 `k_R` ∈ {1, 2, 4}; smoke antes
-- [ ] F14.9 Confirmação, 5 rep., do que passar
-- [ ] F14.10 Relatório F14; [HUMANO] ordem das fases seguintes
+- [x] F14.2 Base dedicada (`latencia_ded.json`) e `Ĉ_rot` por modelo (`c_rot_f14.json`, `polyaxon/crot_table.py`); bases refeitas para a `mix15p` (D71), rótulos corrigidos (D82)
+- [x] F14.3 Cargas H (unif, g09, g21, p09, p21, real, g09b) em `workloads.py`; secas 16/16 e checagem de trocas 7/7 VALIDA (D64, D71)
+- [x] F14.4 Métricas por classe de tamanho e por modelo (`polyaxon/f14_analysis.py`, `f14_report_tables.py`); desaceleração por modelo (`f14_desaceleracao.py`, D81)
+- [x] F14.5 Linha de base heterogênea junto com as adaptações (D66): campanha 4 req/s (104/104) e 2 req/s (40/40); base nova D82 (72/72)
+- [x] F14.6 Literatura (R15–R24) + desenhos aprovados (D67, D75, D76, D82)
+- [x] F14.7 Implementação atrás de `PRISM_*` + testes (A14.2, A14.3, A14.5–A14.9, re-arm)
+- [x] F14.8 Triagem pareada no mesmo job (campanhas 4/2 req/s, D76 parcial, D82, D84, D85)
+- [ ] F14.9 Confirmação, 5 rep.: não feita (D81 trocou a sequência pela métrica nova); proposta para a próxima fase no relatório F14
+- [x] F14.10 Relatório `reports/fases/F14_modelos_heterogeneos.md` (2026-11-23)
+  - [ ] [HUMANO] gate da F14 e ordem das fases seguintes (F13, F15, F8)
 - [x] F14.11 Reserva planejada A14.7 sobre a Idle eviction 10 s: implementada (commit `60c187e`), smoke `c95598d0` 6/6 VALIDA (parada sem saída 0–4% no 14B/32B contra ~80% da A14.5) — **descartada na D80** (a Idle eviction 10 s é a linha de base e não recebe adaptações); código revertido, ficam R19/R20, `f14_diag_stall.py` e os dados do smoke
   - herdado pela A14.8: reter só o que falta (`PRISM_SWAP_HOLD_SHORTFALL`, D80 item 3): implementado + testes (`HoldShortfall`); ~~smoke e campanha pareada do braço `A14.8_S5_SF`~~ — **cancelado na D81** (A14.8 parada; braço retirado, nunca rodou)
   - depois: outros critérios de quem conta como faminto (hoje espera ≥ S × Ĉ_rot na A14.8), pedido do Gabriel em 2026-11-18
-- [ ] F14.12 Revisão da F14 (D75, 2026-11-18)
+- [x] F14.12 Revisão da F14 (D75, 2026-11-18)
   - [x] P18 (Swap hold da Throughput swap vazava) corrigido + testes; errata no relatório e na apresentação da F14
   - [x] A14.3 EDF with swap-time slack e A14.2 Size-aware residency-aware VLT construídas + testes; prazo S6 com a tabela da F14 no cliente (`PRISM_CROT_FILE`); braços S6 em `f14_suites.sh`
   - [x] desenho da A14.8 aprovado (D76; Starvation-aware Throughput swap: HRRN + limite de fome S)
   - [x] A14.8 implementada + testes (D76)
   - [x] smoke `f14_d75_smoke_suite.tsv` (job `0ea0a529`, 4/4 VALIDA; P18 sem vazamento, S6 = 2 × Ĉ_rot por modelo; A14.8 só disparou com σ = 16,5: residência mínima de 20 s das vítimas, ver `reports/data/F14/d75smoke/smoke_check.txt`)
   - [x] campanha aprovada (D76): 7 braços × 8 cargas, 1 rep., S6 `k_R`=2 — **cortada na D81** com g09, g21, real, g09b completas e unif com 5 de 7 braços (todas VALIDA); análise em `reports/data/F14/apresentacao/d76_parcial`, desaceleração na apresentação de 2026-11-19
-- [ ] F14.13 Desaceleração por modelo como métrica-alvo e política guiada por ela (D81)
+- [x] F14.13 Desaceleração por modelo como métrica-alvo e política guiada por ela (D81); escolhida *Residency-aware VLT* + re-arm (D86)
   - [x] ler as fontes primárias e registrar (R22 Themis, R23 Duru, R24 Eyerman e Eeckhout CAL 2013); [ ] ler Eyerman e Eeckhout 2008 e Luo et al. 2001 quando houver o texto
   - [x] poda (D81 item 6): fica A14.3; A14.2 em reavaliação; A14.6 e A14.8 paradas; braço `A14.8_S5_SF` retirado
   - [x] desaceleração nos resultados com modelos de tamanho igual (F5, F6.0, F6.15, F6.16) e comparação de rankings com a visão por SLO: `polyaxon/desaceleracao_iguais.py` → `reports/data/F06/desaceleracao/` (commit `2229f22`, 2026-11-19)

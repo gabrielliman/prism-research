@@ -41,6 +41,7 @@ Each report lists the scripts, commands and run IDs needed to reproduce it.
 | `F00_inventario.md`, `F00_reconhecimento.md` | F0: inventory of problems and reproduction of the baseline. Data in `data/F00/` |
 | `F01_robustez.md` | F1: remaining robustness (freeze T1, losses, P11, P12, code A/B). Data in `data/F01/`, figs in `figs/F01/` |
 | `F02_instrumentacao.md` | F2: decision log, validator, estimators, SLO families and curves. Data in `data/F02/` (`validador/`, `cat/`, `curvas/`, `ded/`, `iso*/`, `sobrecusto/`, `estimadores/`, `codigo/`) |
+| `F14_modelos_heterogeneos.md` | F14: models of 1B–32B on one GPU, per-model slowdown, re-arm, Residency-aware VLT + re-arm chosen (D86). Data in `data/F14/` and `data/2026-11-23-desaceleracao-reservas/` |
 
 For the current state of the mission, read the gate line at the end of the latest `reports/fases/` report and the
 open items in `TODO.md`.
