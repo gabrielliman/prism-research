@@ -479,14 +479,15 @@ explicada pelos logs de decisão; limitações declaradas (70B fora, modelos sub
 Roteiro completo em `reports/planos/2026-11-23 Plano do artigo parcial e da F15.md` (proposta, aguardando aprovação): o artigo (tese, contribuições, o que é do Prism padrão
 conferido no upstream `Multi-LLM/prism-research` `595ec1f`, tabelas e figuras) e a campanha do zero com o código
 congelado. Resumo:
-- **Comparações:** *Prism* com correções base (*Idle eviction 50 s* + correções de robustez + A1) contra *Throughput swap*
-  e *Residency-aware VLT* + re-arm, no mesmo job, 5 repetições (E1, 7 cargas de tamanho igual).
-- **Varredura da janela de ociosidade:** só em C1n10 e C2 (E2).
-- **Exemplos das limitações do Prism sem A1:** E3.
-- **Controles:** C4, C5 (E4).
+- **Cargas (D93):** C1 com 12 modelos (o dobro do que cabe), T1, T2, T3 (C6 pendente); controles C4, C5.
+- **Comparações:** *Prism* com correções base (robustez + reserva de KV + detector de impasse) contra *Throughput swap* e
+  *Residency-aware VLT* + re-arm, no mesmo job.
+- **Ordem (D93):** Fase 1, o inédito (base dedicada do C1n12, prazo da VLT, varredura da janela de ociosidade, VLT nas
+  cargas reais e nos controles), comparado com os resultados antigos marcados; Fase 2, a confirmação do que já tínhamos
+  (comparação completa, controles, exemplos do impasse, código upstream).
 
-**Tarefas:** F15.1 [HUMANO] decisões D-1 a D-7 do roteiro; F15.2 código congelado, smoke, E1, E2, E4, E3 (E5 e E3u
-opcionais); F15.3 relatório `reports/fases/F15_*.md`, com o gate antes de escrever o artigo.
+**Tarefas:** F15.1 [HUMANO] D-4b (C6) do roteiro; F15.2 Fase 1 (B0, S, E0, E2, E1a, E4a) e mini-relatório; F15.3
+Fase 2 (E1, E4, E3, E3u; E5 só se sobrar tempo); F15.4 relatório `reports/fases/F15_*.md`, com o gate antes de escrever o artigo.
 
 **Critérios:** seção 2.7 do roteiro. **Gate [HUMANO].**
 

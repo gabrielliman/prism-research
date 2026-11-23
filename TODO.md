@@ -149,9 +149,10 @@ Leia `PLANO_AGENTE.md` antes de começar. Regras principais:
 
 ## F15 — Campanha do artigo parcial (modelos de tamanho igual) · gate [HUMANO] · PRÓXIMA (D89, D91)
 Roteiro: `reports/planos/2026-11-23 Plano do artigo parcial e da F15.md`
-- [ ] F15.1 [HUMANO] Decisões D-1 a D-7 do roteiro (A1 nas correções base; prazo da VLT; drenagem; cargas; E3u; E5; tag)
-- [ ] F15.2 Código congelado (tag), suítes, smoke S; E1 (7 cargas × 3 braços × 5 rep.); E2 (janela em C1n10/C2); E4 (C4, C5); E3 (Prism sem A1); opcionais E5, E3u
-- [ ] F15.3 Relatório `reports/fases/F15_*.md` (Tab. 1–7, Fig. 1–3 do roteiro), gate antes de escrever o artigo
+- [x] F15.1 [HUMANO] Decisões D-1 a D-7 (D92, D93); [ ] D-4b: C6 entra?
+- [ ] F15.2 Fase 1, o inédito: base dedicada do C1n12 (B0), smoke (S), prazo da VLT + C1n12 completo (E0), varredura da janela (E2), VLT nas cargas reais (E1a) e nos controles (E4a); mini-relatório contra os resultados antigos marcados
+- [ ] F15.3 Fase 2, a confirmação: E1 completo (T1, T2, T3 + C6), E4, E3 (Prism sem as correções contra o impasse), E3u (código upstream); E5 só se sobrar tempo
+- [ ] F15.4 Relatório `reports/fases/F15_*.md` (Tab. 1–7, Fig. 1–3 do roteiro), gate antes de escrever o artigo
 
 ## F8 — Classes e pesos (A7) · a repensar por inteiro depois da F15 (D89)
 - [ ] F8.0 Novo desenho com a desaceleração por modelo como alvo, para aprovação do Gabriel antes de qualquer execução

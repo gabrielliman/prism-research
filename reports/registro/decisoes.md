@@ -1513,3 +1513,22 @@ Roteiro: `reports/planos/2026-11-23 Plano do artigo parcial e da F15.md` (atuali
 5. **D-7:** sem tag agora. Depois de escrito o artigo, um repositório novo e limpo só com as mudanças dele; um *pull
    request* das políticas e correções para o Prism fica para decidir depois.
 6. **Pendentes:** D-4 (cargas do E1) e D-5 (código upstream ou relatório de limites), com explicação pedida.
+
+## D93 — Cargas do artigo, código upstream e regra "inédito primeiro" (2026-11-23, Gabriel)
+
+Gabriel: "1 acho que fica interessante se for o dobro do que cabe, então 12 modelos [...] 2 acho que não precisa entrar,
+muito artificial / 3 em dúvida se entra [...] se achar algum artigo que fortaleça essa ou outra traga para mim / 4 não
+entra / 5 entra / 6 entra / 7 entra / 8 não entra / gostei das de controle / rodaria de novo, mas para tudo que vamos rodar
+de novo siga essa regra: rodamos primeiro o que não temos e comparamos com os que já temos (marcando que é resultado
+antigo) e depois que terminamos o inédito rodamos o que já tínhamos para confirmar".
+
+1. **Cargas:**
+   - **entram:** C1 com 12 modelos (o dobro do que cabe, carga nova, base dedicada a medir), T1, T2, T3, e os
+     controles C4, C5;
+   - **saem:** C2, C7, C8;
+   - **C6 pendente (D-4b).** Evidência encontrada no próprio artigo do Prism (R1, adendo D93): o conjunto de modelos
+     ativos muda 54–766 vezes por hora nos quatro traces de produção. Se entrar, com 12 modelos.
+2. **D-5:** o código upstream roda de novo (E3u), na fase de confirmação.
+3. **Regra para toda reexecução:** primeiro o inédito, comparado com os resultados que já temos marcados como antigos;
+   depois a reexecução do que já tínhamos, para confirmar. O roteiro foi reorganizado em Fase 1 (inédito) e Fase 2
+   (confirmação).

@@ -67,6 +67,17 @@ Yu, Xing et al., OSDI 2026. arXiv 2505.04021 (v3): <https://arxiv.org/abs/2505.0
   experimento põe as quatro classes de tamanho numa só GPU. Base da mistura `mix15p` (frações da Tabela 3 escaladas
   para 15 instâncias); o texto do artigo deve dizer "segue a distribuição de tamanhos dos modelos avaliados pelo Prism",
   não "a configuração do Prism".
+- **Adendo (D93, 2026-11-23, `Prism.pdf` na raiz do repositório principal, lido com `pypdf`):**
+  - §3.1 (p. 5): "only a small subset is active at any moment, and this subset changes rapidly over time [...] Across
+    the four traces, 23%–50% of models are active concurrently on average, and the active set changes 54–766 times per
+    hour".
+  - Apêndice A.1 (p. 19): Novita "still averages 54 switches per hour, meaning the active set changes almost once per
+    minute"; a correlação da taxa de cada modelo entre dias consecutivos fica perto de zero.
+  - Apêndice (p. 20): janela de ociosidade longa (> 80 s) faz modelos ociosos "hoard GPU memory [...] resulting in
+    resource starvation"; ~45 s dá o melhor equilíbrio.
+
+  **Por que:** fundamenta a carga C6 (popularidade que gira a cada 60 s) como caso real, e mostra que os autores tratam
+  a fome como uma questão de janela, o que a varredura da janela (E2) contesta.
 
 ## R2 — Serving DNNs like Clockwork: Performance Predictability from the Bottom Up
 
