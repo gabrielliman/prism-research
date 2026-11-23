@@ -144,7 +144,7 @@ Os números das fases não mudam, para não quebrar as referências nos relatór
 | F10 | Campanha final de avaliação | [HUMANO] | planejada |
 | F11 | Consolidação para artigos e dissertação | [HUMANO] | planejada |
 
-Depois da F14: F15, F8 (repensada), F10, F11 (D89). **Artigo parcial (D89):** descobertas e políticas com modelos de tamanho igual; os resultados com modelos heterogêneos (F14) ficam para um artigo posterior. A F10 sustenta o artigo final (EuroSys 2028, setembro de 2027, ou MLSys 2028, outubro de 2027).
+Depois da F14: F15, F8 (repensada), F10, F11 (D89). **Artigo parcial (D89, D90):** com modelos de tamanho igual: limitações do Prism sob sobrecarga numa GPU, os erros identificados (sobretudo de política), as mudanças e as políticas propostas (a *Throughput swap* como contribuição), a desaceleração por modelo como medida de fome e como o SLO a esconde; os resultados com modelos heterogêneos (F14) ficam para um artigo posterior. A F10 sustenta o artigo final (EuroSys 2028, setembro de 2027, ou MLSys 2028, outubro de 2027).
 
 ---
 

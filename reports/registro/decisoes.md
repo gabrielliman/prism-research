@@ -1457,3 +1457,26 @@ problema se concentra no 32B; forçar justiça para o modelo grande custa muitos
 4. **F8 fica depois da F15 e será repensada por inteiro** (o desenho anterior era para a métrica por SLO); o novo desenho
    vai para aprovação antes de qualquer execução.
 5. Ordem: F15 → F8 (repensada) → F10 → F11. Nenhuma mudança de código nesta sessão (pedido do Gabriel, D88).
+
+## D90 — Visão do artigo parcial; *Throughput swap* apresentada como contribuição, com a busca de precedentes (2026-11-23, Gabriel)
+
+Gabriel: "eu quero que seja apresentado como contribuicao. Minha visao desse artigo seria mostrar as limitações do prism
+em relacao a sobrecarga, em especifico no cenario de uma unica gpu, relatar os erros que identificamos em relação em
+especial a politica (levando em conta q é um artigo de pesquisa) e apresentar as mudanças que fizemos para solucionar
+esses problemas com as politicas que propomos como solução, trazendo tambem as metricas que trazemos de outra area da
+literatura da computação como um medidor justo de starvation, falando como o slo esconde esse problema dependendo da
+metrica. depois dessa busca decido sobre o f15".
+
+1. **Artigo parcial (modelos de tamanho igual, D89):** (a) limitações do Prism sob sobrecarga numa GPU; (b) os erros
+   identificados, com ênfase nos de política; (c) as mudanças e as políticas propostas como solução; (d) a desaceleração
+   por modelo (ANTT, pior modelo; da literatura de processadores multiprograma, R24, e de escalonamento justo, R22) como
+   medida de fome; (e) como o SLO esconde a fome conforme a métrica.
+2. **A *Throughput swap* entra como contribuição.** Busca de precedentes (2026-11-23; R9 adendo, R25–R28; também
+   SwapServeLLM R3, Aegaeon R6, Prism R1, GreedyDual-Size R8, HRRN R21): nenhum trabalho lido escolhe a vítima pelo
+   serviço que ela presta por GB (tokens/s ÷ GB) contra a demanda envelhecida de quem espera, com margem. O que existe:
+   LRU (Maestro, λScale, LoRA no SGLang, SwapServeLLM com demanda), custo de recarga (FaaSwap, Chameleon), tamanho e
+   recência (patente da Huawei), recarga evitada por byte (JointServe), cabeça da fila sem regra de vítima (QLM). A
+   contribuição a reivindicar é o critério e a combinação, não os ingredientes (densidade por tamanho do GreedyDual-Size,
+   envelhecimento do HRRN), que são citados. Limites da busca: não exaustiva; textos de Chameleon e Aegaeon (política de
+   troca) não lidos na íntegra; refazer antes da submissão.
+3. **F15:** decisão pendente, depois desta busca.

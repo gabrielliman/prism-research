@@ -34,6 +34,10 @@ PDFs: `referencias/pdf/` (R no nome do arquivo; não versionados, `referencias/f
 | R22 | Themis (NSDI'20) | D81 itens 2–3: pior desaceleração (ρ máximo) como critério de justiça; prioridade a quem tem maior ρ estimado no momento |
 | R23 | Duru — fair resource sharing in agentic LLM serving (arXiv 2611.23558) | D81 itens 2–3: desaceleração contra execução sozinha em serving de LLM; ordenar a fila pela desaceleração estimada ao vivo |
 | R24 | Eyerman e Eeckhout, "Restating the Case for Weighted-IPC Metrics" (IEEE CAL 2013) | D81 item 2: ANTT = média das desacelerações contra a execução isolada = 1/Hmean das acelerações (Luo et al. 2001); usar ANTT com uma métrica de vazão |
+| R25 | JointServe (arXiv 2610.19822, out. 2026) | D90: precedente mais próximo da *Throughput swap* na forma (valor por byte numa mochila), com valor = recarga evitada, não serviço prestado |
+| R26 | Maestro (arXiv 2606.12950, jun. 2026) | D90: residência de modelos por LRU; envelhecimento só na fila de jobs |
+| R27 | FaaSwap (arXiv 2306.03622 v2) | D90: despejo de modelos ciente do custo de recarga (grupos leve/pesado + LRU) |
+| R28 | Patente US 12468637 B2 (Huawei, 2025) | D90: pontuação de despejo por tamanho, recência e posição; sem demanda nem serviço |
 
 ## R1 — Prism: Unleashing GPU Sharing for Cost-Efficient Multi-LLM Serving
 
@@ -216,6 +220,11 @@ Patke et al., ACM SoCC 2024. <https://arxiv.org/abs/2407.00047> (versão HTML v2
 - **Por que foi adicionada:** apoia A3.1 e A10.1: decidir troca e despejo pela espera estimada contra o prazo de cada
   requisição, contando o custo real da troca. Diferença: o QLM ordena grupos por um LP; nós usamos regras gulosas por
   ciclo (5 s) com o custo medido da troca.
+- **Adendo (D90, 2026-11-23, HTML v2; §2.4 no texto, §5–7 por resumo da ferramenta):** a troca de modelo é iniciada
+  "for models at the head of the virtual queue" (§5); o LP da §7 cobra o tempo de troca S por mudança de modelo e
+  minimiza a penalidade por violação de SLO. **Não há regra de escolha da vítima** (o modelo carregado é substituído pelo
+  da cabeça da fila), nem métrica por GB, nem envelhecimento. Insight #3 (§2.4, no texto): o EDF "assumes that the model
+  swapping cost is negligible" e trocas frequentes causam "thrashing".
 
 ## R10 — SHEPHERD: Serving DNNs in the Wild
 
@@ -482,3 +491,53 @@ Eyerman e Eeckhout, IEEE Computer Architecture Letters, 2013. <https://users.eli
   J. Gummaraju e M. Franklin, "Balancing throughput and fairness in SMT processors", ISPASS 2001, pp. 164–171. Só são
   citados aqui pelo que a R24 diz deles; ganham entrada própria quando o texto for lido.
 
+## R25 — JointServe: Serving Multi-Model Agents on Memory-Constrained GPUs
+
+Daijin Hu (Beihang University), arXiv 2610.19822v1, 14 out. 2026. <https://arxiv.org/html/2610.19822>
+
+- **Verificado (HTML, intro, §2, §3.1–3.3 no texto; §3.4 em diante só por resumo da ferramenta):** escolhe o que fica
+  residente (fatias de pesos e blocos de KV) por uma mochila: maximizar Σ u_i com u_i = p̂_i · ĉ_i (probabilidade de reuso
+  × custo de recuperação), ordenando pela densidade u_i / s_i ("ranks them by estimated avoided recovery per byte").
+  Entradas: intenção explícita do agente, modelo de Markov da sessão, popularidade/LRU; custo de recarga pela banda.
+  Não usa fila, taxa, espera, folga de SLO nem tokens/s; sem margem entre quem entra e as vítimas; sem envelhecimento;
+  sem desaceleração por modelo.
+- **Por que foi adicionada:** D90, busca de precedentes da *Throughput swap*. É o mais próximo na forma (valor por byte),
+  mas o valor é a recarga evitada (cache), não o serviço que o residente presta nem a demanda de quem espera; tem de ser
+  citado e diferenciado no artigo.
+
+## R26 — Maestro: Workload-Aware Cross-Cluster Scheduling for LLM-Based Multi-Agent Systems
+
+Wang, Zhou, Sun et al. (Beihang University, University of Leeds), arXiv 2606.12950v1, 11 jun. 2026.
+<https://arxiv.org/html/2606.12950>
+
+- **Verificado (HTML completo):** Algoritmo 1: enquanto falta memória da GPU, descarrega a cauda do LRU ("the least
+  recently used model is offloaded to host memory"); o tamanho entra só na checagem de caber e no tempo de ativação.
+  Envelhecimento só para jobs em fila ("aging gradually increases the effective priority of long-waiting background
+  jobs"); histerese só na preempção de estágios. Sem valor por GB, sem comparação de demanda com as vítimas, sem
+  desaceleração por modelo.
+- **Por que foi adicionada:** D90: sistema recente de multiplexação temporal de modelos; a escolha da vítima é LRU.
+
+## R27 — FaaSwap: SLO-Aware, GPU-Efficient Serverless Inference via Model Swapping
+
+Yu et al. (HKUST e colaboradores), arXiv 2306.03622 v2, 8 fev. 2024. <https://arxiv.org/html/2306.03622v2>
+
+- **Verificado (HTML; §4.3 no texto, §5.3–5.4 por resumo da ferramenta):** mantém cópia de todo modelo no host e só
+  invalida a região da GPU no despejo (§4.3). Despejo em grupos: modelos "pesados" (a transferência domina a execução) com
+  uma só cópia ficam por último, o resto sai antes; LRU dentro do grupo ("tends to cache heavy models in GPUs and evict
+  light ones"). Uma requisição por GPU por vez. Sem vazão por GB, sem comparação da demanda de quem entra com o valor
+  das vítimas.
+- **Por que foi adicionada:** D90: exemplo de despejo de modelos ciente do custo de recarga, não do serviço.
+
+## R28 — Patente US 12468637 B2, "Method and apparatus for providing artificial intelligence model swapping to support foundation models"
+
+Thangarajah, Chang, Zhang, Chen, Hassan (Huawei Technologies), depósito 2024-01-31, concedida 2025-11-11.
+<https://patents.google.com/patent/US12468637>
+
+- **Verificado (página do Google Patents, primeiros ~40 mil caracteres; reivindicações só por resumo):** a pontuação de
+  despejo soma termos com peso igual (100) de tamanho do modelo, último uso na lista L1 e posição na lista L2 ("If an AI
+  model has a small size, the AI model gets a high score"); quanto maior a pontuação, mais provável ser trocado. Não usa
+  taxa, fila, vazão, tokens/s, custo de troca nem SLO (o SLO aparece só como motivação); sem normalização por GB; sem
+  comparação com quem entra; sem envelhecimento. A fórmula exata com sinais não foi confirmada no texto (o resumo da
+  ferramenta contradiz as frases do texto).
+- **Por que foi adicionada:** D90: precedente industrial de pontuação para escolher o modelo trocado; mostra que a
+  pontuação conhecida é de cache (tamanho e recência), não de serviço.
