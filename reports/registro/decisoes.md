@@ -1413,3 +1413,6 @@ problema se concentra no 32B; forçar justiça para o modelo grande custa muitos
    retenção) e é ativado no mesmo ciclo: em g09 o tempo "com reserva sem caber" é sobretudo o das vítimas terminando o
    lote (sem preempção, D68), não o KV dos residentes. A causa da D82 (`f14d82-real-r1`, KV tomando a memória) não é o
    caso dominante aqui; os re-arms da D84 contados como resgates são em boa parte benignos.
+5. **Escolha (2026-11-23, Gabriel: "keep the rearm only"):** fica só a D84 (`PRISM_SWAP_REARM=1`) nas políticas por prazo.
+   `PRISM_KV_HOLD` fica no código, desligado por padrão, só para reproduzir a D85; braços `_HA`/`_HF` fora das próximas
+   campanhas.
