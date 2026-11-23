@@ -146,16 +146,11 @@ Leia `PLANO_AGENTE.md` antes de começar. Regras principais:
   - [x] [HUMANO] política guiada pela desaceleração que segue: *Residency-aware VLT* + re-arm (D86)
   - [x] relatório D82 + D84 + D85 (aprovado na D86): `reports/2026-11-23 Desaceleração por modelo, reservas presas e re-arm (SGLang).md`
 
-## F12 — Redução do custo da troca (A13) · gate [HUMANO] · depois da F14 (ordem revista no gate da F14)
-- [ ] F12.1 Decomposição do custo da troca nos dados da F6.15 e da F14 (`swap_cost.py`), por política e tamanho; ordem de ataque
-- [ ] F12.2 Literatura + desenho de A13.1–A13.4; aprovação do Gabriel
-- [ ] F12.3 Implementação atrás de `PRISM_*`, estados explícitos (D45), testes
-- [ ] F12.4 Triagem pareada (com × sem cada mecanismo) nas melhores políticas, 2 rep.; confirmação de 5 do que entrar
-- [ ] F12.5 Remedir `Ĉ_rot` (decisão sobre a base do S6); relatório F12
+## ~~F12 — Redução do custo da troca (A13)~~ · **cortada do plano na D87 (2026-11-23)**: não acrescenta ao artigo pretendido; nada tinha começado
 
 ## F13 — Política candidata: troca por throughput com garantia de justiça (A12) · gate [HUMANO]
 - [ ] F13.1 Literatura (VTC e justiça em serving multi-modelo) + desenho de A12.1–A12.3
-- [ ] F13.2 Implementação + testes (com as adaptações da F14 e os mecanismos da F12 aprovados)
+- [ ] F13.2 Implementação + testes (com as adaptações da F14 aprovadas)
 - [ ] F13.3 Triagem, 2 rep., nas cargas da F6 e nas heterogêneas, contra A0.2+A1, A0.4, A9.2, vencedora da F6.15
 - [ ] F13.4 Confirmação, 5 rep.; sensibilidade do parâmetro de justiça
 - [ ] F13.5 Relatório F13; [HUMANO] política candidata principal

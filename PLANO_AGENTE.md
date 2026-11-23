@@ -122,6 +122,7 @@ Em todo relatório e toda apresentação com resultados de uma política nova:
   - encerradas com resultado negativo: A9.1, A2.3, A3.1, A10.1;
   - o custo real de uma troca é dominado pela saída da vítima e pela espera do ciclo, não pela carga dos pesos: num 8B, ativação ~1,4 s, troca 6,4 s com preempção e 15,7 s sem (p90 65 s) (`c_rot.json`).
 - **Cortado do plano (D55, D57):** controle de admissão e toda recusa de requisições (F7), arbitragem Moore-Hodgson (A6, A0.5), oráculo offline (F9), e as variantes A2.2, A3.2, A3.3, A4 original, A9.3, A10.2, A10.3. Os números de fase F7 e F9 ficam vagos.
+- **Cortado do plano (D87, 2026-11-23):** redução do custo da troca (F12, mecanismos A13.1–A13.4), por não acrescentar ao artigo pretendido. O número F12 fica vago.
 
 ---
 
@@ -140,14 +141,13 @@ Os números das fases não mudam, para não quebrar as referências nos relatór
 | F5 | Linhas de base na nova metodologia | [HUMANO] | APROVADO (D49) |
 | F6 | Políticas por prazo e por atraso virtual: triagens e confirmação | [HUMANO] | concluída (gate D60; relatório `F06_politicas_por_prazo.md`) |
 | **F14** | **Modelos heterogêneos: políticas cientes do tamanho e do tempo de ativação** | [HUMANO] | **próxima (D58)** |
-| F12 | Redução do custo da troca (A13) | [HUMANO] | planejada (D55) |
 | F13 | Política candidata: troca por throughput com garantia de justiça (A12) | [HUMANO] | planejada (D55) |
 | F15 | Generalização das políticas finais | [HUMANO] | planejada (D55) |
 | F8 | Prazos ponderados e classes de SLO (A7) | automático | planejada |
 | F10 | Campanha final de avaliação | [HUMANO] | planejada |
 | F11 | Consolidação para artigos e dissertação | [HUMANO] | planejada |
 
-A ordem de F12, F13, F15 e F8 depois da F14 é revista no gate da F14, com os resultados dela. O artigo de resultados parciais foi adiado sem data (D49); a F10 sustenta o artigo final (EuroSys 2028, setembro de 2027, ou MLSys 2028, outubro de 2027).
+A ordem de F13, F15 e F8 depois da F14 é revista no gate da F14 (a F12 saiu na D87), com os resultados dela. O artigo de resultados parciais foi adiado sem data (D49); a F10 sustenta o artigo final (EuroSys 2028, setembro de 2027, ou MLSys 2028, outubro de 2027).
 
 ---
 
@@ -242,7 +242,8 @@ ativação por ciclo). Código: `policy/deadline.py`, `policy/structural.py`, `s
   - **A14.4 Ociosidade e residência mínima por custo** (sobre a A0.2+A1): limiar de ociosidade e `T_min` proporcionais ao
     custo de recarregar o modelo (manter mais tempo quem custa caro para voltar; keep-alive por modelo, R7; custo por
     tamanho, R8).
-- **A13 — mecanismos de redução do custo da troca (F12, D55).** Decomposição do `Ĉ_rot` nos dados da F6.15
+- ~~**A13 — mecanismos de redução do custo da troca (F12, D55).**~~ **Cortada na D87 (F12 fora do plano); texto mantido
+  só como registro.** Decomposição do `Ĉ_rot` nos dados da F6.15
   (`swap_cost.py`: espera pelo ciclo, saída da vítima, liberação da memória/P11, fila do carregador, ativação); depois,
   na ordem que a decomposição indicar: A13.1 ativação no evento de memória liberada; A13.2 controlador orientado a
   evento (ciclo de 5 s só como limite de segurança); A13.3 saída parcial da vítima (termina as requisições que acabam
@@ -489,7 +490,9 @@ modelo e o seu tempo de ativação melhora a justiça (entre modelos e entre cla
 resultados por modelo e por classe de tamanho, nas três vistas, com justiça e IC 95% pareado; toda diferença grande
 explicada pelos logs de decisão; limitações declaradas (70B fora, modelos substitutos). **Gate [HUMANO].**
 
-### 6.4 F12 — Redução do custo da troca (A13)
+### 6.4 F12 — Redução do custo da troca (A13) — CORTADA (D87)
+
+Fora do plano desde a D87 (2026-11-23): não acrescenta ao artigo pretendido. O texto abaixo fica só como registro.
 
 **Tarefas:** F12.1 decomposição do custo da troca nos dados da F6.15 e da F14, por política e por tamanho; F12.2 desenho
 de A13.1–A13.4 na ordem que a decomposição indicar (literatura, aprovação); F12.3 implementação atrás de `PRISM_*`, com
@@ -503,7 +506,7 @@ nenhum nível inválido novo sem explicação. **Gate [HUMANO].**
 ### 6.5 F13 — Política candidata: troca por throughput com garantia de justiça (A12)
 
 **Tarefas:** F13.1 literatura (VTC e justiça em serving multi-modelo e multi-inquilino) e desenho de A12.1–A12.3 para
-aprovação; F13.2 implementação e testes (com as adaptações da F14 e os mecanismos da F12 aprovados); F13.3 triagem, 2
+aprovação; F13.2 implementação e testes (com as adaptações da F14 aprovadas); F13.3 triagem, 2
 repetições, contra A0.2+A1, A0.4, A9.2 e a vencedora da F6.15, nas cargas da F6 e nas heterogêneas, em S3 `k_A`=5 e S6
 `k_R` ∈ {1, 2, 4}; F13.4 confirmação, 5 repetições, e sensibilidade do parâmetro de justiça; F13.5 relatório
 `F13_politica_candidata.md` e escolha da política candidata principal pelo Gabriel.
@@ -608,8 +611,8 @@ Para o TPOT: a fração das violações que ocorrem durante uma troca (`viol_tpo
 1. (Decidido na D60: gate da F6 aprovado, vencedora A9.2, F6.17 pulada.)
 2. Início da F14: lista final de modelos e cargas heterogêneas.
 3. Durante a F14: desenho das adaptações A14 antes de implementar.
-4. Gate da F14: ordem das fases seguintes (F12, F13, F15, F8).
-5. F12: mecanismos de redução do custo da troca que ficam.
+4. Gate da F14: ordem das fases seguintes (F13, F15, F8).
+5. (F12 cortada na D87.)
 6. F13: política candidata principal e parâmetros.
 7. Início da F15: cargas da generalização. Início da F8: SLOs das classes.
 8. Após F8: objetivo padrão. Após F10: conclusões e limitações a declarar.

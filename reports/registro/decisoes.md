@@ -1426,4 +1426,13 @@ problema se concentra no 32B; forçar justiça para o modelo grande custa muitos
 3. **Relatório D82 + D84 + D85:** aprovado.
 4. **F12 (custo da troca) pode ser explorada, sem preempção:** nenhum mecanismo da F12 pode interromper requisições em
    execução das vítimas (`PRISM_SWAP_PREEMPT` fica 0, como na D68); a espera das vítimas terminando o lote (D85 item 4)
-   tem de ser atacada por outros meios.
+   tem de ser atacada por outros meios. (Substituído pela D87: a F12 saiu do plano.)
+
+## D87 — F12 (redução do custo da troca, A13) sai do plano (2026-11-23, Gabriel: "i want to remove f12 from our plan, i dont think it will add to our desired paper in the end")
+
+1. **A F12 e os mecanismos A13.1–A13.4 saem do plano**, como a F7 e a F9 (D55, D57): o número F12 fica vago. Motivo:
+   não acrescenta ao artigo pretendido (a contribuição é a política de escalonamento, avaliada por desaceleração por
+   modelo; reduzir o custo da troca é engenharia do mecanismo, não da política). Nada da F12 tinha começado.
+2. **O que muda:** a F13 deixa de depender de "mecanismos da F12 aprovados"; o gate da F14 decide a ordem de F13, F15 e
+   F8; o `Ĉ_rot` da tabela da F14 (`reports/registro/c_rot_f14.json`) fica como está (a F12.5 o remediria).
+3. **Fica:** a restrição de não usar preempção (D86 item 4) vale para o resto do plano, como já valia desde a D68.

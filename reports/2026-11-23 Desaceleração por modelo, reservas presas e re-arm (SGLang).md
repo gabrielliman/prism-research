@@ -448,13 +448,9 @@ deixava um modelo para trás.
 
 ## 9. Próximos passos
 
-- **F12 — custo da troca, sem preempção (D86 item 4).** A espera que sobra é das vítimas terminando as requisições em
-  curso. O plano (A13) tem quatro mecanismos; sem preempção ficam A13.1 (ativar no evento de memória liberada, sem
-  esperar o ciclo de 5 s), A13.2 (controlador orientado a evento) e A13.4 (cancelar a desativação de um modelo pedido
-  de novo). A A13.3 (saída parcial da vítima) só serve sem a parte que preempta. Primeiro passo: F12.1, decompor o
-  custo da troca nos dados da F6.15 e da D84 (espera pelo ciclo, saída da vítima, liberação da memória, fila do
-  carregador, ativação), sem rodar nada novo.
-- **Relatório da F14 e gate (F14.10):** ordem das fases seguintes.
+- **Relatório da F14 e gate (F14.10):** ordem das fases seguintes (F13, F15, F8).
+- A espera que sobra (vítimas terminando as requisições em curso) fica como limitação declarada: a F12 (redução do
+  custo da troca) saiu do plano na D87, por não acrescentar ao artigo pretendido, e a preempção continua fora (D68, D86).
 
 ## Reprodução
 
