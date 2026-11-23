@@ -1443,3 +1443,17 @@ problema se concentra no 32B; forçar justiça para o modelo grande custa muitos
    (só na comparação final da D84, 2 pares por carga) e sem a confirmação de 5 repetições (F14.9), que passa adiante.
 2. **Ordem das fases seguintes (F13, F15, F8): pendente.** O Gabriel pediu a explicação de cada ponto da proposta do
    agente antes de decidir. Nenhuma mudança de código nesta sessão daqui em diante (pedido do Gabriel).
+
+## D89 — Ordem depois da F14: F15 com modelos de tamanho igual, F13 sai, F8 repensada; artigo parcial com tamanho igual (2026-11-23, Gabriel: "1 podemos ir como tamanho igual por enquanto, pretendo escrever um paper parcial em cima das nossas descobertas e politicas em modelos de tamanho igual, deixando modelos heterogeneos para um artigo posterior / 2 a. / 3 depois e deve ser totalmente repensada")
+
+1. **Artigo parcial** com as descobertas e as políticas em modelos de **tamanho igual**; os resultados com modelos
+   heterogêneos (F14) ficam para um artigo posterior. Substitui o adiamento sem data do artigo parcial (D49).
+2. **F15 é a próxima fase, só com modelos de tamanho igual**, e absorve a confirmação com 5 repetições que a F14 deixou
+   pendente (para tamanho igual; a confirmação nas cargas heterogêneas fica para o artigo posterior). Cargas e políticas
+   da F15 vão para aprovação do Gabriel antes de rodar (F15.1).
+3. **F13 (troca por throughput com garantia de justiça, A12) sai do plano** (opção (a) da explicação do agente): o
+   objetivo dela já foi atingido pela *Residency-aware VLT* + re-arm na desaceleração, e a variante com limite de fome
+   (A14.8) já tinha sido parada na D81.
+4. **F8 fica depois da F15 e será repensada por inteiro** (o desenho anterior era para a métrica por SLO); o novo desenho
+   vai para aprovação antes de qualquer execução.
+5. Ordem: F15 → F8 (repensada) → F10 → F11. Nenhuma mudança de código nesta sessão (pedido do Gabriel, D88).

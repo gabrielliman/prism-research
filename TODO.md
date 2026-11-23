@@ -117,10 +117,10 @@ Leia `PLANO_AGENTE.md` antes de começar. Regras principais:
 - [x] F14.6 Literatura (R15–R24) + desenhos aprovados (D67, D75, D76, D82)
 - [x] F14.7 Implementação atrás de `PRISM_*` + testes (A14.2, A14.3, A14.5–A14.9, re-arm)
 - [x] F14.8 Triagem pareada no mesmo job (campanhas 4/2 req/s, D76 parcial, D82, D84, D85)
-- [ ] F14.9 Confirmação, 5 rep.: não feita (D81 trocou a sequência pela métrica nova); proposta para a próxima fase no relatório F14
+- [-] F14.9 Confirmação, 5 rep.: não feita (D81); com tamanho igual passa para a F15, com modelos heterogêneos fica para o artigo posterior (D89)
 - [x] F14.10 Relatório `reports/fases/F14_modelos_heterogeneos.md` (2026-11-23)
   - [x] [HUMANO] gate da F14: APROVADO (D88, 2026-11-23)
-  - [ ] [HUMANO] ordem das fases seguintes (F13, F15, F8): Gabriel pediu explicação antes de decidir
+  - [x] [HUMANO] ordem das fases seguintes: F15 (tamanho igual, com a confirmação), F8 repensada, F10, F11 (D89)
 - [x] F14.11 Reserva planejada A14.7 sobre a Idle eviction 10 s: implementada (commit `60c187e`), smoke `c95598d0` 6/6 VALIDA (parada sem saída 0–4% no 14B/32B contra ~80% da A14.5) — **descartada na D80** (a Idle eviction 10 s é a linha de base e não recebe adaptações); código revertido, ficam R19/R20, `f14_diag_stall.py` e os dados do smoke
   - herdado pela A14.8: reter só o que falta (`PRISM_SWAP_HOLD_SHORTFALL`, D80 item 3): implementado + testes (`HoldShortfall`); ~~smoke e campanha pareada do braço `A14.8_S5_SF`~~ — **cancelado na D81** (A14.8 parada; braço retirado, nunca rodou)
   - depois: outros critérios de quem conta como faminto (hoje espera ≥ S × Ĉ_rot na A14.8), pedido do Gabriel em 2026-11-18
@@ -147,24 +147,13 @@ Leia `PLANO_AGENTE.md` antes de começar. Regras principais:
   - [x] [HUMANO] política guiada pela desaceleração que segue: *Residency-aware VLT* + re-arm (D86)
   - [x] relatório D82 + D84 + D85 (aprovado na D86): `reports/2026-11-23 Desaceleração por modelo, reservas presas e re-arm (SGLang).md`
 
-## F13 — Política candidata: troca por throughput com garantia de justiça (A12) · gate [HUMANO]
-- [ ] F13.1 Literatura (VTC e justiça em serving multi-modelo) + desenho de A12.1–A12.3
-- [ ] F13.2 Implementação + testes (com as adaptações da F14 aprovadas)
-- [ ] F13.3 Triagem, 2 rep., nas cargas da F6 e nas heterogêneas, contra A0.2+A1, A0.4, A9.2, vencedora da F6.15
-- [ ] F13.4 Confirmação, 5 rep.; sensibilidade do parâmetro de justiça
-- [ ] F13.5 Relatório F13; [HUMANO] política candidata principal
+## F15 — Generalização com modelos de tamanho igual e confirmação · gate [HUMANO] · PRÓXIMA (D89)
+- [ ] F15.1 [HUMANO] Cargas e políticas (proposta: C1n10 e T1 até 5 rep. com as 2 da D84; C7, C2, T2, C8 opcional; *Residency-aware VLT* + re-arm contra *Idle eviction 10 s* e *Throughput swap*)
+- [ ] F15.2 Campanha, 5 rep. pareadas
+- [ ] F15.3 Relatório F15 (desaceleração por modelo, TTFT p90/p99, tabela padrão, IC 95% pareado)
 
-## F15 — Generalização das políticas finais · gate [HUMANO]
-- [ ] F15.1 [HUMANO] Cargas não usadas na F6 nem na F14 (proposta: C7, C2, T2; C8 opcional), com justificativa da seção 0.9
-- [ ] F15.2 Políticas finais contra A0.2+A1 e A0.4, 5 rep. pareadas
-- [ ] F15.3 Relatório F15
-
-## F8 — Classes e pesos (A7) · gate automático
-- [ ] F8.0 Antes de começar: reapresentar ao Gabriel os SLOs das classes (provisórios na D19: interativa S2 `k_T`=10, `k_D`=5; lote TTFT 60 s, sem TPOT) com os dados da F5–F13, e esperar a confirmação
-- [ ] F8.1 Classes e pesos nas políticas finais (F13, F14)
-- [ ] F8.2 Campanha em C9 e C6 com proporções de classe variadas
-- [ ] F8.3 Curvas SLO agregado × pior modelo para cada política, nas três vistas e por classe
-- [ ] F8.4 Objetivo padrão decidido pelo Gabriel e registrado; relatório F08
+## F8 — Classes e pesos (A7) · a repensar por inteiro depois da F15 (D89)
+- [ ] F8.0 Novo desenho com a desaceleração por modelo como alvo, para aprovação do Gabriel antes de qualquer execução
 
 ## F10 — Campanha final · gate [HUMANO]
 - [ ] F10.1 Congelar commit e imagem

@@ -448,7 +448,7 @@ deixava um modelo para trás.
 
 ## 9. Próximos passos
 
-- **Relatório da F14 e gate (F14.10):** ordem das fases seguintes (F13, F15, F8).
+- **Relatório da F14 e gate (F14.10):** feitos (D88); a seguir, F15 com modelos de tamanho igual (D89).
 - A espera que sobra (vítimas terminando as requisições em curso) fica como limitação declarada; a preempção continua
   fora (D68, D86).
 

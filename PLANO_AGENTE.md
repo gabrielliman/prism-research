@@ -139,13 +139,12 @@ Os números das fases não mudam, para não quebrar as referências nos relatór
 | F5 | Linhas de base na nova metodologia | [HUMANO] | APROVADO (D49) |
 | F6 | Políticas por prazo e por atraso virtual: triagens e confirmação | [HUMANO] | concluída (gate D60; relatório `F06_politicas_por_prazo.md`) |
 | **F14** | **Modelos heterogêneos: políticas cientes do tamanho e do tempo de ativação** | [HUMANO] | APROVADO (D88; relatório `F14_modelos_heterogeneos.md`) |
-| F13 | Política candidata: troca por throughput com garantia de justiça (A12) | [HUMANO] | planejada (D55) |
-| F15 | Generalização das políticas finais | [HUMANO] | planejada (D55) |
-| F8 | Prazos ponderados e classes de SLO (A7) | automático | planejada |
+| **F15** | **Generalização com modelos de tamanho igual e confirmação** | [HUMANO] | **próxima (D89)** |
+| F8 | Classes e pesos (A7), a repensar | [HUMANO] | depois da F15 (D89) |
 | F10 | Campanha final de avaliação | [HUMANO] | planejada |
 | F11 | Consolidação para artigos e dissertação | [HUMANO] | planejada |
 
-A ordem de F13, F15 e F8 depois da F14 é revista no gate da F14, com os resultados dela. O artigo de resultados parciais foi adiado sem data (D49); a F10 sustenta o artigo final (EuroSys 2028, setembro de 2027, ou MLSys 2028, outubro de 2027).
+Depois da F14: F15, F8 (repensada), F10, F11 (D89). **Artigo parcial (D89):** descobertas e políticas com modelos de tamanho igual; os resultados com modelos heterogêneos (F14) ficam para um artigo posterior. A F10 sustenta o artigo final (EuroSys 2028, setembro de 2027, ou MLSys 2028, outubro de 2027).
 
 ---
 
@@ -240,13 +239,7 @@ ativação por ciclo). Código: `policy/deadline.py`, `policy/structural.py`, `s
   - **A14.4 Ociosidade e residência mínima por custo** (sobre a A0.2+A1): limiar de ociosidade e `T_min` proporcionais ao
     custo de recarregar o modelo (manter mais tempo quem custa caro para voltar; keep-alive por modelo, R7; custo por
     tamanho, R8).
-- **A12 — troca por throughput com garantia de justiça (F13, D55).** Parte da A0.4 e acrescenta uma garantia de justiça
-  entre modelos, para ter o total da A0.4 com a justiça da A9.2: A12.1 limite de espera por modelo (acima de
-  `k_J · Ĉ_rot(m)`, o modelo passa na frente do critério de throughput); A12.2 pontuação mista (throughput/GB + `w_J` ×
-  atraso; `w_J` = 0 é a A0.4); A12.3 contador de serviço por modelo, no espírito do VTC (Sheng et al., OSDI'24).
-- **A7 — prazos ponderados e classes (F8).** Classes **interativa** e **lote** por requisição (SLOs provisórios na D19:
-  interativa S2 `k_T`=10, `k_D`=5; lote TTFT 60 s, sem TPOT; reconfirmar antes da F8) e pesos `w_m` por modelo e classe
-  nas políticas finais. Para cada política, o par (SLO agregado, pior modelo).
+- **A7 — classes e pesos (F8).** A redesenhar por inteiro depois da F15, com a desaceleração por modelo como alvo (D89).
 
 ---
 
@@ -356,7 +349,7 @@ essas bases cita `reports/registro/latencia_ref.md`.
 8B). Na F14, os prazos S3 e S6 de cada modelo saem do `Ĉ_at`/`Ĉ_rot` medido para ele.
 
 **Economia de execuções:** políticas que não usam o SLO para decidir (A0.x, A1) produzem a mesma execução para qualquer
-SLO; suas curvas são calculadas depois, sobre os mesmos registros. Políticas que usam o prazo (A2, A9, A12–A14 quando
+SLO; suas curvas são calculadas depois, sobre os mesmos registros. Políticas que usam o prazo (A2, A9, A14 quando
 dependem dele) rodam uma execução por nível.
 
 **Como reportar:** fração no SLO por nível (curva), SLO mínimo atingível (menor nível com 90% e 99%), sempre nas três
@@ -435,7 +428,7 @@ de baixa prioridade: figuras de CDF da F5.2c.
 base com IC 95% pareado, nas três vistas, com a decomposição das violações e as métricas de justiça; toda diferença
 grande (> 2×) explicada pelos logs de decisão. **Gate [HUMANO].**
 
-### 6.3 F14 — Modelos heterogêneos: políticas cientes do tamanho e do tempo de ativação (próxima, D58)
+### 6.3 F14 — Modelos heterogêneos: políticas cientes do tamanho e do tempo de ativação (APROVADA, D88)
 
 **Pergunta.** Com modelos de 1B a 32B e distribuições de popularidade diferentes (uniforme, concentrada nos grandes,
 concentrada nos pequenos, real), as melhores políticas que temos (A0.2+A1, A0.4, A9.2, A2.1, e a vencedora da F6.15)
@@ -481,34 +474,23 @@ modelo e o seu tempo de ativação melhora a justiça (entre modelos e entre cla
 resultados por modelo e por classe de tamanho, nas três vistas, com justiça e IC 95% pareado; toda diferença grande
 explicada pelos logs de decisão; limitações declaradas (70B fora, modelos substitutos). **Gate [HUMANO].**
 
-### 6.4 F13 — Política candidata: troca por throughput com garantia de justiça (A12)
+### 6.4 F15 — Generalização com modelos de tamanho igual e confirmação (próxima, D89)
 
-**Tarefas:** F13.1 literatura (VTC e justiça em serving multi-modelo e multi-inquilino) e desenho de A12.1–A12.3 para
-aprovação; F13.2 implementação e testes (com as adaptações da F14 aprovadas); F13.3 triagem, 2
-repetições, contra A0.2+A1, A0.4, A9.2 e a vencedora da F6.15, nas cargas da F6 e nas heterogêneas, em S3 `k_A`=5 e S6
-`k_R` ∈ {1, 2, 4}; F13.4 confirmação, 5 repetições, e sensibilidade do parâmetro de justiça; F13.5 relatório
-`F13_politica_candidata.md` e escolha da política candidata principal pelo Gabriel.
+**Tarefas:** F15.1 [HUMANO] cargas e políticas (proposta do agente: confirmação nas cargas de tamanho igual já usadas na
+base nova, C1n10 e T1, completando 5 repetições com as 2 da D84; generalização em cargas aprovadas que a F6 e a F14 não
+usaram para escolher políticas, C7, C2 e T2, C8 opcional, com a justificativa da seção 0.9; *Residency-aware VLT* +
+re-arm contra *Idle eviction 10 s* e *Throughput swap* no mesmo job); F15.2 campanha, 5 repetições pareadas; F15.3
+relatório `F15_generalizacao.md` com desaceleração por modelo (ANTT, pior modelo), TTFT p90/p99 e a tabela padrão, IC 95%
+pareado, inclusive onde o resultado não se mantém, com o mecanismo.
 
-**Critérios:** os da F6, com o objetivo da seção 7. **Gate [HUMANO].**
+**Critérios:** os da F6, por carga, com a desaceleração por modelo como métrica-alvo (D81). **Gate [HUMANO].**
 
-### 6.5 F15 — Generalização das políticas finais
+### 6.5 F8 — Classes e pesos (A7), a repensar (D89)
 
-**Tarefas:** F15.1 escolher, com a justificativa da seção 0.9, cargas aprovadas que a F6 e a F14 não usaram (proposta:
-C7, C2, T2; C8 opcional); F15.2 políticas finais contra A0.2+A1 e A0.4, 5 repetições pareadas; F15.3 relatório
-`F15_generalizacao.md`, inclusive onde o resultado não se mantém, com o mecanismo.
+Depois da F15. O desenho anterior era para a métrica por SLO; o novo, com a desaceleração por modelo como alvo, vai para
+aprovação do Gabriel antes de qualquer execução. **Gate [HUMANO]** no desenho.
 
-**Critérios:** os da F6, por carga. **Gate [HUMANO].**
-
-### 6.6 F8 — Prazos ponderados e classes (A7)
-
-**Tarefas:** F8.0 reapresentar ao Gabriel os SLOs das classes (provisórios na D19) com os dados até aqui e esperar a
-confirmação; F8.1 classes e pesos nas políticas finais; F8.2 campanha em C9 e C6 com proporções de classe variadas; F8.3
-curvas (SLO agregado × pior modelo) por política, nas três vistas e por classe; F8.4 objetivo padrão (agregado, max-min
-ou ponderado) decidido pelo Gabriel; relatório F08.
-
-**Critérios:** curvas completas nas três vistas e por classe; objetivo registrado em `decisoes.md`. **Gate automático.**
-
-### 6.7 F10 — Campanha final
+### 6.6 F10 — Campanha final
 
 **Tarefas:** congelar commit e imagem; matriz completa (cargas aprovadas, incluindo as heterogêneas, × políticas finais ×
 níveis de sobrecarga × SLOs) com as repetições mínimas; tabelas e figuras regeneráveis por um comando a partir de
@@ -517,7 +499,7 @@ níveis de sobrecarga × SLOs) com as repetições mínimas; tabelas e figuras r
 **Critérios:** C-V1–C-V3; zero execuções inválidas sem explicação; toda figura e tabela nas três vistas e com justiça.
 **Gate [HUMANO].**
 
-### 6.8 F11 — Consolidação
+### 6.7 F11 — Consolidação
 
 Pacote de artefatos (código, configurações, cargas ou scripts de adaptação, dados agregados, scripts de figuras) e
 rascunhos das seções de avaliação dos artigos e da dissertação. **Gate [HUMANO].**
@@ -589,7 +571,7 @@ Para o TPOT: a fração das violações que ocorrem durante uma troca (`viol_tpo
 1. (Decidido na D60: gate da F6 aprovado, vencedora A9.2, F6.17 pulada.)
 2. Início da F14: lista final de modelos e cargas heterogêneas.
 3. Durante a F14: desenho das adaptações A14 antes de implementar.
-4. Gate da F14: ordem das fases seguintes (F13, F15, F8).
-5. F13: política candidata principal e parâmetros.
-6. Início da F15: cargas da generalização. Início da F8: SLOs das classes.
-7. Após F8: objetivo padrão. Após F10: conclusões e limitações a declarar.
+4. (Decidido na D88/D89: F14 aprovada; ordem F15, F8 repensada, F10, F11.)
+5. Início da F15: cargas e políticas (F15.1).
+6. F8: novo desenho com a desaceleração por modelo.
+7. Após F10: conclusões e limitações a declarar.

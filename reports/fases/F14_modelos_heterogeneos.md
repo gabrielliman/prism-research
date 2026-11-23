@@ -163,21 +163,17 @@ cauda. A *Max-slowdown swap* + re-arm ganha mais, mas a cauda piora: 86 s a mais
 **Não feito do roteiro original:** a confirmação com 5 repetições (F14.9). A D81 trocou a sequência triagem →
 confirmação pela métrica nova e mandou rodar só o necessário. A política escolhida tem 2 repetições por carga.
 
-## Decisão do gate: AGUARDANDO REVISÃO
+## Decisão do gate: APROVADO (D88)
 
-Para o Gabriel decidir:
-
-1. **Aprovar o gate da F14** com os critérios acima, sendo o IC pareado parcial e sem a confirmação de 5 repetições.
-2. **Ordem das fases seguintes** (F13, F15, F8). Proposta do agente:
-   - **F15 primeiro, absorvendo a confirmação de 5 repetições:** *Residency-aware VLT* + re-arm contra a *Throughput swap*
-     e a *Idle eviction 10 s*, nas cargas novas (C7, C2, T2) e nas da F14.
-   - **Reavaliar a F13 antes de começar.** O objetivo dela (a *Throughput swap* com a justiça da VLT) foi atingido pela
-     *Residency-aware VLT* + re-arm na desaceleração.
-   - **F8 depois.**
+Aprovado pelo Gabriel em 2026-11-23 com o IC pareado parcial e sem a confirmação de 5 repetições. Ordem seguinte (D89):
+F15 com modelos de tamanho igual, absorvendo a confirmação de 5 repetições; depois a F8, repensada por inteiro; depois
+F10 e F11. O artigo parcial fica com os resultados de tamanho igual; os resultados com modelos heterogêneos desta fase
+vão para um artigo posterior.
 
 ## Pendências que passam para fases seguintes
 
-- Confirmação da *Residency-aware VLT* + re-arm com 5 repetições e IC pareado não frágil.
+- Confirmação da *Residency-aware VLT* + re-arm com 5 repetições: com tamanho igual na F15; com modelos heterogêneos
+  no artigo posterior (D89).
 - A espera das vítimas terminando as requisições em curso fica como limitação: sem preempção (D68, D86).
 - Leituras pendentes: Eyerman e Eeckhout 2008 e Luo et al. 2001 (citados pela R24).
 - A *Max-slowdown swap* + re-arm fica no código e nos dados como comparação (menor média, caudas piores).
