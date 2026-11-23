@@ -149,9 +149,9 @@ Leia `PLANO_AGENTE.md` antes de começar. Regras principais:
 
 ## F15 — Campanha do artigo parcial (modelos de tamanho igual) · gate [HUMANO] · PRÓXIMA (D89, D91)
 Roteiro: `reports/planos/2026-11-23 Plano do artigo parcial e da F15.md`
-- [x] F15.1 [HUMANO] Decisões D-1 a D-7 (D92, D93); [ ] D-4b: C6 entra?
+- [x] F15.1 [HUMANO] Decisões D-1 a D-7 (D92–D94)
 - [ ] F15.2 Fase 1, o inédito: base dedicada do C1n12 (B0), smoke (S), prazo da VLT + C1n12 completo (E0), varredura da janela (E2), VLT nas cargas reais (E1a) e nos controles (E4a); mini-relatório contra os resultados antigos marcados
-- [ ] F15.3 Fase 2, a confirmação: E1 completo (T1, T2, T3 + C6), E4, E3 (Prism sem as correções contra o impasse), E3u (código upstream); E5 só se sobrar tempo
+- [ ] F15.3 Fase 2, a confirmação: E1 completo (T1, T2, T3), E4, E3 (Prism sem as correções contra o impasse), E3u (código upstream); E5 só se sobrar tempo
 - [ ] F15.4 Relatório `reports/fases/F15_*.md` (Tab. 1–7, Fig. 1–3 do roteiro), gate antes de escrever o artigo
 
 ## F8 — Classes e pesos (A7) · a repensar por inteiro depois da F15 (D89)

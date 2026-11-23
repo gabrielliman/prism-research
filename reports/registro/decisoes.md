@@ -1532,3 +1532,10 @@ antigo) e depois que terminamos o inédito rodamos o que já tínhamos para conf
 3. **Regra para toda reexecução:** primeiro o inédito, comparado com os resultados que já temos marcados como antigos;
    depois a reexecução do que já tínhamos, para confirmar. O roteiro foi reorganizado em Fase 1 (inédito) e Fase 2
    (confirmação).
+
+## D94 — C6 fora do artigo (2026-11-23, Gabriel: "o c6 já não é substituído pelos traces que usamos?" / "ótimo, tire c6")
+
+Medido nas cargas geradas (F5, uma execução de cada; janelas de 1 min), a popularidade que muda com o tempo já está nas
+traces reais: no T1 o modelo mais pedido troca 3 vezes e a fatia dele vai de 0% a 30% (correlação da ordem entre
+minutos seguidos 0,61); no T3, 4 trocas, de 1% a 32% (0,76). A C6 muda menos (2 líderes, 17–38%, correlação 0,82), e o T2
+é o caso de popularidade fixa (o mesmo líder, 50–60%). A C6 sai do artigo e da F15; continua no catálogo de cargas.

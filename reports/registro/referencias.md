@@ -76,7 +76,7 @@ Yu, Xing et al., OSDI 2026. arXiv 2505.04021 (v3): <https://arxiv.org/abs/2505.0
   - Apêndice (p. 20): janela de ociosidade longa (> 80 s) faz modelos ociosos "hoard GPU memory [...] resulting in
     resource starvation"; ~45 s dá o melhor equilíbrio.
 
-  **Por que:** fundamenta a carga C6 (popularidade que gira a cada 60 s) como caso real, e mostra que os autores tratam
+  **Por que:** sustenta que a popularidade dos modelos muda com o tempo na prática (o que T1 e T3 reproduzem, D94), e mostra que os autores tratam
   a fome como uma questão de janela, o que a varredura da janela (E2) contesta.
 
 ## R2 — Serving DNNs like Clockwork: Performance Predictability from the Bottom Up

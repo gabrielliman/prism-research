@@ -1,6 +1,6 @@
 # Plano do artigo parcial (modelos de tamanho igual) e da F15 (2026-11-23)
 
-**Estado: proposta do agente; decisões D-1 a D-7 tomadas pelo Gabriel (D92, D93); falta só a D-4b (C6, seção 3).** Este documento é o roteiro para a sessão que vai
+**Estado: decisões D-1 a D-7 tomadas pelo Gabriel (D92–D94); pronto para a sessão de execução.** Este documento é o roteiro para a sessão que vai
 executar a campanha e depois escrever o artigo. Ele não roda nada; as decisões marcadas **[HUMANO]** (seção 7) vêm antes
 de qualquer execução.
 
@@ -210,12 +210,14 @@ GPU onde cabem ~6 com KV, **o dobro do que cabe**, o que é simples de explicar 
 | **T1** `ovl_trace_big` | trace do benchmark do Prism (`real_trace.pkl`), 12 × 8B | a carga do próprio Prism | não trava; o `model_12` espera ~650 s | principal | aprovada |
 | **T2** `ovl_tr_lmsys` | popularidade real dos 12 modelos mais usados do LMSYS-Chat-1M | uso real de um serviço com muitos modelos (R14) | 649 s de espera máxima | principal | aprovada; o trace não pode ser redistribuído (gerar do dataset no repositório do artigo) |
 | **T3** `ovl_tr_azfn` | invocações reais por minuto de 12 funções HTTP do Azure Functions 2019 | chegadas reais de serverless (Shahrad et al., ATC'20) | sem correções trava 3/3 (19% atendidas); com correções, 668 s | principal; E3 | aprovada |
-| **C6** `ovl_zipf` | popularidade Zipf cuja ordem troca a cada 60 s | o conjunto ativo que muda: no artigo do Prism, 54–766 trocas por hora nos quatro traces de produção, "almost once per minute" no mais calmo, e correlação entre dias ≈ 0 (§3.1, apêndice A.1) | com 10 modelos: sem correções trava 3/3 (15%); com correções, 725 s | principal, se aprovada | **pendente (D-4b)**; se entrar, com 12 modelos (base dedicada nova) |
 | **C4** `ovl_kv`, **C5** `ovl_compute` | sem disputa de residência (todos cabem) | o caso normal, sem sobrecarga de memória | não trava | controles (E4) | aprovadas |
 | C1n14 | o C1 com 14 modelos (ρ_mem 1,49) | exemplo extremo do impasse | sem correções trava 3/3 | E3 (e E5) | exemplo |
 
-**Fora (D93):** C2 `ovl_phases` (artificial demais), C7 `ovl_bursty`, C8 `ovl_diurnal`, e ainda C3 (tamanhos
-misturados), C9 (classes, F8) e C10 (tamanhos, artigo heterogêneo).
+**Popularidade que muda com o tempo (D94):** T1 e T3 já a têm, com dados reais. Medido nas cargas geradas, em janelas
+de 1 min: no T1 o modelo mais pedido troca 3 vezes e a fatia dele vai de 0% a 30%; no T3, 4 vezes, de 1% a 32%. O T2 é o
+caso de popularidade fixa e concentrada (o mesmo líder, 50–60%). O artigo do Prism (R1, §3.1 e apêndice A.1) sustenta
+que a popularidade muda na prática. A métrica literal dele (conjunto ativo em 2 min, trocas por hora) não discrimina na
+nossa escala: com 1–2 req/s em 12 modelos, quase todo modelo recebe requisição a cada 2 min.
 
 ### 2.3 Experimentos (D93: o inédito primeiro, depois a confirmação)
 
@@ -232,7 +234,7 @@ com os resultados antigos passar pela conferência de TPOT da regra 3.
 | **S** | smoke (300 s), conferir que todos os braços agem e validam | C1n12 | os 5 do E0 | 1 | 5 | 1 |
 | **E0** | prazo da VLT, e ao mesmo tempo o E1 do C1n12 | C1n12 | *Prism* base, *Throughput swap*, VLT + re-arm com `k_R` = 1, 2, 4 | 5 | 25 | 5 |
 | **E2** | varredura da janela de ociosidade (com correções base) | C1n12 | janela 1, 5, 10, 25, 50 s | 5 | 25 | 5 |
-| **E1a** | VLT + re-arm (`k_R` do E0) nas cargas reais, contra os resultados antigos | T1, T2, T3 (+ C6 se D-4b) | *Prism* base (âncora), VLT + re-arm | 2 | 12–16 | 6–8 |
+| **E1a** | VLT + re-arm (`k_R` do E0) nas cargas reais, contra os resultados antigos | T1, T2, T3 | *Prism* base (âncora), VLT + re-arm | 2 | 12–16 | 6–8 |
 | **E4a** | VLT + re-arm nos controles | C4, C5 | *Prism* base (âncora), VLT + re-arm | 3 | 12 | 6 |
 
 Resultados antigos para comparar na Fase 1 (sempre marcados): *Throughput swap* e *Prism* com A1 da F5 (T1, T2, T3, C4,
@@ -243,7 +245,7 @@ que não age nele; a âncora confere isso.
 
 | exp. | o quê | cargas | braços (no mesmo job) | rep. | níveis | jobs |
 | --- | --- | --- | --- | --- | --- | --- |
-| **E1** | comparação principal completa (fonte das tabelas do artigo) | T1, T2, T3 (+ C6) | *Prism* base, *Throughput swap*, VLT + re-arm | 5 | 45–60 | 15–20 |
+| **E1** | comparação principal completa (fonte das tabelas do artigo) | T1, T2, T3 | *Prism* base, *Throughput swap*, VLT + re-arm | 5 | 45–60 | 15–20 |
 | **E4** | controles completos | C4, C5 | os 3 do E1 | 3 | 18 | 6 |
 | **E3** | exemplos das limitações: Prism sem as correções contra o impasse | T3, C1n14 | `A0.1` (só robustez) e *Prism* base | 3 | 12 | 6 (C1n14 sozinho no nó) |
 | **E3u** | quedas do código upstream (`595ec1f`, via `PRISM_PYTHON_SRC`) | C1n12 a 0,2 req/s | Prism upstream | 3 | 3 | 3, sozinho no nó |
@@ -279,7 +281,7 @@ Notas:
 - **Extração por nível e validação:**
   - `polyaxon/f60_analysis.py` / `polyaxon/f14_analysis.py`: tabela padrão, TTFT, trocas;
   - `polyaxon/validate_run.py`.
-- **Desaceleração por modelo:** `polyaxon/desaceleracao_iguais.py` (já trata T1, T2, T3 e C6 com a base; o C1n12 usa a base nova do B0; confere que as
+- **Desaceleração por modelo:** `polyaxon/desaceleracao_iguais.py` (já trata T1, T2 e T3 com a base; o C1n12 usa a base nova do B0; confere que as
   requisições batem com a base).
 - **Pareado com IC:** o modelo de `polyaxon/d84_pareado.py` (bootstrap estratificado por carga), contra o *Prism* com
   correções base.
@@ -307,8 +309,7 @@ sessão.
 | D-1 | correções base do Prism | **decidido (D92):** robustez + reserva de KV + detector de impasse; sem residência mínima |
 | D-2 | prazo da *Residency-aware VLT* | **decidido (D92):** testar `k_R` ∈ {1, 2, 4} numa carga (E0, C1n12) antes do resto |
 | D-3 | drenagem | **decidido (D92):** 600 s em tudo; nível com requisição fora do limite é marcado e o Gabriel é avisado |
-| D-4 | cargas | **decidido (D93):** C1n12 (12 modelos, o dobro do que cabe), T1, T2, T3; controles C4, C5; fora C2, C7, C8 |
-| D-4b | C6 (popularidade que gira) | **pendente:** o artigo do Prism (§3.1, apêndice A.1) mede o conjunto ativo mudando 54–766 vezes por hora; se entrar, com 12 modelos |
+| D-4 | cargas | **decidido (D93, D94):** C1n12 (12 modelos, o dobro do que cabe), T1, T2, T3; controles C4, C5 |
 | D-5 | código upstream | **decidido (D93):** rodar de novo (E3u, Fase 2) |
 | D-6 | E5 (intensidade de memória) | **decidido (D92):** só se sobrar tempo |
 | D-7 | tag do código | **decidido (D92):** sem tag; depois do artigo, um repositório limpo e talvez um *pull request* para o Prism |
