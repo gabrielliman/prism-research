@@ -4,10 +4,13 @@ profile_model_info.py measures the GPU memory of a model loaded with SGLang 0.3.
 fails for some models (e.g. Qwen2). This estimates the same two fields from the checkpoint:
   model_size: bytes of the safetensors weights, in GiB (the profiled values match it within ~1%);
   cell_size:  KV bytes per token, num_kv_heads * head_dim * num_layers * 2 * dtype bytes (same formula as
-              profile_model_info.get_cell_size).
+              profile_model_info.get_cell_size);
+  num_layers: the controller sizes the KV pages kvcached maps on activation with it (D104, policy/structural.py).
+              Added from the config alone to entries that lack it (no weights download).
 
 Usage: python3 -m sglang.multi_model.utils.estimate_model_info <model_path>... [--write]
-  --write adds the missing models to model_info.json next to this file.
+  --write adds the missing models (and num_layers to the listed ones that lack it) to model_info.json next to this
+  file.
 """
 
 import glob
@@ -22,9 +25,17 @@ from transformers import AutoConfig
 MODEL_INFO_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "model_info.json")
 
 
-def estimate(model_path: str) -> dict:
+def _config(model_path: str):
     config = AutoConfig.from_pretrained(model_path, trust_remote_code=True)
-    config = getattr(config, "text_config", config)
+    return getattr(config, "text_config", config)
+
+
+def num_layers(model_path: str) -> int:
+    return int(_config(model_path).num_hidden_layers)
+
+
+def estimate(model_path: str) -> dict:
+    config = _config(model_path)
     local = model_path if os.path.isdir(model_path) else snapshot_download(
         model_path, allow_patterns=["*.safetensors", "*.json"]
     )
@@ -40,7 +51,7 @@ def estimate(model_path: str) -> dict:
     if dtype == torch.float32:
         dtype = torch.float16  # "auto" serves float32 checkpoints in float16
     cell_size = num_kv_heads * head_dim * config.num_hidden_layers * 2 * dtype.itemsize
-    return {"model_size": weights / (1 << 30), "cell_size": cell_size}
+    return {"model_size": weights / (1 << 30), "cell_size": cell_size, "num_layers": int(config.num_hidden_layers)}
 
 
 if __name__ == "__main__":
@@ -49,6 +60,8 @@ if __name__ == "__main__":
         model_info = json.load(f)
     for path in paths:
         if path in model_info:
+            if "num_layers" not in model_info[path]:
+                model_info[path]["num_layers"] = num_layers(path)
             print(path, "already in model_info.json:", model_info[path])
             continue
         model_info[path] = estimate(path)

@@ -41,6 +41,10 @@ unfinished load); INVALIDA_SISTEMA when any other check fails; VALIDA otherwise.
 flagged as infrastructure signals (sinal_infra, decisions D5/D6) but stay INVALIDA_SISTEMA outside a known window:
 before R2.1 the controller itself caused K1 (P1), so K1 alone is not evidence of a degraded node. Informative: T1
 (longest stretch with > 100 GB used, 0% utilization and an unserved request waiting), from classify_errors.frozen_s.
+Last-resort counters (Gabriel 2026-11-26, D104), on every level; they do not change the classification, but a non-zero
+value means something failed earlier: deadlock_breaks = evictions by the A1.2 impasse detector (decision-log notes
+"deadlock"); unserved_at_limit = requests still unserved at the load's deadline (duration + PRISM_OVL_DRAIN, 600 s in
+F15). batch() writes them as columns impasses / nao_atendidas_limite and prints every level where either is non-zero.
 """
 import csv
 import datetime
@@ -388,7 +392,26 @@ def validate(d):
     res.update(checks=c, failed=failed,
                status="VALIDA" if not failed else ("INVALIDA_INFRA" if infra else "INVALIDA_SISTEMA"),
                motivo="; ".join(f"{k}: {c[k]['value']}" for k in failed))
+    res["ultimo_recurso"] = last_resort(d, reqs)
     return res
+
+
+def last_resort(d, reqs):
+    """The last-resort mechanisms (module docstring): impasse-detector evictions (None without a decision log) and
+    requests unserved at the deadline."""
+    breaks = None
+    path = os.path.join(d, "decisions.jsonl")
+    if os.path.exists(path):
+        breaks = 0
+        with open(path, errors="replace") as f:
+            for line in f:
+                if '"deadlock"' not in line:
+                    continue
+                try:
+                    breaks += sum(1 for n in json.loads(line).get("notes", []) if n.get("kind") == "deadlock")
+                except ValueError:
+                    continue
+    return {"deadlock_breaks": breaks, "unserved_at_limit": sum(1 for r in reqs if r.get("status") == "unserved")}
 
 
 def batch(dest, roots):
@@ -403,6 +426,8 @@ def batch(dest, roots):
                          "failed": " ".join(r["failed"]), "motivo": r.get("motivo", ""), "t0_utc": r.get("t0_utc"),
                          "sinal_infra": " ".join(r.get("sinal_infra", [])),
                          "t1_frozen_s": r.get("t1_frozen_s"),
+                         "impasses": (r.get("ultimo_recurso") or {}).get("deadlock_breaks"),
+                         "nao_atendidas_limite": (r.get("ultimo_recurso") or {}).get("unserved_at_limit"),
                          **{k: v["status"] for k, v in r["checks"].items()}})
     if not rows:  # e.g. a job stopped by the K1 abort (D48) before any level wrote requests.json
         aborts = [p for root in roots for p in glob.glob(os.path.join(root, "**", "K1_ABORT"), recursive=True)]
@@ -417,6 +442,12 @@ def batch(dest, roots):
         w.writerows(rows)
     print(f"{dest}: {len(rows)} levels; " + ", ".join(f"{k} {sum(r['status'] == k for r in rows)}"
                                                        for k in ("VALIDA", "INVALIDA_INFRA", "INVALIDA_SISTEMA")))
+    imp = [r for r in rows if r.get("impasses")]
+    lim = [r for r in rows if r.get("nao_atendidas_limite")]
+    print(f"last resort: impasse detector fired in {len(imp)} levels ({sum(r['impasses'] for r in imp)} evictions); "
+          f"requests unserved at the limit in {len(lim)} levels ({sum(r['nao_atendidas_limite'] for r in lim)})")
+    for r in imp + [x for x in lim if x not in imp]:
+        print(f"  {r['source']}: impasses {r.get('impasses')}, unserved at limit {r.get('nao_atendidas_limite')}")
 
 
 def main():

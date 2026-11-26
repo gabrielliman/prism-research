@@ -34,7 +34,7 @@ multi_model_server.py ─ endpoint.py / request_handler*.py   frontend: receives
 | `engine.py` | Multi-model engine coordination |
 | `model_sevice.py` | Model service (weights in shared memory). `PRISM_DETECT_DEAD_MODEL_SERVICE` (P12 fix) |
 | `memory_arbiter.py` | Per-GPU memory arbiter, worker and model-service PID registry. The arbiter is **off by default** (`PRISM_MEMORY_ARBITER=0`, decisions D5 and 2026-10-22) because it changes how memory is shared; the PID registry is always on |
-| `kvcached_patches.py` | Runtime kvcached fixes, active only with the arbiter on. The kvcached repo itself is never modified |
+| `kvcached_patches.py` | Runtime kvcached fixes. On by default only D105 (backport of kvcached #54: reserved pages count as available, their refill stays above the 5% headroom; `PRISM_KV_RESERVED_PAGES=0` turns it off); the arbiter patches need `PRISM_MEMORY_ARBITER=1`, the D85 hold `PRISM_KV_HOLD=file`. The kvcached repo itself is never modified |
 | `stack_dump.py` | `PRISM_STACK_DUMPS=1`: Python stacks of all workers on SIGUSR1 (used to diagnose freezes) |
 
 ### `scheduling/`

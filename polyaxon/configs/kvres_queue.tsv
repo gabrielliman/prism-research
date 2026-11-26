@@ -1,0 +1,9 @@
+# KV reserve test (D104; polyaxon/kvres_suites.py): suffix<TAB>suite
+kvres-c1n12idle-r1	polyaxon/configs/kvres_C1n12idle_r1_suite.tsv
+kvres-c1n12vlt-r1	polyaxon/configs/kvres_C1n12vlt_r1_suite.tsv
+kvres-t3-r1	polyaxon/configs/kvres_T3_r1_suite.tsv
+kvres-c1n14-r1	polyaxon/configs/kvres_C1n14_r1_suite.tsv
+kvres-c1n12idle-r2	polyaxon/configs/kvres_C1n12idle_r2_suite.tsv
+kvres-c1n12vlt-r2	polyaxon/configs/kvres_C1n12vlt_r2_suite.tsv
+kvres-t3-r2	polyaxon/configs/kvres_T3_r2_suite.tsv
+kvres-c1n14-r2	polyaxon/configs/kvres_C1n14_r2_suite.tsv

@@ -202,7 +202,7 @@ class LvfTest(unittest.TestCase):
         self.assertEqual(d.victims, [("a2", 0, "lvf rotation for x")])
 
 
-WEIGHTS = {f"model_{i}": {"model_size": 15.0, "cell_size": 131072} for i in range(1, 5)}
+WEIGHTS = {f"model_{i}": {"model_size": 15.0, "cell_size": 131072, "num_layers": 32} for i in range(1, 5)}
 
 
 def _policy(eviction, free_gb, **env):
@@ -283,13 +283,12 @@ class PolicyWiringTest(unittest.TestCase):
         self.assertEqual([(type(a).__name__, a.model_name) for a in acts], [("ActivateAction", "model_4")])
 
     def test_kv_reserve_blocks_activation(self):
-        # 16.5 GB free: 15 + 1 fits; with A1.1 b = 8 requests of 800 tokens (8·800·128 KiB = 0.78 GB > 1 GB? no:
-        # max(1, 0.78) = 1) it still fits; with b = 16 (1.56 GB) it does not. K_min alone: kvcached's floor, which
-        # A1.1 adds since F4, is set to 0 here (tests/policy/test_structural.py covers it)
+        # D104: weights + max(first pages 0.625 GB, head prompt 500 tokens = 0.06 GB); kvcached's floor set to 0 here
+        # (tests/policy/test_structural.py covers it): 15.7 GB free fits, 15.6 does not
         now = time.time()
-        p = _policy("edf", 16.5, PRISM_KV_RESERVE_REQS="8", PRISM_KV_FLOOR_FRAC="0")
+        p = _policy("edf", 15.7, PRISM_KV_RESERVE_REQS="4", PRISM_KV_FLOOR_FRAC="0")
         self.assertEqual([a.model_name for a in _run(p, now) if type(a).__name__ == "ActivateAction"], ["model_4"])
-        p = _policy("edf", 16.5, PRISM_KV_RESERVE_REQS="16", PRISM_KV_FLOOR_FRAC="0")
+        p = _policy("edf", 15.6, PRISM_KV_RESERVE_REQS="4", PRISM_KV_FLOOR_FRAC="0")
         self.assertEqual([a.model_name for a in _run(p, now) if type(a).__name__ == "ActivateAction"], [])
 
     def test_default_is_unchanged_idle(self):

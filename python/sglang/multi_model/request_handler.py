@@ -44,6 +44,7 @@ from sglang.srt.managers.image_processor import (
     get_dummy_image_processor,
     get_image_processor,
 )
+from sglang.multi_model.finish_tokens import FinishReqTokens, completion_tokens
 from sglang.srt.managers.io_struct import (
     AbortReq,
     ActivateReqInput,
@@ -534,11 +535,12 @@ class RequestHandler:
             state.out_list = []
             if state.finished:
                 del self.rid_to_state[rid]
-                finish_obj = FinishReq(
+                finish_obj = FinishReqTokens(
                     rid=rid,
                     model=obj.model,
                     finish_time=time.time(),
                     is_warmup=obj.is_warmup,
+                    output_tokens=completion_tokens(out),  # PRISM_KV_OUTPUT_EST=hist
                 )
                 if self.send_to_controller:
                     self.send_to_controller.send_pyobj(finish_obj)

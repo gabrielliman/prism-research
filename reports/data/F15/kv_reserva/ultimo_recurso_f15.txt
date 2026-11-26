@@ -1,0 +1,24 @@
+/home/nuneslima/.claude/jobs/39786db8/tmp/val_f15.csv: 312 levels; VALIDA 310, INVALIDA_INFRA 0, INVALIDA_SISTEMA 2
+last resort: impasse detector fired in 12 levels (32 evictions); requests unserved at the limit in 10 levels (8380)
+  f15-e1-t3-r1/outputs/prism50/ovl_tr_azfn/ts1: impasses 1, unserved at limit 0
+  f15-e1-t3-r10/outputs/prism50/ovl_tr_azfn/ts1: impasses 1, unserved at limit 0
+  f15-e1-t3-r7/outputs/prism50/ovl_tr_azfn/ts1: impasses 1, unserved at limit 0
+  f15-e1-t3-r8/outputs/prism50/ovl_tr_azfn/ts1: impasses 1, unserved at limit 0
+  f15-e1a-t3-r1/outputs/prism50/ovl_tr_azfn/ts1: impasses 1, unserved at limit 0
+  f15-e2-c1n12-r2/outputs/idle1/ovl_mem/rate0.2: impasses 1, unserved at limit 0
+  f15-e2-c1n12-r6/outputs/idle5/ovl_mem/rate0.2: impasses 3, unserved at limit 0
+  f15-e3-c1n14-r1/outputs/prism50/ovl_mem/rate0.2: impasses 1, unserved at limit 0
+  f15-e3-c1n14-r2/outputs/prism50/ovl_mem/rate0.2: impasses 5, unserved at limit 0
+  f15-e3-c1n14-r3/outputs/prism50/ovl_mem/rate0.2: impasses 3, unserved at limit 0
+  f15-e3-c1n14-r4/outputs/prism50/ovl_mem/rate0.2: impasses 4, unserved at limit 0
+  f15-e3-c1n14-r5/outputs/prism50/ovl_mem/rate0.2: impasses 10, unserved at limit 0
+  f15-e3-c1n14-r1/outputs/A0.1/ovl_mem/rate0.2: impasses 0, unserved at limit 698
+  f15-e3-c1n14-r2/outputs/A0.1/ovl_mem/rate0.2: impasses 0, unserved at limit 719
+  f15-e3-c1n14-r3/outputs/A0.1/ovl_mem/rate0.2: impasses 0, unserved at limit 723
+  f15-e3-c1n14-r4/outputs/A0.1/ovl_mem/rate0.2: impasses 0, unserved at limit 690
+  f15-e3-c1n14-r5/outputs/A0.1/ovl_mem/rate0.2: impasses 0, unserved at limit 705
+  f15-e3-t3-r1/outputs/A0.1/ovl_tr_azfn/ts1: impasses 0, unserved at limit 928
+  f15-e3-t3-r2/outputs/A0.1/ovl_tr_azfn/ts1: impasses 0, unserved at limit 943
+  f15-e3-t3-r3/outputs/A0.1/ovl_tr_azfn/ts1: impasses 0, unserved at limit 1146
+  f15-e3-t3-r4/outputs/A0.1/ovl_tr_azfn/ts1: impasses 0, unserved at limit 849
+  f15-e3-t3-r5/outputs/A0.1/ovl_tr_azfn/ts1: impasses 0, unserved at limit 979

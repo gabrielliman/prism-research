@@ -23,6 +23,8 @@ import math
 import os
 import threading
 
+from sglang.multi_model.scheduling.kv_usage import kv_mapped_by_model, kv_mapped_by_worker
+
 
 def _view(state_name):
     """ACTIVATING counts as ACTIVE and DEACTIVATING as INACTIVE, as the policies see them (state.py ModelState)."""
@@ -57,6 +59,12 @@ class DecisionLog:
         if self._cur is not None:
             self._cur["gpus"][str(gpu_id)] = {"free_gb": _num(free_gb), "pending_gb": _num(pending_gb),
                                               "available_gb": _num(available_gb), "pending": pending}
+            per_worker = kv_mapped_by_worker(gpu_id)  # kvcached's mapped KV (kv_usage.py)
+            if per_worker:
+                self._cur["gpus"][str(gpu_id)]["kv_mapped_gb"] = _num(sum(per_worker.values()))
+                self._cur["gpus"][str(gpu_id)]["kv_mapped_workers"] = {w: _num(v) for w, v in per_worker.items()}
+                self._cur["gpus"][str(gpu_id)]["kv_mapped_models"] = {
+                    m: _num(v) for m, v in kv_mapped_by_model(gpu_id).items()}
 
     def models(self, now, model_queues, model_instance_state_dict, weights, active_since):
         if self._cur is None:

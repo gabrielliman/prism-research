@@ -1,0 +1,4 @@
+11:30:30 0 jobs in state, 1 to submit
+11:30:38 submitted kvfix-c1n14-r1 a04fc64f (1 active, 14 workers)
+12:01:17 kvfix-c1n14-r1:   kvfix-c1n14-r1/outputs/prism50_pages_off/ovl_mem/rate0.2: impasses 3, unserved at limit 0
+12:01:17 campaign done

@@ -37,13 +37,16 @@ def _load_policy_module():
     utils.get_available_gpu_memory = lambda device, gpu_id: FREE_GB
     sys.modules["sglang.srt.utils"] = utils
     import sglang.multi_model.scheduling.policy.simple_global as sg
+    from sglang.multi_model.scheduling import kv_usage
+    # D104: the policy reads kvcached's per-worker KV from /dev/shm; tests see an empty directory unless they fill it
+    kv_usage.SHM_DIR = tempfile.mkdtemp(prefix="prism_test_shm_")
     from sglang.multi_model.scheduling import model_queue_tracker as mqt
     from sglang.multi_model.scheduling import state as st
     return sg, mqt, st
 
 
 sg, mqt, st = _load_policy_module()
-WEIGHTS = {f"model_{i}": {"model_size": 15.0, "cell_size": 131072} for i in (1, 2, 3)}
+WEIGHTS = {f"model_{i}": {"model_size": 15.0, "cell_size": 131072, "num_layers": 32} for i in (1, 2, 3)}
 
 
 def scenario(now):

@@ -1,0 +1,4 @@
+job,config,oom_retracts,retracted_reqs,single_stall_episodes,single_stall_s,prefill_postponed,kv_queue_s,kv_queue_req_s,other_queue_s,other_queue_req_s,activations,slow_starts,never_served,first_prefill_p50_s,first_prefill_max_s,gate_blocked_episodes,gate_blocked_s,kv_measured,idle_held_gb_mean,busy_slack_gb_mean,impasses,unserved_at_limit,level
+kvfix-c1n14-r1,prism50_head_fix,0,0,0,0,0,0.0,0.0,0.0,0.0,8,0,0,0.0,0.0,3,15.1,True,1.1,5.3,0,0,/mnt/scratch/scheduler/prism-raw/KVFIX/kvfix-c1n14-r1/outputs/prism50_head_fix/ovl_mem/rate0.2
+kvfix-c1n14-r1,prism50_pages_fix,0,0,0,0,0,0.0,0.0,0.0,0.0,8,0,0,0.0,0.0,2,10.0,True,1.31,5.38,0,0,/mnt/scratch/scheduler/prism-raw/KVFIX/kvfix-c1n14-r1/outputs/prism50_pages_fix/ovl_mem/rate0.2
+kvfix-c1n14-r1,prism50_pages_off,19,20,4,0.1,0,291.3,1739.6,146.1,1906.2,11,0,0,8.0,10.2,8,40.2,True,4.14,3.4,3,0,/mnt/scratch/scheduler/prism-raw/KVFIX/kvfix-c1n14-r1/outputs/prism50_pages_off/ovl_mem/rate0.2

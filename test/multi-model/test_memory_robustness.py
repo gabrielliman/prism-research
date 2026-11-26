@@ -107,6 +107,7 @@ class TestMemoryRobustness(unittest.TestCase):
             "_prealloc_worker": sa.PageAllocator._prealloc_worker,
             "alloc": sa.KVCacheManager.alloc,
             "_physical_free_size": sa.KVCacheManager._physical_free_size,
+            "available_size": sa.KVCacheManager.available_size,
         }
 
     def setUp(self):
@@ -283,14 +284,80 @@ class TestMemoryRobustness(unittest.TestCase):
         self.assertIsNone(refused)  # 20 GB of KV do not fit beside the 70 GB hold
         self.assertGreater(after, 70)
 
-    def test_kv_hold_file_off_leaves_kvcached_as_published(self):
-        os.environ.update(PRISM_MEMORY_ARBITER="0", PRISM_KV_HOLD="0")
+    def test_all_off_leaves_kvcached_as_published(self):
+        os.environ.update(PRISM_MEMORY_ARBITER="0", PRISM_KV_HOLD="0", PRISM_KV_RESERVED_PAGES="0")
         try:
             self.kp.apply(self.gpu_id)
         finally:
-            os.environ["PRISM_MEMORY_ARBITER"] = "1"
+            os.environ.update(PRISM_MEMORY_ARBITER="1", PRISM_KV_RESERVED_PAGES="1")
         self.assertFalse(self.kp._APPLIED)
-        self.assertIs(self.sa.KVCacheManager._physical_free_size, self.original["_physical_free_size"])
+        for k, v in self.original.items():
+            owner = self.sa.PageAllocator if k in ("alloc_page", "_prealloc_worker") else self.sa.KVCacheManager
+            self.assertIs(getattr(owner, k), v)
+
+    # D105: backport of kvcached #54. The setting of C1n14's impasses: the GPU's free memory is below kvcached's 5%
+    # headroom and every engine holds its reserved pages, mapped and empty.
+    def _below_headroom(self, published: bool):
+        """A manager with its reserved pages mapped, then the GPU's free memory dropped below the headroom."""
+        os.environ.update(PRISM_MEMORY_ARBITER="0", PRISM_KV_HOLD="0",
+                          PRISM_KV_RESERVED_PAGES="0" if published else "1")
+        try:
+            self.kp.apply(self.gpu_id)
+        finally:
+            os.environ.update(PRISM_MEMORY_ARBITER="1", PRISM_KV_RESERVED_PAGES="1")
+        mgr = self._manager()
+        __import__("time").sleep(0.3)  # the prealloc thread maps min_reserved_pages
+        pa = mgr.page_allocator
+        self.assertEqual(len(pa.reserved_page_list), pa.min_reserved_pages)
+        _DEV[0] = int(TOTAL * (1 - self.sa.GPU_UTILIZATION)) // 2  # half of the headroom is free
+        return mgr, pa
+
+    def test_published_kvcached_hides_the_reserved_pages(self):
+        mgr, pa = self._below_headroom(published=True)
+        self.assertEqual(mgr.available_size(), 0)
+        self.assertIsNone(mgr.alloc(16))  # 5 mapped empty pages, yet nothing can be admitted
+
+    def test_reserved_pages_are_available_below_the_headroom(self):
+        mgr, pa = self._below_headroom(published=False)
+        blocks_per_page = pa.page_size // mgr.block_mem_size
+        self.assertEqual(mgr.available_size(), pa.min_reserved_pages * blocks_per_page)
+        free_before = _DEV[0]
+        got = mgr.alloc(pa.min_reserved_pages * blocks_per_page)  # the whole reserve
+        self.assertEqual(len(got), pa.min_reserved_pages * blocks_per_page)
+        self.assertEqual(_DEV[0], free_before)  # served from mapped pages: nothing new mapped
+        self.assertIsNone(mgr.alloc(1))  # the reserve is spent and the GPU is below the headroom
+
+    def test_reserve_refill_stays_above_the_headroom(self):
+        mgr, pa = self._below_headroom(published=False)
+        free_before = _DEV[0]
+        mgr.alloc(2 * (pa.page_size // mgr.block_mem_size))  # two reserved pages used: the thread is woken
+        __import__("time").sleep(0.3)
+        self.assertEqual(_DEV[0], free_before)  # no refill out of the headroom
+        self.assertEqual(len(pa.reserved_page_list), pa.min_reserved_pages - 2)
+        self.assertTrue(pa.prealloc_thd.is_alive())
+        _DEV[0] = TOTAL // 2  # memory came back: the next wake-up refills
+        pa._trigger_preallocation()
+        __import__("time").sleep(0.3)
+        self.assertEqual(len(pa.reserved_page_list), pa.min_reserved_pages)
+
+    def test_published_refill_maps_into_the_headroom(self):
+        # Documents why the backport needs #54's second part: published, the refill maps with no check.
+        mgr, pa = self._below_headroom(published=True)
+        free_before = _DEV[0]
+        pa.alloc_page()  # alloc() refuses here (previous test); take a reserved page as alloc() would
+        __import__("time").sleep(0.3)
+        self.assertLess(_DEV[0], free_before)  # a new page was mapped out of the headroom
+
+    def test_reserved_pages_on_by_default_with_the_hold_file(self):
+        os.environ.update(PRISM_MEMORY_ARBITER="0", PRISM_KV_HOLD="file")
+        os.environ.pop("PRISM_KV_RESERVED_PAGES", None)
+        try:
+            self.kp.apply(self.gpu_id)
+        finally:
+            os.environ.update(PRISM_MEMORY_ARBITER="1", PRISM_KV_HOLD="0", PRISM_KV_RESERVED_PAGES="1")
+        self.assertIsNot(self.sa.KVCacheManager.available_size, self.original["available_size"])
+        self.assertIsNot(self.sa.PageAllocator._prealloc_worker, self.original["_prealloc_worker"])
+        self.assertIsNot(self.sa.KVCacheManager._physical_free_size, self.original["_physical_free_size"])
 
 
 if __name__ == "__main__":

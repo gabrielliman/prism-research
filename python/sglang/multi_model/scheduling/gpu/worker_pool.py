@@ -7,6 +7,7 @@ from typing import Deque, Dict, List, Optional, Set, Tuple
 import zmq
 
 from sglang.multi_model.memory_arbiter import worker_alive
+from sglang.multi_model.scheduling.kv_usage import publish_worker_map
 from sglang.srt.managers.io_struct import (
     ActivateReqInput,
     DeactivateReqInput,
@@ -52,6 +53,7 @@ class WorkerPool:
         self._worker_to_ipc_name: Dict[int, zmq.Socket] = {}
         self.zmq_context = zmq_context
         self._init_workers()
+        publish_worker_map(self.gpu_id, self._model_to_worker)  # an earlier server's map must not linger
 
     def _init_workers(self):
         """Initialize all workers."""
@@ -90,6 +92,7 @@ class WorkerPool:
                 model_name = next((m for m, w in self._model_to_worker.items() if w == worker_id), None)
                 if model_name is not None:
                     del self._model_to_worker[model_name]
+                    publish_worker_map(self.gpu_id, self._model_to_worker)
                 dead.append((worker_id, model_name))
         return dead
 
@@ -104,6 +107,7 @@ class WorkerPool:
         assert worker_id in self._free_workers, f"Worker {worker_id} is not free"
         self._model_to_worker[model_name] = worker_id
         self._free_workers.remove(worker_id)
+        publish_worker_map(self.gpu_id, self._model_to_worker)  # kv_usage: the controller's measured KV per model
 
     def release_worker(self, model_name: str):
         """
@@ -120,6 +124,7 @@ class WorkerPool:
         ), f"Model {model_name} is not served by any worker"
         worker_id = self._model_to_worker.pop(model_name)
         self._free_workers.append(worker_id)
+        publish_worker_map(self.gpu_id, self._model_to_worker)
         return worker_id
 
     def handle_activate_model(self, req: ActivateReqInput):

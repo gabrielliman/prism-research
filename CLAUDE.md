@@ -62,6 +62,20 @@ commits are in `f3-cargas`) and `f3-cargas` was renamed `scheduling-research`. O
    `/mnt/scratch/scheduler/polyax-env/bin/polyaxon`.
 10. **HF models:** locally, set `HF_HOME=/mnt/scratch/global/huggingface_cache/huggingface`. On the
     cluster, the cache is `/scratch/hpc4ai/hf_cache`; `run_examples.sh` already handles this.
+11. **The system is workload-agnostic (D104).** Policies and controller code use only what a real server knows: the
+    prompt length (after tokenization), the client's declared `max_new_tokens` and SLO, what it observes online
+    (arrivals, tokens served, finished requests and the tokens they generated), and model/hardware profiles measured
+    without a workload (weights, KV bytes per token, swap cost by weight size, `latencia_ref`). **Never `output_len`**:
+    the load generator's exact output length (it sends `ignore_eos` with `max_new_tokens = output_len`), an oracle.
+    Until D104's item 1 is fixed (approach still to be agreed with Gabriel), Throughput swap, `_keep_value`,
+    Residency-aware VLT, Max-slowdown swap, A1.1 `mean` and `left_exec_time` still read it; do not add new reads.
+    Exception kept on purpose: the models loaded at start are the workload's most popular (**optimistic start**);
+    every description of the test methodology (reports, paper, slides) must say so.
+12. **Current/default Prism = the upstream clone at `/mnt/scratch/scheduler/prism-upstream`** (origin
+    https://github.com/Multi-LLM/prism-research, branch `main`; run `git -C /mnt/scratch/scheduler/prism-upstream fetch`
+    before relying on it). Whenever you need what Prism itself does (code, install, kvcached branch, behaviour, failures),
+    read it there and cite the file, never infer it from this fork, which carries our changes. Its kvcached is
+    `ovg-project/kvcached` branch `prism/shm` (its `install.md`), checked out read-only at `/mnt/scratch/scheduler/kvcached`.
 
 ## Where to find things
 

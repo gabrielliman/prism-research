@@ -114,7 +114,7 @@ def _policy(free_gb, names_sizes, **env):
                        "PRISM_CROT_FILE": "reports/registro/c_rot_f14.json", **env})
     sys.modules["sglang.srt.utils"].get_available_gpu_memory = lambda device, gpu_id: free_gb
     sg.get_available_gpu_memory = lambda device, gpu_id: free_gb
-    info = {n: {"model_size": SIZES.get(s, 2.3), "cell_size": 131072, "model_path": PATHS[s]}
+    info = {n: {"model_size": SIZES.get(s, 2.3), "cell_size": 131072, "num_layers": 32, "model_path": PATHS[s]}
             for n, s in names_sizes.items()}
     return sg.SimpleGlobalPolicy(num_gpus=1, gpu_mem=140.0, model_weights_info=info, workers_per_gpu=8)
 

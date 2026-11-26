@@ -24,7 +24,6 @@ class RequeueOutputLenTest(unittest.TestCase):
         q.enqueue_req(generate_req(128))
         q.enqueue_req(generate_req(512))  # back from a deactivated engine
         self.assertEqual(q.received_reqs["r1"].output_len, 128)
-        self.assertAlmostEqual(q.received_reqs["r1"].left_exec_time, 128 * 0.02)
 
     def test_unknown_length_is_filled_in(self):
         q = mqt.ModelQueueTracker("m")

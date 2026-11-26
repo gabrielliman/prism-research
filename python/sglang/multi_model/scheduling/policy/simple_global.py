@@ -6,6 +6,7 @@ from itertools import chain
 from typing import Dict, List, Set, Tuple, Optional, DefaultDict
 from collections import defaultdict, deque
 
+from sglang.multi_model.scheduling import kv_usage
 from sglang.multi_model.scheduling.decision_log import DecisionLog
 from sglang.multi_model.scheduling.estimators import activation_cost, load_rotation_table, rotation_cost
 from sglang.multi_model.scheduling.policy import deadline, sizeaware, structural
@@ -257,7 +258,16 @@ class SimpleGlobalPolicy(GlobalPolicy):
         self.KV_RESERVE_REQS = float(os.environ.get("PRISM_KV_RESERVE_REQS", 0))  # A1.1 b (0 = off)
         # A1.1 also keeps the part of the GPU kvcached never maps for KV free (GPU_UTILIZATION = 0.95 in
         # kvcached/slab_allocator.py); only with A1.1 on, so the default rule is unchanged.
+        # kvcached's floor: fixed at 5% (2026-11-26, Gabriel); PRISM_KV_FLOOR_FRAC only for the unit tests
         self.KV_FLOOR_FRAC = float(os.environ.get("PRISM_KV_FLOOR_FRAC", 0.05))
+        # A1.1 reserve for the waiting requests (D104, structural.py): none | head | batch; output by prompt | hist.
+        # Default none (only kvcached's first pages; D105, Gabriel 2026-11-26): with kvcached #54 backported the
+        # first pages serve requests and the reserve variants were within noise.
+        self.KV_RESERVE_MODE = os.environ.get("PRISM_KV_RESERVE_MODE", "none")
+        assert self.KV_RESERVE_MODE in structural.RESERVE_MODES, self.KV_RESERVE_MODE
+        self.PREFILL_BUDGET = float(os.environ.get("PRISM_MAX_PREFILL_TOKENS", structural.MAX_PREFILL_TOKENS))
+        self.KV_OUTPUT_EST = os.environ.get("PRISM_KV_OUTPUT_EST", "prompt")
+        assert self.KV_OUTPUT_EST in structural.OUTPUT_ESTIMATES, self.KV_OUTPUT_EST
         self.KV_FLOOR_GB = self.KV_FLOOR_FRAC * gpu_mem if self.KV_RESERVE_REQS > 0 else 0.0
         self.MIN_RESIDENCY = float(os.environ.get("PRISM_MIN_RESIDENCY", 0))  # A1.3 T_min in s (0 = off)
         self.DEADLOCK_S = float(os.environ.get("PRISM_DEADLOCK_S", 0))  # A1.2 Δ_imp in s (0 = off)
@@ -423,10 +433,14 @@ class SimpleGlobalPolicy(GlobalPolicy):
         # model's weights reach the GPU 1-20 s after the decision (the model service loads one model at a time),
         # so free memory measured meanwhile still counts them as free and later cycles promised the same memory
         # to other models. Pending activations (decided, not yet reported done by the GPU scheduler) are
-        # subtracted from the measured free memory, and each activation also needs ACTIVATION_KV_GB for the KV
+        # subtracted from the measured free memory, and each activation also needs its first KV pages (_activation_kv_gb) for the KV
         # pages kvcached maps at activation.
         self.ACTIVATION_ACCOUNTING = os.environ.get("PRISM_ACTIVATION_ACCOUNTING", "1") == "1"
-        self.ACTIVATION_KV_GB = 1.0 if self.ACTIVATION_ACCOUNTING else 0.0
+        # D104 (2026-11-26): the KV an activation maps at once is kvcached's first pages of that model
+        # (structural.first_pages_gb: 640 MB for an 8B), not a fixed 1 GB; model_info.json "num_layers"
+        missing = [m for m, v in model_weights_info.items() if "num_layers" not in v]
+        if self.ACTIVATION_ACCOUNTING and missing:
+            raise ValueError(f"model_info.json has no num_layers for {missing} (estimate_model_info.py adds it)")
         self.PENDING_ACTIVATION_TIMEOUT_S = 120.0
         self.pending_activations: Dict[Tuple[str, int], Tuple[float, float]] = {}  # (model, gpu) -> (GB, since)
         self.arrival_gaps: DefaultDict[str, deque] = defaultdict(lambda: deque(maxlen=20))
@@ -564,7 +578,7 @@ class SimpleGlobalPolicy(GlobalPolicy):
     def _add_pending_activation(self, model_name: str, gpu_id: int):
         if self.ACTIVATION_ACCOUNTING:
             gb = self.model_weights_info[model_name]["model_size"]
-            self.pending_activations[(model_name, gpu_id)] = (gb + self.ACTIVATION_KV_GB, time.time())
+            self.pending_activations[(model_name, gpu_id)] = (gb + self._activation_kv_gb(model_name), time.time())
 
     def activation_done(self, model_name: str, gpu_id: int):
         """The GPU scheduler reported the activation finished (or the model lost): its memory is now measured."""
@@ -643,11 +657,55 @@ class SimpleGlobalPolicy(GlobalPolicy):
         info = self.model_weights_info[model_name]
         return info["model_size"] + info["cell_size"] * tokens / (1 << 30)
 
+    # ---- D104: what a real server knows (no output_len) ---------------------------------------------------------
+
+    def _refresh_measurements(self, model_queues: Dict[str, ModelQueueTracker]):
+        """Once per cycle: the KV each active model occupies now (kvcached, kv_usage.py) and the mean output of the
+        last finished requests of all models (the fallback of _expected_output)."""
+        self.kv_measured: Dict[str, float] = defaultdict(float)
+        self.kv_measured_ok = False
+        for gpu_id in range(self.num_gpus):
+            per_model = kv_usage.kv_mapped_by_model(gpu_id)
+            if per_model or kv_usage.read_worker_map(gpu_id) or kv_usage.kv_mapped_by_worker(gpu_id):
+                self.kv_measured_ok = True
+            for m, gb in per_model.items():
+                self.kv_measured[m] += gb
+        pooled = [n for q in model_queues.values() for n in q.recent_outputs]
+        self.global_out_mean: Optional[float] = sum(pooled) / len(pooled) if pooled else None
+
+    def _expected_output(self, queue: Optional[ModelQueueTracker]) -> float:
+        """Tokens a waiting request of the model is expected to generate (D104 option a): the mean of the model's last
+        PRISM_KV_HIST_N finished requests; before its first, the mean over all models' last finished requests; before
+        any finished, 0 (prompts only). Never output_len, never max_new_tokens (our load generator sets it to the exact
+        output length, so in our runs it is the oracle too)."""
+        own = queue.mean_recent_output() if queue is not None else None
+        if own is not None:
+            return own
+        return getattr(self, "global_out_mean", None) or 0.0
+
+    def _queued_tokens(self, queue: ModelQueueTracker) -> float:
+        """Tokens the model's waiting requests will need: their prompts plus the expected output of each."""
+        waiting = list(queue.waiting_reqs)
+        return sum(r.prompt_len or 0 for r in waiting) + len(waiting) * self._expected_output(queue)
+
+    def _model_kv_gb(self, name: str, queue: Optional[ModelQueueTracker]) -> float:
+        """GB of KV the model occupies now: measured (kvcached) when available, 0 for a model with no worker then;
+        without kvcached, its running requests' prompts plus the expected output of each."""
+        if getattr(self, "kv_measured_ok", False):
+            return self.kv_measured.get(name, 0.0)
+        running = list(queue.running_reqs) if queue is not None else []
+        tokens = sum(r.prompt_len or 0 for r in running) + len(running) * self._expected_output(queue)
+        return self.model_weights_info[name]["cell_size"] * tokens / (1 << 30)
+
+    def _occupied_gb(self, name: str, queue: Optional[ModelQueueTracker]) -> float:
+        """GB an active model occupies now (and frees if evicted): weights + measured KV."""
+        return self.model_weights_info[name]["model_size"] + self._model_kv_gb(name, queue)
+
     def _aged_demand(self, queue: ModelQueueTracker, now: float, name: Optional[str] = None) -> float:
         """Token demand (tokens/s) of a waiting model: its queued tokens served over DEMAND_WINDOW, aged by its
         oldest request's wait (so a starved model eventually wins): over SWAP_AGING_S (fixed) or, A14.8 hrrn, over
         the model's own swap time Ĉ_rot (the wait counted in its own swaps)."""
-        backlog = sum((r.prompt_len or 0) + (r.output_len or 0) for r in queue.waiting_reqs)
+        backlog = self._queued_tokens(queue)
         scale = self._c_rot_of(name) if self.SWAP_AGING == "hrrn" and name is not None else self.SWAP_AGING_S
         return backlog / self.DEMAND_WINDOW * (1 + self._oldest_wait(queue, now) / scale)
 
@@ -712,10 +770,10 @@ class SimpleGlobalPolicy(GlobalPolicy):
     def _keep_value(self, name: str, queue: ModelQueueTracker) -> Tuple[float, float, float]:
         """What keeping an active model is worth (A0.3's criterion, also A1.2's): tokens/s it served over the
         window plus its own queued tokens over the window, per GB it occupies (weights + KV of its running
-        requests). Returns (per GB, tokens/s, GB)."""
-        tokens = sum((r.prompt_len or 0) + (r.output_len or 0) for r in queue.running_reqs)
-        mem = self._model_memory(name, tokens)
-        backlog = sum((r.prompt_len or 0) + (r.output_len or 0) for r in queue.waiting_reqs)
+        requests). Returns (per GB, tokens/s, GB). D104: GB = weights + the KV it occupies now (measured), the queued
+        tokens with the expected output from history, never output_len."""
+        mem = self._occupied_gb(name, queue)
+        backlog = self._queued_tokens(queue)
         tput = self.served_tput.get(name, 0.0) + backlog / self.DEMAND_WINDOW
         return tput / mem, tput, mem
 
@@ -1469,20 +1527,48 @@ class SimpleGlobalPolicy(GlobalPolicy):
         
         return [gpu_clusters[idx] for idx, _ in sorted(cluster_avg_memory, key=lambda x: x[1], reverse=True)]
     
-    def _kv_reserve_gb(self, model_name: str, queue: Optional[ModelQueueTracker]) -> float:
-        """A1.1: KV of PRISM_KV_RESERVE_REQS requests of the model's mean size (prompt + output of its queued
-        requests; 1024 tokens if none), on top of the weights, to activate it."""
-        if self.KV_RESERVE_REQS <= 0:
+    def _activation_kv_gb(self, model_name: str) -> float:
+        """P(m): KV an activation maps at once, kvcached's first pages of this model (0 without activation accounting)."""
+        if not self.ACTIVATION_ACCOUNTING:
             return 0.0
-        reqs = (list(queue.waiting_reqs) + list(queue.running_reqs)) if queue else []
-        sizes = [(r.prompt_len or 0) + (r.output_len or 0) for r in reqs if r.prompt_len is not None]
-        return structural.kmin_gb(self.KV_RESERVE_REQS, sizes, self.model_weights_info[model_name]["cell_size"])
+        return structural.first_pages_gb(self.model_weights_info[model_name]["num_layers"])
+
+    def _kv_reserve_gb(self, model_name: str, queue: Optional[ModelQueueTracker]) -> float:
+        """A1.1 K(m) (structural.py): the KV the model's waiting requests need by SGLang's admission rule, each
+        request's output from PRISM_KV_OUTPUT_EST; 0 with A1.1 off or PRISM_KV_RESERVE_MODE=none."""
+        if self.KV_RESERVE_REQS <= 0 or self.KV_RESERVE_MODE == "none":
+            return 0.0
+        cell = self.model_weights_info[model_name]["cell_size"]
+        out = self._expected_output(queue) if self.KV_OUTPUT_EST == "hist" else 0.0
+        waiting = sorted((r for r in (queue.waiting_reqs if queue else []) if r.prompt_len is not None),
+                         key=lambda r: getattr(r, "arrival_time", 0.0) or 0.0)
+        return structural.kbatch_gb([(r.prompt_len or 0, out) for r in waiting], cell,
+                                    self.PREFILL_BUDGET if self.KV_RESERVE_MODE == "batch" else 0.0)
+
+    def _log_kv_gate(self, model_queues, model_instance_state_dict, gpu_available_memory):
+        """Decision log only (2026-11-25 study): for every INACTIVE model with waiting requests and no activation
+        pending, the A1.1 gate's terms on the GPU with most available memory and why it is (not) admitted
+        (structural.gate_category). Reads state; changes nothing."""
+        if not self.dlog.enabled or not gpu_available_memory:
+            return
+        pending = {m for (m, _g) in self.pending_activations}
+        g, avail = max(gpu_available_memory.items(), key=lambda kv: kv[1])
+        for name, insts in model_instance_state_dict.items():
+            q = model_queues.get(name)
+            if not q or not q.waiting_reqs or name in pending or not insts or insts[0].state.name != "INACTIVE":
+                continue
+            w = self.model_weights_info[name]["model_size"]
+            kmin = self._kv_reserve_gb(name, q)
+            self.dlog.note("kv_gate", name, gpu=g, available_gb=avail, weights_gb=w, act_kv_gb=self._activation_kv_gb(name),
+                           kmin_gb=kmin, floor_gb=self.KV_FLOOR_GB, waiting=len(q.waiting_reqs),
+                           cat=structural.gate_category(avail, w + self.ACTIVATION_HEADROOM, self._activation_kv_gb(name),
+                                                        kmin, self.KV_FLOOR_GB))
 
     def _activation_need_gb(self, model_name: str, queue: Optional[ModelQueueTracker]) -> float:
         """Free GB (after pending activations) needed to activate a model: weights + headroom + activation KV, and
         with A1.1 the KV of b requests instead of the activation KV when larger, plus kvcached's floor."""
         return structural.activation_need_gb(
-            self.model_weights_info[model_name]["model_size"], self.ACTIVATION_HEADROOM, self.ACTIVATION_KV_GB,
+            self.model_weights_info[model_name]["model_size"], self.ACTIVATION_HEADROOM, self._activation_kv_gb(model_name),
             self._kv_reserve_gb(model_name, queue), self.KV_FLOOR_GB)
 
     def _resident_long_enough(self, model_name: str, now: float) -> bool:
@@ -1516,11 +1602,10 @@ class SimpleGlobalPolicy(GlobalPolicy):
             running = queue.get_num_running_reqs() if queue else 0
             gpu, inst = active.get(name, (None, None))
             done, run_reqs, out_mean = self._slowdown_inputs(queue, now) if self.EVICTION == "slowdown" else ([], [], 0.0)
-            run_tokens = sum((r.prompt_len or 0) + (r.output_len or 0) for r in queue.running_reqs) if queue else 0
             models[name] = deadline.ModelSnap(
                 name=name, gpu=gpu,
                 need_gb=self._activation_need_gb(name, queue),
-                free_gb=self._model_memory(name, run_tokens),
+                free_gb=self._occupied_gb(name, queue),  # D104: measured, not prompt + output_len
                 waiting=waiting, running=running,
                 active_since=self.active_since.get(name) if gpu is not None else None,
                 c_at=activation_cost(weights, ahead, self.CAT_COEF),
@@ -1543,21 +1628,19 @@ class SimpleGlobalPolicy(GlobalPolicy):
 
     def _slowdown_inputs(self, queue: Optional[ModelQueueTracker], now: float):
         """A14.9: (finished requests in the last PRISM_SLOWDOWN_WINDOW_S s as (arrival, finish, prompt_len), running
-        requests as (arrival, start, prompt_len), mean output length of the model's requests so far). The output
-        length is the declared one (max new tokens), averaged over the model: no per-request length is used."""
+        requests as (arrival, start, prompt_len), expected output length of the model's requests). D104: the expected
+        output comes from finished requests (_expected_output), never output_len."""
         if queue is None:
             return [], [], 0.0
-        done, outs = [], []
+        done = []
         for r in queue.received_reqs.values():
             if r.is_warmup or r.arrival_time is None:
                 continue
-            if r.output_len:
-                outs.append(r.output_len)
             if r.state == ReqState.FINISHED and r.finish_time is not None and r.finish_time >= now - self.SLOWDOWN_WINDOW_S:
                 done.append((r.arrival_time, r.finish_time, r.prompt_len or 0))
         run = [(r.arrival_time, r.start_running_time, r.prompt_len or 0) for r in queue.running_reqs
                if not r.is_warmup and r.arrival_time is not None]
-        return done, run, (sum(outs) / len(outs) if outs else 0.0)
+        return done, run, self._expected_output(queue)
 
     def _deadline_actions(
         self,
@@ -1691,6 +1774,7 @@ class SimpleGlobalPolicy(GlobalPolicy):
 
         start_total = time.time()
         self.dlog.begin(start_total)
+        self._refresh_measurements(model_queues)  # D104: measured KV per model, mean output of finished requests
         model_instance_to_action_dict: Dict[Tuple[str, int], List[BaseAction]] = {}
 
         # Pre-compute commonly used data structures to avoid redundant calculation
@@ -1771,6 +1855,7 @@ class SimpleGlobalPolicy(GlobalPolicy):
             if pending_gb.get(gpu_id):
                 logger.info(f"GPU {gpu_id}: {pending_gb[gpu_id]:.1f} GB promised to pending activations "
                             f"{[m for (m, g) in self.pending_activations if g == gpu_id]}")
+        self._log_kv_gate(model_queues, model_instance_state_dict, gpu_available_memory)
         end_mem_check = time.time()
         logger.info(f"Time for checking GPU memory: {end_mem_check - start_mem_check:.4f}s")
         

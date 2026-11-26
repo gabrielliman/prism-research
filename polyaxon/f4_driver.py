@@ -16,7 +16,7 @@ import subprocess
 import sys
 import time
 
-PLX = "/mnt/scratch/scheduler/polyax-env/bin/polyaxon"
+PLX = os.environ.get("F4_PLX", "/mnt/scratch/scheduler/polyax-env/bin/polyaxon")  # F15: polyaxon/plx_main_host.py
 PROJ = "kunumi/hpc4ai"
 RAW = os.environ.get("F4_RAW", "/mnt/scratch/scheduler/prism-raw/F4")
 STATE = os.environ.get("F4_STATE", "reports/data/F04/campanha_jobs.tsv")
@@ -125,10 +125,10 @@ def runs():
 
 
 def submit(suffix, suite):
-    env = dict(os.environ, PRISM_JOB_SUFFIX=f"-{suffix}",
+    env = dict(os.environ, POLYAXON=PLX, PRISM_JOB_SUFFIX=f"-{suffix}",
                PRISM_JOB_ENV=f"PRISM_SUITE={suite} PRISM_TIMEOUT={TIMEOUT}")
     out = subprocess.run(["polyaxon/submit.sh"], env=env, capture_output=True, text=True, timeout=900)
-    m = re.search(r"@([0-9a-f]{32})", out.stdout + out.stderr)
+    m = re.search(r"@([0-9a-f]{32})", (out.stdout + out.stderr).replace("\n", ""))  # the CLI may wrap the uuid
     if not m:
         raise RuntimeError(f"submit {suffix} failed: {out.stdout[-500:]} {out.stderr[-500:]}")
     return m.group(1)

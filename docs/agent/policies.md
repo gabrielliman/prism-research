@@ -62,6 +62,26 @@ Structural constraints A1 (F4, `policy/structural.py`; apply to every strategy, 
 waiting requests and nothing is in transition → evict the lowest-value active model with preemption; logged as
 `deadlock break for <model>` / decision-log note `deadlock`), `PRISM_MIN_RESIDENCY` (A1.3 `T_min`: no eviction of a
 model resident for less). F4 values: `b=4`, `Δ_imp=30`, `T_min=10`. Tests: `tests/policy/test_structural.py`.
+KV reserve and D104 (no workload knowledge; 2026-11-25/26, `policy/structural.py` docstring): with A1.1 on
+(`PRISM_KV_RESERVE_REQS > 0`, only its sign is used) a model is activated if free − pending ≥ W + max(P, K) + floor.
+**P** = kvcached's first pages of that model (5 × 2 MiB × layers × 2; 640 MB for an 8B; `num_layers` in
+`model_info.json`, added by `estimate_model_info.py`), which replaced R2.1's fixed 1 GB here and in the pending-activation
+accounting. **K** = `PRISM_KV_RESERVE_MODE`: `none` (0, default since D105: only the first pages, which serve requests now that
+kvcached #54 is backported), `head` (the first waiting request, enough to avoid a deadlock), `batch` (SGLang's first prefill batch, `PrefillAdder.add_one_req`, prompts within `PRISM_MAX_PREFILL_TOKENS`
+16384); each request = prompt + `PRISM_KV_OUTPUT_EST`: `prompt` (default, 0) or `hist`. **floor** = kvcached's 5%, fixed
+(Gabriel 2026-11-26). The old `mean` (b × mean of prompt + `output_len`) and `maxnew` were removed.
+**`output_len` is an oracle** (the load generator's exact length, forced with `ignore_eos` and `max_new_tokens =
+output_len`, so `max_new_tokens` is one too in our runs): no policy reads either. Expected output = `hist`: the mean
+`completion_tokens` of the model's last `PRISM_KV_HIST_N` = 20 finished requests (frontend → controller in
+`finish_tokens.FinishReqTokens`), else all models' (pooled), else 0 (`_expected_output`). An active model's memory is
+weights + the KV kvcached has mapped for its worker, measured (`scheduling/kv_usage.py`: `/dev/shm/ipc_<gpu>_<worker>_<user>`
+joined with the worker pool's `/dev/shm/prism_gpu<gpu>_workers_<user>.json`), used by Throughput swap (`_keep_value`) and
+Residency-aware VLT (`_deadline_snapshot`); Throughput swap's demand and Max-slowdown swap's output use the expected
+output. The decision log records `gpus.<g>.kv_mapped_gb` / `kv_mapped_workers` / `kv_mapped_models` and a `kv_gate`
+note per inactive queued model (`cat`: `needs_evict`, `blk_floor`, `blk_kmin`, `fits`). Every validation reports the
+last-resort counters (impasse-detector evictions, requests unserved at the deadline; `validate_run.py`): non-zero means
+something failed earlier. Analyses: `polyaxon/kv_reserve_analysis.py`, `kv_full_events.py`, `output_estimate_bias.py`;
+test campaign `polyaxon/kvres_suites.py`. Tests: `tests/controller/test_kv_reserve.py`, `test_no_oracle.py`.
 
 Size-aware (F14, `policy/sizeaware.py`): `PRISM_HOLD_SWAP` (default **1**, D69: a model victims were evicted for
 holds the freed memory until it is activated; 0 = before D69), `PRISM_RESERVE` (A14.5 memory reservation with

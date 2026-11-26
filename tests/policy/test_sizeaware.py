@@ -142,7 +142,7 @@ def _policy(eviction, free_gb, names_sizes, **env):
     os.environ.update({"PRISM_EVICTION": eviction, "PRISM_IDLE_THRESHOLD": "50", **env})
     sys.modules["sglang.srt.utils"].get_available_gpu_memory = lambda device, gpu_id: free_gb
     sg.get_available_gpu_memory = lambda device, gpu_id: free_gb
-    info = {n: {"model_size": SIZES[s], "cell_size": 131072} for n, s in names_sizes.items()}
+    info = {n: {"model_size": SIZES[s], "cell_size": 131072, "num_layers": 32} for n, s in names_sizes.items()}
     return sg.SimpleGlobalPolicy(num_gpus=1, gpu_mem=140.0, model_weights_info=info, workers_per_gpu=8)
 
 
@@ -441,7 +441,7 @@ class StarvationAwareSwap(_Env):
     def test_hrrn_aging_scales_with_own_swap_time(self):
         p = _policy("throughput", 40.0, self.SIZES, PRISM_SWAP_AGING="hrrn", **self.CROT)
         queues, _ = _state(time.time(), {"x32": (False, 1, 112.43)})
-        base = 1250 / p.DEMAND_WINDOW
+        base = 1000 / p.DEMAND_WINDOW  # D104: the prompt only (no finished request yet: expected output 0)
         self.assertAlmostEqual(p._aged_demand(queues["x32"], time.time(), "x32") / base, 11.0, places=1)
 
     def test_knobs_only_for_throughput(self):

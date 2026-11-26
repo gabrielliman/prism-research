@@ -21,7 +21,7 @@ sys.path.insert(0, HERE)
 from test_decision_log import FREE_GB, WEIGHTS, mqt, scenario, sg, st  # noqa: E402  (SGLang stubbed out)
 
 S = st.ModelState
-WEIGHTS4 = {f"model_{i}": {"model_size": 15.0, "cell_size": 131072} for i in range(1, 5)}
+WEIGHTS4 = {f"model_{i}": {"model_size": 15.0, "cell_size": 131072, "num_layers": 32} for i in range(1, 5)}
 MEM = types.SimpleNamespace(model_weights_memory=15.0, memory_pool_memory=1.0, total_used_memory=16.0,
                             req_to_token_pool_memory=0.0, token_to_kv_pool_memory=1.0)
 

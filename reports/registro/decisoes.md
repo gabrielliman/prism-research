@@ -1539,3 +1539,138 @@ Medido nas cargas geradas (F5, uma execução de cada; janelas de 1 min), a popu
 traces reais: no T1 o modelo mais pedido troca 3 vezes e a fatia dele vai de 0% a 30% (correlação da ordem entre
 minutos seguidos 0,61); no T3, 4 trocas, de 1% a 32% (0,76). A C6 muda menos (2 líderes, 17–38%, correlação 0,82), e o T2
 é o caso de popularidade fixa (o mesmo líder, 50–60%). A C6 sai do artigo e da F15; continua no catálogo de cargas.
+
+## D104 — O sistema é agnóstico à carga; `output_len` é um oráculo (2026-11-25, Gabriel: "nosso sistema deveria ser agnóstico à carga, no sentido que não sabe nada sobre ela antes de receber requisições" / "we should never have used output_len since this isnt something a real server would")
+
+**Regra** (`CLAUDE.md`, regra 11): políticas e controlador usam só o que um servidor real conhece: tamanho do prompt
+(após tokenizar), `max_new_tokens` e SLO declarados pelo cliente, o que observa online (chegadas, tokens servidos,
+requisições terminadas e quantos tokens geraram) e perfis de modelo/hardware medidos sem carga (pesos, bytes de KV por
+token, custo de troca por tamanho de pesos, `latencia_ref`). O `output_len` é o comprimento exato da saída que o nosso
+gerador de carga envia e força (`ignore_eos` com `max_new_tokens = output_len`): nenhum servidor real o tem.
+
+Auditoria (2026-11-25) e decisão item a item:
+
+1. **`output_len` lido pelas políticas: corrigir todos os casos; o como será discutido com o Gabriel antes.**
+   Leituras: demanda da fila no Throughput swap (`simple_global._aged_demand`), valor dos residentes (`_keep_value`),
+   trabalho restante das requisições em execução no Residency-aware VLT (`_deadline_snapshot`), saída média no
+   Max-slowdown swap (`_slowdown_inputs`, que se dizia "declarada" mas lia `output_len`), reserva de KV A1.1 `mean`
+   (b × média de prompt + `output_len`) e `left_exec_time` do rastreador de fila (herdado do Prism). Os resultados da
+   F14/F15 dessas políticas usaram o oráculo. A reserva de KV já tem modos sem oráculo (`PRISM_KV_RESERVE_MODE=head|batch`
+   com `PRISM_KV_OUTPUT_EST=prompt|maxnew|hist`; o frontend envia os tokens gerados em `finish_tokens.FinishReqTokens`).
+2. **Modelos carregados no início = os mais populares da carga: mantido como regra geral ("início otimista").** Nas
+   traces as entidades mais frequentes viram `model_1..` em ordem (`workloads.py`, `overload_load.py`), no zipf o rank 1
+   é o `model_1`, e o servidor sobe com `model_1..on` (`run_examples.sh`); nas cargas de tamanhos mistos da F14 a escolha é
+   explícita por fatia (`f14_no32b_workloads.py`). Vale igual para todas as políticas. **Toda descrição da metodologia de
+   teste (relatórios, artigo, apresentações) tem de dizer isso.**
+3. SLO por requisição calculado de execuções dedicadas por carga (famílias S1D/S2): sem problema (é o contrato que o
+   cliente declara).
+4. **Tabela de TPOT "sozinho" do Max-slowdown swap** (`reports/registro/tpot_sozinho.json`, mediana das execuções
+   dedicadas das nossas cargas): trocar por um perfil por modelo medido sem carga (o `tpot_iso` do `iso_lat`, como no
+   `latencia_ref.json`), **sem reexecutar os testes**. O `latencia_ref` só cobre o 8B e o 3B: faltam 1B, 7B, 14B e 32B
+   (um job curto de `iso_lat`, quando o nó estiver livre).
+5. Constantes ajustadas nas cargas avaliadas (janela de ociosidade, margens, residência mínima, 1 GB, b=4): não é problema.
+6. `prompt_len` enviado pelo cliente em vez do tokenizador: não é problema.
+
+**Reexecução** da comparação do artigo sem o oráculo: sim, depois de resolver o item 1, o item 4 e as outras questões
+em aberto.
+
+Nota: este número foi escolhido no branch `worktree-kv-reserve-study` (estudo da reserva de KV) com a F15 em
+andamento; se outra sessão usou D104, renumerar ao juntar.
+
+**D104, continuação (2026-11-26, Gabriel)** — item 1 e reserva de KV:
+- Item 1 implementado sem oráculo: a saída esperada é a média das 20 últimas requisições terminadas do modelo (tokens
+  gerados, que o frontend agora envia), senão a de todos os modelos, senão 0; nunca `output_len` nem `max_new_tokens`
+  (o nosso gerador iguala os dois). A memória de um modelo ativo é medida (pesos + KV que o kvcached mapeou para o
+  worker dele; o escalonador da GPU publica o mapa worker → modelo). `left_exec_time` apagado (sem consumidores).
+  Viés da estimativa nos dados da F15: `reports/data/F15/vies_saida/resumo.txt` (cargas geradas: mediana 0,94–1,03;
+  traces: de 0,34 a 7,9×, cauda longa das saídas).
+- Piso do kvcached fixo em 5%: não é variado nos testes (é físico: o kvcached nunca mapeia KV ali).
+- O 1 GB fixo da R2.1 sai: vale as primeiras páginas que o kvcached mapeia ao ativar, por modelo
+  (5 × 2 MiB × camadas × 2; 640 MB no 8B). No Prism publicado a ativação exige só os pesos; o impasse do T1 vem do piso.
+- Reserva para requisições: objetivo é só evitar impasse. Modos `none` (só páginas), `head` (primeira requisição da
+  fila, padrão), `batch` (primeiro lote do SGLang), saída por `prompt` (padrão) ou `hist`; saem `mean` e `maxnew`.
+  Teste dos quatro braços em `polyaxon/kvres_suites.py` (C1n12 Idle eviction 1 s/5 s, C1n12 Residency-aware VLT,
+  T3 e C1n14 com Idle eviction 50 s; 2 repetições).
+- Toda execução passa a reportar os mecanismos de último recurso (remoções pelo detector de impasse e requisições não
+  atendidas no limite de 600 s; `validate_run.py`): diferente de zero indica erro em outro lugar. Linha de base F15:
+  12 níveis com o detector (32 remoções, todos com Idle eviction); limite só no braço A0.1 (Prism sem correções).
+- Retenção de memória para o modelo recém-carregado: só depois de confirmar a causa dos episódios de KV cheio nos
+  primeiros 15 s (regra: confirmar causa antes de implementar).
+- A F15 pode ser interrompida para estes testes: mantém os erros corrigidos aqui (oráculo, 1 GB) e fica inválida.
+
+## D105 — Correção do kvcached: as páginas de reserva contam como espaço livre (backport da #54) (2026-11-26, Gabriel: "vamos fazer essa correção baseado na forma que o kvcached fez, mas registre que essa correção foi feita olhando para a versão mais recente do kvcached e que a arquitetura atual do Prism nos impede de atualizá-lo totalmente")
+
+**Problema** (comportamento padrão do Prism, sem mudança nossa). O Prism instala o kvcached `ovg-project/kvcached`
+branch `prism/shm` (`install.md` do upstream, `/mnt/scratch/scheduler/prism-upstream`; commit `d78649d`, 2025-07-15).
+Cada worker mantém de 5 a 10 páginas de KV já mapeadas e vazias (`PageAllocator.reserved_page_list`), um estoque para
+não pagar o `cuMemCreate`/`cuMemMap` no caminho da requisição. O `KVCacheManager.available_size()` não conta esse
+estoque: soma blocos livres em páginas em uso, blocos reservados e `min(virtual, físico − 5%)`. Abaixo do piso de 5%
+(`GPU_UTILIZATION = 0,95`) o worker diz ~0 livre, o `alloc()` recusa antes de chegar ao estoque e o SGLang não admite
+nada, embora o worker tenha até 1,25 GB mapeados só para ele (10 páginas no 8B = 10.240 tokens). Em todos os impasses
+do C1n14 (KVRES) os 7 modelos ativos tinham 1,12–1,25 GB mapeados, nenhuma requisição rodando, fila de 4 a 43, e a GPU
+com 6,8–6,9 GB livres (abaixo do piso de ~7 GB). As nossas correções do kvcached (`kvcached_patches.py`) estavam
+desligadas nessas execuções (sem `PRISM_MEMORY_ARBITER`/`PRISM_KV_HOLD`, nenhuma linha "kvcached patched").
+
+**O kvcached já corrigiu isso.** PR #54 "Make available_size() and available blocks count correctly" (`19a0aea`,
+2025-08-06), três semanas depois do ponto em que o `prism/shm` parou, e mantida no `main` atual
+(`kv_cache_manager.py`: `physical_free_pages = páginas físicas livres + get_num_reserved_pages()`). A #54 tem duas
+partes: (1) o estoque entra no espaço livre; (2) a thread que repõe o estoque só mapeia o que cabe acima do piso
+(`min(..., get_avail_physical_pages())`). A parte 2 é necessária: no `prism/shm` a reposição mapeia sem checar, então
+só com a parte 1 cada página do estoque usada abaixo do piso seria reposta com memória do piso, até um `cuMemCreate`
+falhar (o `CHECK_DRV` chama `abort()`).
+
+**Por que não atualizar o kvcached inteiro.** A correção foi feita **lendo a versão mais recente do kvcached** (o
+`main` e o commit da #54), mas a arquitetura atual do Prism impede atualizá-lo: o Prism é construído sobre o SGLang
+0.3.4 (camada `multi_model` e mudanças em `srt`), e o kvcached `main` exige SGLang ≥ 0.5.11 e removeu a API que o Prism
+usa (`kvcached.slab_allocator` com `KVCacheManager`, `PAGE_SIZE` e `MemoryUsageReader` — este é a leitura da memória
+de cada worker por `/dev/shm`, razão de ser do `prism/shm` — e `ops.sgl_alloc_kv_cache`/`free_kv_cached_tensors`;
+só sobra um `init_kvcached` em outro módulo). São 322 commits no `main` contra 19 no `prism/shm`; atualizar seria portar
+o Prism para o SGLang 0.5.x.
+
+**Decisão.** Backport em tempo de execução, sem tocar no repositório do kvcached nem no SGLang:
+`kvcached_patches._apply_reserved_pages` (`KVCacheManager.available_size` e `PageAllocator._prealloc_worker`), ligado
+por padrão no nosso fork (`PRISM_KV_RESERVED_PAGES=1`; `0` = kvcached como publicado, para comparação). Compõe com o
+D85 (`PRISM_KV_HOLD=file`: a reposição também desconta as retenções) e com o árbitro (cuja reposição já só mapeia o que
+cabe). O log do servidor mostra "kvcached patched (D105, kvcached #54)". Testes: `test/multi-model/test_memory_robustness.py`
+(o kvcached publicado esconde o estoque e recusa com 5 páginas vazias; com a correção o estoque é servido sem mapear
+nada novo; a reposição não entra no piso; a reposição publicada entra).
+
+**Efeito esperado.** Abaixo do piso cada modelo usa as suas 5–10 páginas e para (não cresce, não toca no piso); acima
+do piso a conta só mostra até 10 páginas a mais. Os impasses do C1n14 devem cair perto de zero; requisições maiores que
+o estoque (prompts longos de trace) ainda esperam ou são retraídas, e a memória do estoque continua exclusiva de cada
+modelo. As 5 primeiras páginas que a A1.1 reserva ao ativar passam a servir de fato.
+
+**Comparabilidade.** O braço Prism upstream (E3u) envia a árvore `python/` do clone upstream (`PRISM_PYTHON_SRC`) e
+continua exatamente como publicado: a correção vale só para as execuções do nosso fork. Todos os dados até 2026-11-26
+(F15, KVRES) foram medidos sem ela. Toda descrição da metodologia deve dizer "kvcached `prism/shm` com o backport da
+correção #54 do kvcached".
+
+**Outras correções do kvcached `main` revisadas** (178 commits depois do ponto de divergência, filtrados pelos nossos
+problemas: K1, impasse/T1, P11, travamento de 14 workers na partida):
+- #430 (desfazer alocação parcial quando `alloc_page` falha): nenhum "No free page"/"Failed to map" nos logs da F15 e da
+  KVRES; o árbitro já faz isso (`_kv_alloc` com `taken`). Não replicada (causa não observada).
+- #167 (corrida no `page_allocator`): o `prism/shm` mapeia a reposição segurando o lock, sem essa janela. Não se aplica.
+- #418 (map/unmap transacional; falha de VMM vira exceção em vez de `abort()`), #422/#336 (travamentos do prealloc por
+  GIL/IPC), #443 e #377 (contadores e underflow): no alocador em C++ que o `main` adotou (#319); não replicáveis em
+  tempo de execução. O nosso árbitro é o equivalente em Python para o K1.
+- #507 (devolver páginas ao descartar o cache de prefixos): rodamos com `--disable-radix-cache`. Não se aplica.
+- P11 (desativação lenta no `trim()`): só a migração para C++ (#319). Não replicável.
+- Achado: o K1 do braço Prism upstream no C1n10 (`f15-e3u-c1n10`, nível `rate0.2`, nas 4 execuções r1, r1x, r2, r3, logo depois de um
+  `/activate`) é consistente com a reposição sem checagem que a parte 2 da #54 corrige; não confirmado (o braço upstream
+  não recebe o backport).
+
+**D105, resultado (2026-11-26).** Job `kvfix-c1n14-r1` (`a04fc64f`, `polyaxon/configs/kvfix_C1n14_r1_suite.tsv`; demanda
+contínua com 14 modelos, Idle eviction 50 s, reserva `none`, 1 repetição, as três variantes no mesmo job), 3/3 níveis
+VALIDA; "kvcached patched (D105…)" nos 14 workers dos níveis com a correção e em nenhum no nível sem ela. Por nível,
+sem a correção / com a correção (só páginas) / com a correção (reserva `head`):
+impasses 3 / 0 / 0; não atendidas no limite 0 / 0 / 0; requisições retraídas por falta de KV 19 / 0 / 0; espera por KV
+1.740 / 0 / 0 req·s; carregamentos barrados 8 / 2 / 3; TTFT p50 180 / 87 / 92 s, p90 359 / 306 / 311 s, p99 412 / 355 /
+361 s; SLO TTFT < 1 s 12% / 47% / 48%. O nível sem a correção repete a KVRES (`pages`: 3,5 impasses, 10% < 1 s). TPOT p50
+53 / 52 / 62 ms; o braço sem a correção tem TPOT +56% sobre o mesmo braço na KVRES (34 ms): nó mais lento nesta janela,
+o que não afeta a comparação dentro do job. Dados: `reports/data/F15/kv_fix/` (`kv_falhas_niveis.csv`, `kvres_niveis.csv`,
+`validador/`), brutos em `/mnt/scratch/scheduler/prism-raw/KVFIX/`.
+
+**D105, padrão (2026-11-26, Gabriel: "deixe como padrão correção e só páginas").** Padrões do fork a partir daqui:
+correção do kvcached ligada (`PRISM_KV_RESERVED_PAGES=1`) e reserva de ativação só com as primeiras páginas
+(`PRISM_KV_RESERVE_MODE=none`: pesos + primeiras páginas + piso de 5%). `head` e `batch` continuam disponíveis por
+variável. Junto ao `scheduling-research` com o resto do estudo da reserva de KV (D104/D105).

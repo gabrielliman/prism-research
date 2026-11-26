@@ -20,7 +20,7 @@ from test_decision_log import FREE_GB, sg, mqt, st  # noqa: E402  (imports the p
 from sglang.multi_model.scheduling.policy import structural as s1  # noqa: E402
 
 CELL = 131072
-WEIGHTS = {f"model_{i}": {"model_size": 15.0, "cell_size": CELL} for i in range(1, 6)}
+WEIGHTS = {f"model_{i}": {"model_size": 15.0, "cell_size": CELL, "num_layers": 32} for i in range(1, 6)}
 
 
 # ---------------------------------------------------------------- pure functions
@@ -35,10 +35,10 @@ class NeedTest(unittest.TestCase):
         self.assertEqual(s1.activation_need_gb(15.0, 0.0, 1.0, 0.5, 7.0), 23.0)  # max(1, 0.5) + 7
         self.assertEqual(s1.activation_need_gb(15.0, 0.0, 1.0, 2.5, 7.0), 24.5)
 
-    def test_kmin(self):
-        self.assertEqual(s1.kmin_gb(0, [1000], CELL), 0.0)  # off
-        self.assertAlmostEqual(s1.kmin_gb(4, [], CELL), 4 * 1024 * CELL / 2**30)  # empty queue: 1024 tokens
-        self.assertAlmostEqual(s1.kmin_gb(4, [1000, 2000], CELL), 4 * 1500 * CELL / 2**30)  # 0.73 GB
+    def test_first_pages(self):
+        # D104: kvcached maps 5 pages of 2 MiB per layer for K and V on activation: 640 MB for a 32-layer 8B
+        self.assertAlmostEqual(s1.first_pages_gb(32), 0.625)
+        self.assertAlmostEqual(s1.first_pages_gb(80), 1.5625)  # a 70B: more than the old fixed 1 GB
 
     def test_residency(self):
         self.assertTrue(s1.resident_long_enough(1.0, 0.0))  # off
@@ -186,24 +186,30 @@ class KvReserveWiringTest(_Env):
             self.assertEqual(_act(acts), [], ev)
 
     def test_memory_exactly_at_the_limit(self):
-        # need = 15 + max(1, 4 · 1250 · 128 KiB = 0.61 GB) + 7 = 23 GB
-        p = _policy("idle", 23.0, PRISM_KV_RESERVE_REQS="4")
-        self.assertAlmostEqual(p._activation_need_gb("model_4", None) , 15 + max(1.0, 4 * 1024 * CELL / 2**30) + 7)
+        # D104 default (head, prompt): need = 15 + max(first pages 0.625, one 1000-token prompt 0.12) + 7 = 22.625 GB
+        p = _policy("idle", 22.625, PRISM_KV_RESERVE_REQS="4")
+        self.assertAlmostEqual(p._activation_need_gb("model_4", None), 15 + 0.625 + 7)
         acts, _ = _cycle(p, time.time())
         self.assertEqual(_act(acts), ["model_4"])
-        acts, _ = _cycle(_policy("idle", 22.99, PRISM_KV_RESERVE_REQS="4"), time.time())
+        acts, _ = _cycle(_policy("idle", 22.62, PRISM_KV_RESERVE_REQS="4"), time.time())
         self.assertEqual(_act(acts), [])
 
     def test_kmin_counts_when_larger(self):
-        # b = 16: 16 · 1250 tokens · 128 KiB = 2.44 GB > 1 GB -> need 15 + 2.44 + 7
-        p = _policy("idle", 30.0, PRISM_KV_RESERVE_REQS="16")
+        # batch + hist: model_4's 2 waiting prompts of 1000 tokens + 4096 expected output each = 10192 tokens = 1.24 GB
+        # > the first pages (0.625 GB) -> need 15 + 1.24 + 7; head + prompt and none keep the pages
         q, _ = _impasse(time.time())
-        self.assertAlmostEqual(p._activation_need_gb("model_4", q["model_4"]), 15 + 16 * 1250 * CELL / 2**30 + 7)
+        q["model_4"].recent_outputs.append(4096)
+        p = _policy("idle", 30.0, PRISM_KV_RESERVE_REQS="4", PRISM_KV_RESERVE_MODE="batch", PRISM_KV_OUTPUT_EST="hist")
+        self.assertAlmostEqual(p._activation_need_gb("model_4", q["model_4"]), 15 + 2 * 5096 * CELL / 2**30 + 7)
+        p = _policy("idle", 30.0, PRISM_KV_RESERVE_REQS="4")
+        self.assertAlmostEqual(p._activation_need_gb("model_4", q["model_4"]), 15 + 0.625 + 7)
+        p = _policy("idle", 30.0, PRISM_KV_RESERVE_REQS="4", PRISM_KV_RESERVE_MODE="none")
+        self.assertAlmostEqual(p._activation_need_gb("model_4", q["model_4"]), 15 + 0.625 + 7)
 
     def test_default_and_floor_off(self):
         p = _policy("idle", 17.0)
         self.assertEqual((p.KV_RESERVE_REQS, p.KV_FLOOR_GB, p.DEADLOCK_S, p.MIN_RESIDENCY), (0.0, 0.0, 0.0, 0.0))
-        self.assertEqual(p._activation_need_gb("model_4", None), 16.0)
+        self.assertEqual(p._activation_need_gb("model_4", None), 15.625)  # weights + first pages (D104)
 
 
 class DetectorWiringTest(_Env):
