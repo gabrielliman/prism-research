@@ -1,7 +1,7 @@
 """F14 (D75): A14.3 (EDF with the model's own swap time) and A14.2 (size-aware residency-aware VLT) on hand-built states.
 
 Run: /mnt/scratch/scheduler/opt-env/bin/python -m unittest tests/policy/test_size_deadline.py
-Units: GB and seconds. Swap times as the F14 table without preemption (reports/registro/c_rot_f14.json): 1B 5.4 s,
+Units: GB and seconds. Swap times as the F14 table without preemption (prism_data/c_rot_f14.json): 1B 5.4 s,
 32B 11.2 s; load times Ĉ_at 0.6 s (1B) and 4.3 s (32B).
 """
 import os

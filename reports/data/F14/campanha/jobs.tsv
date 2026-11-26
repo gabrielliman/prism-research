@@ -1,9 +1,0 @@
-suffix	suite	uuid	submitted_utc	status	downloaded
-f14-2-ded-unif	polyaxon/configs/f14_2_ded_unif_suite.tsv	a22c62d73d84478c9760d163e4a60489	2026-11-11 22:15	succeeded	1
-f14-2-ded-g09	polyaxon/configs/f14_2_ded_g09_suite.tsv	024f81ed8220451faa6ffb9d66ff776b	2026-11-11 22:15	succeeded	1
-f14-2-ded-p09	polyaxon/configs/f14_2_ded_p09_suite.tsv	2f9e98b220a94efb8eb39b392037c854	2026-11-11 22:42	succeeded	1
-f14-smoke	polyaxon/configs/f14_camp_smoke_suite.tsv	c767dca4f1cc42ab9e60d796a8fee7ab	2026-11-12 01:21	succeeded	1
-f14-2-ded-real	polyaxon/configs/f14_2_ded_real_suite.tsv	7214a38ef00047888a4434fcee93e421	2026-11-12 01:34	succeeded	1
-f14-2-ded-g21	polyaxon/configs/f14_2_ded_g21_suite.tsv	0fdb308a376f4661acb0f7ac14c1ca03	2026-11-12 02:05	succeeded	1
-f14-2-ded-p21	polyaxon/configs/f14_2_ded_p21_suite.tsv	e9ae732638264733b832ce4c000b6fec	2026-11-12 04:49	succeeded	1
-f14-2-ded-g09b	polyaxon/configs/f14_2_ded_g09b_suite.tsv	1ebd32a90efa4e84b70f25a8682dc9a4	2026-11-12 05:26	succeeded	1

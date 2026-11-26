@@ -1,3 +1,0 @@
-# D85 short test (polyaxon/f14_suites.sh): Residency-aware VLT + re-arm on g09, KV hold arbiter / file / re-arm only, 2 reps: suffix<TAB>suite
-f14d85-g09-r1	polyaxon/configs/f14_camp_D85_g09_r1_suite.tsv
-f14d85-g09-r2	polyaxon/configs/f14_camp_D85_g09_r2_suite.tsv

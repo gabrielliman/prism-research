@@ -1,5 +1,0 @@
-suffix	suite	uuid	submitted_utc	status	downloaded
-f14n32-g09-r1	polyaxon/configs/f14_camp_N32_g09_r1_suite.tsv	4a4664b97b9142d69d1184264c0e2fbd	2026-11-18 12:40	succeeded	1
-f14n32-real-r1	polyaxon/configs/f14_camp_N32_real_r1_suite.tsv	53a73149333f4aa2afb8654daa6fd850	2026-11-18 14:14	succeeded	1
-f14n32-unif-r1	polyaxon/configs/f14_camp_N32_unif_r1_suite.tsv	bf92165791bb4951a4eb482ef6613688	2026-11-18 15:46	succeeded	1
-f14n32-p09-r1	polyaxon/configs/f14_camp_N32_p09_r1_suite.tsv	d9d6e5e9462244a5952628a6d0ddef7c	2026-11-18 17:20	succeeded	1

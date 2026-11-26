@@ -1,0 +1,122 @@
+[
+  {
+    "model_name": "llama8b-1",
+    "model_path": "meta-llama/Llama-3.1-8B-Instruct",
+    "tokenizer_path": "meta-llama/Llama-3.1-8B-Instruct",
+    "tp_size": 1,
+    "init_placements": [
+      {
+        "gpu_ids": [
+          0
+        ],
+        "on": true,
+        "max_memory_pool_size": 10
+      }
+    ]
+  },
+  {
+    "model_name": "llama8b-2",
+    "model_path": "meta-llama/Llama-3.1-8B-Instruct",
+    "tokenizer_path": "meta-llama/Llama-3.1-8B-Instruct",
+    "tp_size": 1,
+    "init_placements": [
+      {
+        "gpu_ids": [
+          0
+        ],
+        "on": true,
+        "max_memory_pool_size": 10
+      }
+    ]
+  },
+  {
+    "model_name": "llama8b-3",
+    "model_path": "meta-llama/Llama-3.1-8B-Instruct",
+    "tokenizer_path": "meta-llama/Llama-3.1-8B-Instruct",
+    "tp_size": 1,
+    "init_placements": [
+      {
+        "gpu_ids": [
+          0
+        ],
+        "on": true,
+        "max_memory_pool_size": 10
+      }
+    ]
+  },
+  {
+    "model_name": "llama8b-4",
+    "model_path": "meta-llama/Llama-3.1-8B-Instruct",
+    "tokenizer_path": "meta-llama/Llama-3.1-8B-Instruct",
+    "tp_size": 1,
+    "init_placements": [
+      {
+        "gpu_ids": [
+          0
+        ],
+        "on": true,
+        "max_memory_pool_size": 10
+      }
+    ]
+  },
+  {
+    "model_name": "llama8b-5",
+    "model_path": "meta-llama/Llama-3.1-8B-Instruct",
+    "tokenizer_path": "meta-llama/Llama-3.1-8B-Instruct",
+    "tp_size": 1,
+    "init_placements": [
+      {
+        "gpu_ids": [
+          0
+        ],
+        "on": false,
+        "max_memory_pool_size": 10
+      }
+    ]
+  },
+  {
+    "model_name": "llama8b-6",
+    "model_path": "meta-llama/Llama-3.1-8B-Instruct",
+    "tokenizer_path": "meta-llama/Llama-3.1-8B-Instruct",
+    "tp_size": 1,
+    "init_placements": [
+      {
+        "gpu_ids": [
+          0
+        ],
+        "on": false,
+        "max_memory_pool_size": 10
+      }
+    ]
+  },
+  {
+    "model_name": "llama8b-7",
+    "model_path": "meta-llama/Llama-3.1-8B-Instruct",
+    "tokenizer_path": "meta-llama/Llama-3.1-8B-Instruct",
+    "tp_size": 1,
+    "init_placements": [
+      {
+        "gpu_ids": [
+          0
+        ],
+        "on": false,
+        "max_memory_pool_size": 10
+      }
+    ]
+  },
+  {
+    "model_name": "llama8b-8",
+    "model_path": "meta-llama/Llama-3.1-8B-Instruct",
+    "tokenizer_path": "meta-llama/Llama-3.1-8B-Instruct",
+    "tp_size": 1,
+    "init_placements": [
+      {
+        "gpu_ids": [
+          0
+        ],
+        "on": false,
+        "max_memory_pool_size": 10
+      }
+    ]
+  }
+]

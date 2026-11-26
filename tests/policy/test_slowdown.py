@@ -111,7 +111,7 @@ def _policy(free_gb, names_sizes, **env):
         if k.startswith("PRISM_"):
             del os.environ[k]
     os.environ.update({"PRISM_EVICTION": "slowdown", "PRISM_IDLE_THRESHOLD": "50", "PRISM_MIN_RESIDENCY": "10",
-                       "PRISM_CROT_FILE": "reports/registro/c_rot_f14.json", **env})
+                       "PRISM_CROT_FILE": "prism_data/c_rot_f14.json", **env})
     sys.modules["sglang.srt.utils"].get_available_gpu_memory = lambda device, gpu_id: free_gb
     sg.get_available_gpu_memory = lambda device, gpu_id: free_gb
     info = {n: {"model_size": SIZES.get(s, 2.3), "cell_size": 131072, "num_layers": 32, "model_path": PATHS[s]}

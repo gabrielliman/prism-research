@@ -1,6 +1,0 @@
-# F14 driver queue A (D70): campaign smoke first, then the remaining dedicated bases (F14.2)
-f14-smoke	polyaxon/configs/f14_camp_smoke_suite.tsv
-f14-2-ded-real	polyaxon/configs/f14_2_ded_real_suite.tsv
-f14-2-ded-g21	polyaxon/configs/f14_2_ded_g21_suite.tsv
-f14-2-ded-p21	polyaxon/configs/f14_2_ded_p21_suite.tsv
-f14-2-ded-g09b	polyaxon/configs/f14_2_ded_g09b_suite.tsv

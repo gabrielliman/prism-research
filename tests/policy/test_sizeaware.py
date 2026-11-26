@@ -335,7 +335,7 @@ class StarvationAwareSwap(_Env):
     demand never beats the 8Bs' tokens/s, so the plain Throughput swap never brings it in; with the starvation bound
     S, once it waited S × Ĉ_rot(32B) (11.2 s in the F14 table) it is swapped in anyway."""
     SIZES = {"a8": "8B", "b8": "8B", "c8": "8B", "x32": "32B"}
-    CROT = {"PRISM_CROT_FILE": "reports/registro/c_rot_f14.json", "PRISM_MIN_RESIDENCY": "10"}  # A1.3 as in the suites
+    CROT = {"PRISM_CROT_FILE": "prism_data/c_rot_f14.json", "PRISM_MIN_RESIDENCY": "10"}  # A1.3 as in the suites
 
     def spec(self, wait32=120.0, wait_a=1.0):
         return {"a8": (True, 20, wait_a), "b8": (True, 20, 1.0), "c8": (True, 20, 1.0), "x32": (False, 1, wait32)}

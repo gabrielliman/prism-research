@@ -186,3 +186,6 @@ work_dirs/
 *.tsv
 # T2 (LMSYS-Chat-1M): license forbids redistribution; the derived trace stays on disk only (F3, D29)
 polyaxon/traces/T2_*
+
+# Prism launcher logs (scripts/prism_serve.sh)
+prism-logs/

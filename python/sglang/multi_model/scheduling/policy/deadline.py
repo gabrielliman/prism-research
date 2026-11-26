@@ -118,7 +118,7 @@ class ModelSnap:
     run_reqs: List[Tuple[float, Optional[float], int]] = dataclasses.field(default_factory=list)  # running:
     #   (arrival, start, prompt_len)
     out_mean: float = 0.0  # mean declared output length of the model's requests so far
-    tau: float = 0.0  # TPOT of the model alone (s/token), reports/registro/tpot_sozinho.json
+    tau: float = 0.0  # TPOT of the model alone (s/token), prism_data/tpot_alone.json
 
     @property
     def active(self):

@@ -1,9 +1,0 @@
-# F14 joint campaign rep 2 (polyaxon/f14_suites.sh; D66/D67/D70): suffix<TAB>suite
-f14p-g09-r2	polyaxon/configs/f14_camp_g09_r2_suite.tsv
-f14p-g21-r2	polyaxon/configs/f14_camp_g21_r2_suite.tsv
-f14p-real-r2	polyaxon/configs/f14_camp_real_r2_suite.tsv
-f14p-g09b-r2	polyaxon/configs/f14_camp_g09b_r2_suite.tsv
-f14p-unif-r2	polyaxon/configs/f14_camp_unif_r2_suite.tsv
-f14p-p09-r2	polyaxon/configs/f14_camp_p09_r2_suite.tsv
-f14p-p21-r2	polyaxon/configs/f14_camp_p21_r2_suite.tsv
-f14p-c10-r2	polyaxon/configs/f14_camp_C10_r2_suite.tsv

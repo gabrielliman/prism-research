@@ -238,6 +238,13 @@ async def resize_mem_pool(obj: ResizeMemPoolReqInput):
 # fastapi implicitly converts json in the request to obj (dataclass)
 async def generate_request(obj: GenerateReqInput, request: Request):
     """Handle a generate request."""
+    # A request for a model the server does not serve would wait forever on a queue nobody reads.
+    if model_names is not None and obj.model not in model_names:
+        return ORJSONResponse(
+            {"error": {"message": f"Unknown model {obj.model!r}; this server serves {list(model_names)} "
+                                  "(set the request's \"model\" field to one of them)"}},
+            status_code=HTTPStatus.BAD_REQUEST,
+        )
     if obj.stream:
 
         async def stream_results() -> AsyncIterator[bytes]:
@@ -1031,8 +1038,9 @@ def launch_multi_model_server(
     url = multi_model_server_args.url()
     # if enable_worker_pool, send activate and warmup requests to the gpu workers
     if multi_model_server_args.enable_worker_pool:
-        for gpu_id, model_names in init_placements.items():
-            for model_name in model_names:
+        # (not `model_names`: that name is the global list of every served model, read by /get_model_names)
+        for gpu_id, names_on_gpu in init_placements.items():
+            for model_name in names_on_gpu:
                 # _wait_and_activate(model_name, gpu_id)
 
                 t = threading.Thread(

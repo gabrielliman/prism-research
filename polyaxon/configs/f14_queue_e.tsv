@@ -1,8 +1,0 @@
-# F14 driver queue E (D72): g09b model_4 base re-run; campaign rep 1, H jobs one at a time (K1 with two)
-f14p-ded-g09b-m4	polyaxon/configs/f14_2_ded_g09b_m4_suite.tsv
-f14p-g09-r1b	polyaxon/configs/f14_camp_g09_r1_suite.tsv
-f14p-g21-r1b	polyaxon/configs/f14_camp_g21_r1_suite.tsv
-f14p-real-r1b	polyaxon/configs/f14_camp_real_r1_suite.tsv
-f14p-unif-r1	polyaxon/configs/f14_camp_unif_r1_suite.tsv
-f14p-p09-r1	polyaxon/configs/f14_camp_p09_r1_suite.tsv
-f14p-p21-r1	polyaxon/configs/f14_camp_p21_r1_suite.tsv

@@ -1,0 +1,47 @@
+[
+  {
+    "model_name": "qwen-0.5b",
+    "model_path": "Qwen/Qwen2.5-0.5B-Instruct",
+    "tokenizer_path": "Qwen/Qwen2.5-0.5B-Instruct",
+    "tp_size": 1,
+    "init_placements": [
+      {
+        "gpu_ids": [
+          0
+        ],
+        "on": true,
+        "max_memory_pool_size": 4
+      }
+    ]
+  },
+  {
+    "model_name": "qwen-1.5b",
+    "model_path": "Qwen/Qwen2.5-1.5B-Instruct",
+    "tokenizer_path": "Qwen/Qwen2.5-1.5B-Instruct",
+    "tp_size": 1,
+    "init_placements": [
+      {
+        "gpu_ids": [
+          0
+        ],
+        "on": true,
+        "max_memory_pool_size": 4
+      }
+    ]
+  },
+  {
+    "model_name": "qwen-3b",
+    "model_path": "Qwen/Qwen2.5-3B-Instruct",
+    "tokenizer_path": "Qwen/Qwen2.5-3B-Instruct",
+    "tp_size": 1,
+    "init_placements": [
+      {
+        "gpu_ids": [
+          0
+        ],
+        "on": false,
+        "max_memory_pool_size": 4
+      }
+    ]
+  }
+]

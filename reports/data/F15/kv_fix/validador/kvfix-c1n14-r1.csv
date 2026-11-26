@@ -1,4 +1,0 @@
-level,root,uuid,source,status,failed,motivo,t0_utc,sinal_infra,t1_frozen_s,impasses,nao_atendidas_limite,V1,V2,V3,V4,V5,V6,V7,V8,V9,V10,V11,V12,V13,V14,V15
-outputs/prism50_head_fix/ovl_mem/rate0.2,/mnt/scratch/scheduler/prism-raw/KVFIX/kvfix-c1n14-r1,a04fc64f207740e4a88f6af53d03df29,kvfix-c1n14-r1/outputs/prism50_head_fix/ovl_mem/rate0.2,VALIDA,,,2026-11-26 11:51:26,,0,0,0,OK,OK,OK,OK,OK,N/A,OK,OK,OK,OK,OK,OK,OK,OK,OK
-outputs/prism50_pages_fix/ovl_mem/rate0.2,/mnt/scratch/scheduler/prism-raw/KVFIX/kvfix-c1n14-r1,a04fc64f207740e4a88f6af53d03df29,kvfix-c1n14-r1/outputs/prism50_pages_fix/ovl_mem/rate0.2,VALIDA,,,2026-11-26 11:32:21,,0,0,0,OK,OK,OK,OK,OK,N/A,OK,OK,OK,OK,OK,OK,OK,OK,OK
-outputs/prism50_pages_off/ovl_mem/rate0.2,/mnt/scratch/scheduler/prism-raw/KVFIX/kvfix-c1n14-r1,a04fc64f207740e4a88f6af53d03df29,kvfix-c1n14-r1/outputs/prism50_pages_off/ovl_mem/rate0.2,VALIDA,,,2026-11-26 11:41:10,,0,3,0,OK,OK,OK,OK,OK,N/A,OK,OK,OK,OK,OK,OK,OK,OK,OK

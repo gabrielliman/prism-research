@@ -244,7 +244,7 @@ class SimpleGlobalPolicy(GlobalPolicy):
         #   slowdown  F14/A14.9 Max-slowdown swap (D81 item 3, D82): the model with the highest estimated slowdown against
         #             running alone gets the GPU, if it is still worse off after its own swap than every victim after
         #             theirs (policy/deadline.py slowdown_select). PRISM_SLOWDOWN_WINDOW_S (120): finished requests
-        #             counted; PRISM_TPOT_ALONE_FILE (reports/registro/tpot_sozinho.json): TPOT alone per model path.
+        #             counted; PRISM_TPOT_ALONE_FILE (prism_data/tpot_alone.json): TPOT alone per model path.
         assert self.EVICTION in ["idle", "pressure", "adaptive", "fair", "throughput", "edf", "lvf", "loss", "value",
                                  "slowdown"]
         # F6a knobs (D25). Defaults keep every other strategy unchanged: A1.1 and A1.3 are off unless set.
@@ -302,7 +302,7 @@ class SimpleGlobalPolicy(GlobalPolicy):
         self.starve: Dict[str, Starve] = {}
         self.SWAP_PREEMPT = os.environ.get("PRISM_SWAP_PREEMPT", "0") == "1"
         # A9.2 (F6, 2026-11-09): residency-aware lag (policy/deadline.py _lvf_cost_aware), only with PRISM_EVICTION=lvf.
-        # Ĉ_rot by weights from the F5.0a measurement (PRISM_CROT_FILE, default reports/registro/c_rot.json), with or
+        # Ĉ_rot by weights from the F5.0a measurement (PRISM_CROT_FILE, default prism_data/c_rot.json), with or
         # without preemption as PRISM_SWAP_PREEMPT; a missing table is an error, not a silent fallback.
         self.LVF_COST_AWARE = os.environ.get("PRISM_LVF_COST_AWARE", "0") == "1"
         self.LVF_MARGIN = float(os.environ.get("PRISM_LVF_MARGIN", 0))
@@ -353,7 +353,7 @@ class SimpleGlobalPolicy(GlobalPolicy):
                 or self.SWAP_AGING == "hrrn" or self.SWAP_STARVE_S > 0):
             root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
                 os.path.dirname(os.path.abspath(__file__)))))))
-            path = os.environ.get("PRISM_CROT_FILE", os.path.join(root, "reports", "registro", "c_rot.json"))
+            path = os.environ.get("PRISM_CROT_FILE", os.path.join(root, "prism_data", "c_rot.json"))
             if not os.path.isabs(path):  # relative to the repo root, not to the server's working directory
                 path = os.path.join(root, path)
             self.CROT_TABLE = load_rotation_table(path, self.SWAP_PREEMPT)
@@ -367,7 +367,7 @@ class SimpleGlobalPolicy(GlobalPolicy):
         if self.EVICTION == "slowdown":
             root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
                 os.path.dirname(os.path.abspath(__file__)))))))
-            path = os.environ.get("PRISM_TPOT_ALONE_FILE", os.path.join(root, "reports", "registro", "tpot_sozinho.json"))
+            path = os.environ.get("PRISM_TPOT_ALONE_FILE", os.path.join(root, "prism_data", "tpot_alone.json"))
             if not os.path.isabs(path):
                 path = os.path.join(root, path)
             with open(path) as f:

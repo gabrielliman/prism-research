@@ -84,8 +84,8 @@
         "cell_size": 163840
     },
     "meta-llama/Llama-2-7b-hf": {
-        "model_size": 12.550,
-        "cell_size": 524288.00
+        "model_size": 12.55,
+        "cell_size": 524288.0
     },
     "meta-llama/Llama-3.3-70B-Instruct": {
         "model_size": 17.5,
@@ -94,5 +94,20 @@
     "Qwen/Qwen2.5-32B": {
         "model_size": 8,
         "cell_size": 8192
+    },
+    "Qwen/Qwen2.5-0.5B-Instruct": {
+        "model_size": 0.920237809419632,
+        "cell_size": 12288,
+        "num_layers": 24
+    },
+    "Qwen/Qwen2.5-1.5B-Instruct": {
+        "model_size": 2.8754278495907784,
+        "cell_size": 28672,
+        "num_layers": 28
+    },
+    "Qwen/Qwen2.5-3B-Instruct": {
+        "model_size": 5.748054936528206,
+        "cell_size": 36864,
+        "num_layers": 36
     }
 }

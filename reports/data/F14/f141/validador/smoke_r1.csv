@@ -1,3 +1,0 @@
-level,root,uuid,source,status,failed,motivo,t0_utc,sinal_infra,t1_frozen_s,V1,V2,V3,V4,V5,V6,V7,V8,V9,V10,V11,V12,V13,V14,V15
-smoke_r01/ovl_sizes/rate0.1,/mnt/scratch/scheduler/prism-raw/F14/f14-1-smoke-r1/outputs,430ce2af825d4ec799010479466c045b,f14-1-smoke-r1/outputs/smoke_r01/ovl_sizes/rate0.1,VALIDA,,,2026-11-11 13:53:29,,331,OK,OK,OK,OK,OK,N/A,N/A,OK,OK,OK,OK,OK,OK,OK,OK
-smoke_r03/ovl_sizes/rate0.3,/mnt/scratch/scheduler/prism-raw/F14/f14-1-smoke-r1/outputs,430ce2af825d4ec799010479466c045b,f14-1-smoke-r1/outputs/smoke_r03/ovl_sizes/rate0.3,VALIDA,,,2026-11-11 14:07:51,,401,OK,OK,OK,OK,OK,N/A,N/A,OK,OK,OK,OK,OK,OK,OK,OK

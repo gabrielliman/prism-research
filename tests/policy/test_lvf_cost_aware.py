@@ -21,7 +21,7 @@ from sglang.multi_model.scheduling.policy import deadline as dl  # noqa: E402
 from sglang.multi_model.scheduling import estimators as est  # noqa: E402
 
 ROT = 6.43
-CROT = os.path.join(HERE, "..", "..", "reports", "registro", "c_rot.json")
+CROT = os.path.join(HERE, "..", "..", "prism_data", "c_rot.json")
 
 
 def model(name, gpu=None, waiting=(), running=0, since=None, c_rot=ROT, free_gb=FREES, **kw):

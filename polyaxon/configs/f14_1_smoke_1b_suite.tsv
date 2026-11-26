@@ -1,6 +1,0 @@
-# F14.1 smoke of Llama-3.2-1B-Instruct (2026-11-11, D62; downloaded with the HF token after the license was accepted).
-# 6 models: 2 x 1B + Mistral-Nemo on at start; 3B, 14B, 32B off; weights ~122 GB + 6 x 10 GB KV pools > 140 GB, so
-# activations force evictions; idle threshold 20 s adds idle evictions. Headroom 3 GB per activation, as in
-# f14_1_smoke_suite.tsv (re-run 1). Policy A0.1. Pass = every model served and reactivated at least once.
-smoke1b_r01	PRISM_STEPS=ovl_sizes PRISM_OVL_RATES=0.1 PRISM_OVL_DURATION=300 PRISM_IDLE_THRESHOLD=20 PRISM_ACTIVATION_HEADROOM_GB=3 PRISM_OVL_GROUPS='meta-llama/Llama-3.2-1B-Instruct:2:2 mistralai/Mistral-Nemo-Instruct-2407:1:1 meta-llama/Llama-3.2-3B-Instruct:1:0 Qwen/Qwen2.5-14B-Instruct:1:0 Qwen/Qwen2.5-32B-Instruct:1:0'
-smoke1b_r03	PRISM_STEPS=ovl_sizes PRISM_OVL_RATES=0.3 PRISM_OVL_DURATION=300 PRISM_IDLE_THRESHOLD=20 PRISM_ACTIVATION_HEADROOM_GB=3 PRISM_OVL_GROUPS='meta-llama/Llama-3.2-1B-Instruct:2:2 mistralai/Mistral-Nemo-Instruct-2407:1:1 meta-llama/Llama-3.2-3B-Instruct:1:0 Qwen/Qwen2.5-14B-Instruct:1:0 Qwen/Qwen2.5-32B-Instruct:1:0'

@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "prism-client"
+version = "0.1.0"
+description = "HTTP client for the Prism multi-model LLM server"
+requires-python = ">=3.8"
+dependencies = ["requests>=2.25"]
+
+[project.optional-dependencies]
+async = ["aiohttp>=3.8"]
+chat = ["transformers>=4.40"]
+all = ["aiohttp>=3.8", "transformers>=4.40"]
+
+[tool.setuptools]
+py-modules = ["prism_client"]

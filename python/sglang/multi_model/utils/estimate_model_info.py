@@ -68,4 +68,5 @@ if __name__ == "__main__":
         print(path, "estimated:", model_info[path])
     if "--write" in sys.argv:
         with open(MODEL_INFO_PATH, "w") as f:
-            json.dump(model_info, f)
+            json.dump(model_info, f, indent=4)
+            f.write("\n")

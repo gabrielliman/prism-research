@@ -1,0 +1,11 @@
+{
+ "source": "median TPOT (s/token) of each model serving alone on one H200; add models with scripts/measure_tpot_alone.py",
+ "tpot_s": {
+  "Qwen/Qwen2.5-14B-Instruct": 0.01310967281460762,
+  "Qwen/Qwen2.5-32B-Instruct": 0.022885299357805054,
+  "Qwen/Qwen2.5-7B-Instruct": 0.007880353591811488,
+  "meta-llama/Llama-3.1-8B-Instruct": 0.009811579515727345,
+  "meta-llama/Llama-3.2-1B-Instruct": 0.004244434254248734,
+  "meta-llama/Llama-3.2-3B-Instruct": 0.007672163592191025
+ }
+}

@@ -1,5 +1,0 @@
-# F14 (2026-11-13 22:25 UTC, Gabriel: keep sending for 12 h): rest of campaign rep 1, one H job at a time (D72)
-f14p-unif-r1	polyaxon/configs/f14_camp_unif_r1_suite.tsv
-f14p-p09-r1	polyaxon/configs/f14_camp_p09_r1_suite.tsv
-f14p-p21-r1	polyaxon/configs/f14_camp_p21_r1_suite.tsv
-f14p-g09b-r1	polyaxon/configs/f14_camp_g09b_r1_suite.tsv

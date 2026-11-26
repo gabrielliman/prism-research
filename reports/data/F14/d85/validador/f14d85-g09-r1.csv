@@ -1,4 +1,0 @@
-level,root,uuid,source,status,failed,motivo,t0_utc,sinal_infra,t1_frozen_s,V1,V2,V3,V4,V5,V6,V7,V8,V9,V10,V11,V12,V13,V14,V15
-outputs/A9.2_S6k2_RA/ovl_h_g09/rate4,/mnt/scratch/scheduler/prism-raw/F14/d85/f14d85-g09-r1,b154f5137bcf44b791e7bf42382d8bba,f14d85-g09-r1/outputs/A9.2_S6k2_RA/ovl_h_g09/rate4,VALIDA,,,2026-11-22 12:50:13,,0,OK,OK,OK,OK,OK,N/A,OK,OK,OK,OK,OK,OK,OK,OK,OK
-outputs/A9.2_S6k2_RA_HA/ovl_h_g09/rate4,/mnt/scratch/scheduler/prism-raw/F14/d85/f14d85-g09-r1,b154f5137bcf44b791e7bf42382d8bba,f14d85-g09-r1/outputs/A9.2_S6k2_RA_HA/ovl_h_g09/rate4,VALIDA,,,2026-11-22 12:33:54,,0,OK,OK,OK,OK,OK,N/A,OK,OK,OK,OK,OK,OK,OK,OK,OK
-outputs/A9.2_S6k2_RA_HF/ovl_h_g09/rate4,/mnt/scratch/scheduler/prism-raw/F14/d85/f14d85-g09-r1,b154f5137bcf44b791e7bf42382d8bba,f14d85-g09-r1/outputs/A9.2_S6k2_RA_HF/ovl_h_g09/rate4,VALIDA,,,2026-11-22 12:18:06,,0,OK,OK,OK,OK,OK,N/A,OK,OK,OK,OK,OK,OK,OK,OK,OK

@@ -1,3 +1,0 @@
-# F14.2 dedicated base, ovl_h_g09b model_4 only (D71, 2026-11-13): re-run of the INVALIDA_INFRA (V14) level of f14p-ded-g09b
-# reference level R = 4 req/s; never evicted. Feeds latencia_ded.json (polyaxon/iso_dedicated.py).
-H_g09b	PRISM_STEPS=ovl_h_g09b PRISM_OVL_RATES=4 PRISM_OVL_DEDICATED=model_4 PRISM_IDLE_THRESHOLD=100000

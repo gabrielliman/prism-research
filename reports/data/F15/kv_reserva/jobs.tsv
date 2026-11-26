@@ -1,9 +1,0 @@
-suffix	suite	uuid	submitted_utc	status	downloaded
-kvres-c1n12idle-r1	polyaxon/configs/kvres_C1n12idle_r1_suite.tsv	c1d1b5247607401bbb3cb5b045b24029	2026-11-26 00:49	succeeded	1
-kvres-c1n12vlt-r1	polyaxon/configs/kvres_C1n12vlt_r1_suite.tsv	c48ddc0b6da7473da2d8242fc8da6f23	2026-11-26 00:49	succeeded	1
-kvres-t3-r1	polyaxon/configs/kvres_T3_r1_suite.tsv	dc2fd0d421534926aeb287e596de15f9	2026-11-26 00:50	succeeded	1
-kvres-c1n14-r1	polyaxon/configs/kvres_C1n14_r1_suite.tsv	56f352e81d1348f98d236f84378ed25b	2026-11-26 02:05	succeeded	1
-kvres-c1n12idle-r2	polyaxon/configs/kvres_C1n12idle_r2_suite.tsv	76a220ea14bd4f40b0c9edeba3a00032	2026-11-26 02:51	succeeded	1
-kvres-c1n12vlt-r2	polyaxon/configs/kvres_C1n12vlt_r2_suite.tsv	7809d0b6b04f4a6994c203533666ab88	2026-11-26 02:51	succeeded	1
-kvres-t3-r2	polyaxon/configs/kvres_T3_r2_suite.tsv	c5a8a1ae20484588884166a8bcc7ed3b	2026-11-26 02:51	succeeded	1
-kvres-c1n14-r2	polyaxon/configs/kvres_C1n14_r2_suite.tsv	323181b01a50439dbb79b9fc7922b12f	2026-11-26 04:08	succeeded	1

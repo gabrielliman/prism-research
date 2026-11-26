@@ -10,7 +10,7 @@ state objects, no I/O, so the policies' decision functions stay testable with ha
   queue_time_hybrid(...)                        q̂_r + p̂_r: observed first-token rate when the model has enough recent
                                                 completions, else the prefill sum (F2.5, decision D17)
   rotation_cost(weights_gb, table)              Ĉ_rot: real swap time (decision -> entering model ready), measured in
-                                                F5.0a (reports/registro/c_rot.json), by weights, linear between sizes
+                                                F5.0a (prism_data/c_rot.json), by weights, linear between sizes
   load_rotation_table(path, preempt)            that table, with or without preemption, or None (A9.2, F6)
   RateEstimator                                 λ̂_m: exponentially weighted arrival rate over a short and a long
                                                 window; the short one is used while it is well above (a burst) or,
