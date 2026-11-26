@@ -98,5 +98,7 @@ log (`reports/2026-10-22 Correções de robustez de memória no Prism (SGLang).m
 | `docs/en/` | Upstream SGLang docs (not about Prism) |
 | `scripts/`, `examples/`, `experiments/` | Upstream leftovers (manual activate/deactivate scripts, SGLang examples) |
 
-External: kvcached (branch `prism/shm`) is at `/mnt/scratch/scheduler/kvcached`. `/mnt/scratch/scheduler/prism-base`
-is a git worktree at `c86d528` (Prism as published), uploaded with `PRISM_PYTHON_SRC` for base-vs-fixed runs.
+External: kvcached (branch `prism/shm`) is at `/mnt/scratch/scheduler/kvcached`. `/mnt/scratch/scheduler/prism-upstream`
+is a clone of upstream Prism (Multi-LLM/prism-research `main`), the reference for "Prism padrão"; its `python/` can be
+uploaded with `PRISM_PYTHON_SRC` (it also needs our harness `estimate_model_info.py`, see D98). The old
+`prism-base` worktree (`c86d528`) was removed on 2026-11-26; recreate it with `git worktree add --detach ../prism-base c86d528` if needed.

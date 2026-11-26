@@ -41,7 +41,7 @@ fills the placeholders of `prism_examples.yaml` and runs `polyaxon run -p kunumi
 | `PRISM_JOB_SUFFIX` | Run name = `prism-examples<suffix>`. Use the campaign and rep, e.g. `-f2-ded-a`, `-f1-loss-3` |
 | `PRISM_IMAGE` | Default `gabrielliman/prism:sglang0.3.4-cu121` |
 | `PRISM_GPUS` | GPUs to request (default 1; only `prism2` needs 2) |
-| `PRISM_PYTHON_SRC` | Upload another `python/` tree, e.g. `/mnt/scratch/scheduler/prism-base/python` (Prism as published, `c86d528`) or an old commit's worktree for code A/B tests |
+| `PRISM_PYTHON_SRC` | Upload another `python/` tree, e.g. `/mnt/scratch/scheduler/prism-upstream/python` (upstream Prism; plus our `estimate_model_info.py`, see D98) or an old commit's worktree (`git worktree add --detach ../<name> <commit>`) for code A/B tests |
 | `PRISM_QUEUE_WAIT` | Extra cluster timeout for waiting on a GPU (default 43200 s). Cluster timeout = `PRISM_TIMEOUT` + 1800 + this |
 
 Inside the job, `timeout ${PRISM_TIMEOUT:-5400}` limits the run itself. Give big suites 7200–14400 s.
