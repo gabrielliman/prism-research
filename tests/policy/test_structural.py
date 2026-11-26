@@ -195,12 +195,12 @@ class KvReserveWiringTest(_Env):
         self.assertEqual(_act(acts), [])
 
     def test_kmin_counts_when_larger(self):
-        # batch + hist: model_4's 2 waiting prompts of 1000 tokens + 4096 expected output each = 10192 tokens = 1.24 GB
-        # > the first pages (0.625 GB) -> need 15 + 1.24 + 7; head + prompt and none keep the pages
+        # head + hist: model_4's first waiting prompt of 1000 tokens + 4096 expected output = 5096 tokens = 0.622 GB
+        # < the first pages (0.625 GB) -> the pages bind; none (the default) keeps the pages too
         q, _ = _impasse(time.time())
         q["model_4"].recent_outputs.append(4096)
-        p = _policy("idle", 30.0, PRISM_KV_RESERVE_REQS="4", PRISM_KV_RESERVE_MODE="batch", PRISM_KV_OUTPUT_EST="hist")
-        self.assertAlmostEqual(p._activation_need_gb("model_4", q["model_4"]), 15 + 2 * 5096 * CELL / 2**30 + 7)
+        p = _policy("idle", 30.0, PRISM_KV_RESERVE_REQS="4", PRISM_KV_RESERVE_MODE="head", PRISM_KV_OUTPUT_EST="hist")
+        self.assertAlmostEqual(p._activation_need_gb("model_4", q["model_4"]), 15 + max(0.625, 5096 * CELL / 2**30) + 7)
         p = _policy("idle", 30.0, PRISM_KV_RESERVE_REQS="4")
         self.assertAlmostEqual(p._activation_need_gb("model_4", q["model_4"]), 15 + 0.625 + 7)
         p = _policy("idle", 30.0, PRISM_KV_RESERVE_REQS="4", PRISM_KV_RESERVE_MODE="none")

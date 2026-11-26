@@ -7,7 +7,8 @@ Arms (policy/structural.py A1.1; all with kvcached's 5% floor and the first page
   pages    PRISM_KV_RESERVE_MODE=none                          weights + first pages + floor (no reserve for requests)
   head_p   PRISM_KV_RESERVE_MODE=head  PRISM_KV_OUTPUT_EST=prompt  + the first waiting request's prompt
   head_h   PRISM_KV_RESERVE_MODE=head  PRISM_KV_OUTPUT_EST=hist    + its prompt and expected output (history)
-  batch_h  PRISM_KV_RESERVE_MODE=batch PRISM_KV_OUTPUT_EST=hist    + SGLang's first prefill batch (history)
+  (batch_h, PRISM_KV_RESERVE_MODE=batch: SGLang's first prefill batch, ran in KVRES with commit 2c1a922; the mode
+   was removed from the policy on 2026-11-26)
 The rest of each line is the F15 arm's environment (polyaxon/configs/f15_base/, copied from the F15 suites), so the
 arms differ only by the reserve. One job = one workload × base configs × 4 arms, interleaved; the arm order rotates
 between repetitions. C1n14 runs alone on the node (D48: suite names with _C1n14_ match F4_EXCLUSIVE).
@@ -24,8 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 BASE = os.path.join(HERE, "configs", "f15_base")
 ARMS = [("pages", "PRISM_KV_RESERVE_MODE=none PRISM_KV_OUTPUT_EST=prompt"),
         ("head_p", "PRISM_KV_RESERVE_MODE=head PRISM_KV_OUTPUT_EST=prompt"),
-        ("head_h", "PRISM_KV_RESERVE_MODE=head PRISM_KV_OUTPUT_EST=hist"),
-        ("batch_h", "PRISM_KV_RESERVE_MODE=batch PRISM_KV_OUTPUT_EST=hist")]
+        ("head_h", "PRISM_KV_RESERVE_MODE=head PRISM_KV_OUTPUT_EST=hist")]
 # workload tag -> (base suite, base configs to take)
 JOBS = [("C1n12idle", "f15_E2_C1n12_r1_suite.tsv", ("idle1", "idle5")),
         ("C1n12vlt", "f15_E0_C1n12_r1_suite.tsv", ("vlt_k1",)),

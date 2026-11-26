@@ -260,12 +260,11 @@ class SimpleGlobalPolicy(GlobalPolicy):
         # kvcached/slab_allocator.py); only with A1.1 on, so the default rule is unchanged.
         # kvcached's floor: fixed at 5% (2026-11-26, Gabriel); PRISM_KV_FLOOR_FRAC only for the unit tests
         self.KV_FLOOR_FRAC = float(os.environ.get("PRISM_KV_FLOOR_FRAC", 0.05))
-        # A1.1 reserve for the waiting requests (D104, structural.py): none | head | batch; output by prompt | hist.
+        # A1.1 reserve for the waiting requests (D104, structural.py): none | head; output by prompt | hist.
         # Default none (only kvcached's first pages; D105, Gabriel 2026-11-26): with kvcached #54 backported the
         # first pages serve requests and the reserve variants were within noise.
         self.KV_RESERVE_MODE = os.environ.get("PRISM_KV_RESERVE_MODE", "none")
         assert self.KV_RESERVE_MODE in structural.RESERVE_MODES, self.KV_RESERVE_MODE
-        self.PREFILL_BUDGET = float(os.environ.get("PRISM_MAX_PREFILL_TOKENS", structural.MAX_PREFILL_TOKENS))
         self.KV_OUTPUT_EST = os.environ.get("PRISM_KV_OUTPUT_EST", "prompt")
         assert self.KV_OUTPUT_EST in structural.OUTPUT_ESTIMATES, self.KV_OUTPUT_EST
         self.KV_FLOOR_GB = self.KV_FLOOR_FRAC * gpu_mem if self.KV_RESERVE_REQS > 0 else 0.0
@@ -1542,8 +1541,7 @@ class SimpleGlobalPolicy(GlobalPolicy):
         out = self._expected_output(queue) if self.KV_OUTPUT_EST == "hist" else 0.0
         waiting = sorted((r for r in (queue.waiting_reqs if queue else []) if r.prompt_len is not None),
                          key=lambda r: getattr(r, "arrival_time", 0.0) or 0.0)
-        return structural.kbatch_gb([(r.prompt_len or 0, out) for r in waiting], cell,
-                                    self.PREFILL_BUDGET if self.KV_RESERVE_MODE == "batch" else 0.0)
+        return structural.khead_gb([(r.prompt_len or 0, out) for r in waiting[:1]], cell)
 
     def _log_kv_gate(self, model_queues, model_instance_state_dict, gpu_available_memory):
         """Decision log only (2026-11-25 study): for every INACTIVE model with waiting requests and no activation

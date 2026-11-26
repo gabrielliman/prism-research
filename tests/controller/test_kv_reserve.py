@@ -22,18 +22,13 @@ GB = float(1 << 30)
 
 
 class StructuralTest(unittest.TestCase):
-    def test_first_batch_follows_the_prefill_budget(self):
-        w = [(6000, 1000), (6000, 1000), (6000, 1000), (100, 100)]
-        self.assertEqual(structural.first_batch(w, 16384), w[:2])  # 18000 > 16384 stops at the third
-        self.assertEqual(structural.first_batch(w, 0), w[:1])      # head: the first only
-        self.assertEqual(structural.first_batch([(20000, 10)], 16384), [(20000, 10)])  # the first always enters
-        self.assertEqual(structural.first_batch([], 16384), [])
+    def test_head_reserve_tokens(self):
+        w = [(1000, 9000), (2000, 500)]  # the first only; its output clipped at 4096, as SGLang does
+        self.assertAlmostEqual(structural.khead_gb(w, CELL), (1000 + 4096) * CELL / GB)
+        self.assertAlmostEqual(structural.khead_gb([], CELL), 1024 * CELL / GB)
 
-    def test_batch_reserve_tokens(self):
-        w = [(1000, 9000), (2000, 500)]  # output clipped at 4096, as SGLang does
-        self.assertAlmostEqual(structural.kbatch_gb(w, CELL), (1000 + 4096 + 2000 + 500) * CELL / GB)
-        self.assertAlmostEqual(structural.kbatch_gb(w, CELL, 0), (1000 + 4096) * CELL / GB)
-        self.assertAlmostEqual(structural.kbatch_gb([], CELL), 1024 * CELL / GB)
+    def test_batch_mode_removed(self):
+        self.assertEqual(structural.RESERVE_MODES, ("none", "head"))
 
     def test_first_pages(self):
         self.assertAlmostEqual(structural.first_pages_gb(32), 0.625)
@@ -97,16 +92,14 @@ class PolicyGateTest(unittest.TestCase):
             q3.recent_outputs.extend([300, 100])  # mean 200
         got = {}
         with tempfile.TemporaryDirectory() as d:
-            for mode in ("none", "batch", "head"):
+            for mode in ("none", "head"):
                 for est in ("prompt", "hist"):
                     pol, qs, _ = run_cycle({"PRISM_KV_RESERVE_REQS": "4", "PRISM_KV_RESERVE_MODE": mode,
                                             "PRISM_KV_OUTPUT_EST": est}, os.path.join(d, mode + est), long_queue)
                     got[mode, est] = pol._kv_reserve_gb("model_3", qs["model_3"]) * GB / CELL
         self.assertEqual(got["none", "prompt"], 0.0)
         self.assertEqual(got["none", "hist"], 0.0)
-        # batch = the first two (6000 + 2000 within 16384), head = the first
-        self.assertAlmostEqual(got["batch", "prompt"], 8000)
-        self.assertAlmostEqual(got["batch", "hist"], 8000 + 2 * 200)
+        # head = the first waiting request
         self.assertAlmostEqual(got["head", "prompt"], 6000)
         self.assertAlmostEqual(got["head", "hist"], 6200)
 

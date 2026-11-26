@@ -8,11 +8,11 @@ A1.1 KV reserve at activation (on with PRISM_KV_RESERVE_REQS > 0; only its sign 
        P(m)  kvcached's first mapped pages: min_reserved_pages (5) × 2 MiB × layers × 2 (K, V); 640 MB for an 8B.
              What an activation maps at once (R2.1 used a fixed 1 GB; D104, 2026-11-26: per model, from
              model_info.json "num_layers").
-       K(m)  the KV the model's waiting requests need (PRISM_KV_RESERVE_MODE), by SGLang's own admission rule
-             (srt/managers/schedule_policy.py PrefillAdder.add_one_req: the first request always, the next while the
-             batch's prompts stay within max_prefill_tokens): none (0: P alone), head (the first waiting request:
-             enough to avoid a deadlock; the default), batch (the first prefill batch). Each request = its prompt +
-             its expected output (PRISM_KV_OUTPUT_EST: prompt → 0, the default; hist → the mean output of finished
+       K(m)  the KV the model's waiting requests need (PRISM_KV_RESERVE_MODE): none (0: P alone; the default since
+             D105, with kvcached #54 backported the first pages serve requests), head (the first waiting request, as
+             SGLang's PrefillAdder.add_one_req reserves it: prompt + min(output, CLIP_MAX_NEW_TOKENS)). The `batch`
+             mode (SGLang's whole first prefill batch) was removed on 2026-11-26 (Gabriel; within noise of the others in
+             the KVRES test). The request = its prompt + its expected output (PRISM_KV_OUTPUT_EST: prompt → 0, the default; hist → the mean output of finished
              requests, the policies' chain own model → all models → 0). Never output_len, never max_new_tokens (D104:
              our load generator sets both to the exact output, an oracle).
        floor the part of the GPU kvcached never maps for KV (kvcached/slab_allocator.py: GPU_UTILIZATION = 0.95, so
@@ -34,8 +34,7 @@ from typing import List, Optional, Sequence, Tuple
 KVCACHED_MIN_PAGES = 5         # kvcached slab_allocator PageAllocator.min_reserved_pages
 KVCACHED_PAGE_BYTES = 2 << 20  # kvcached slab_allocator.PAGE_SIZE, per layer and per K / V
 CLIP_MAX_NEW_TOKENS = 4096     # SGLang's schedule_policy.CLIP_MAX_NEW_TOKENS (SGLANG_CLIP_MAX_NEW_TOKENS)
-MAX_PREFILL_TOKENS = 16384     # SGLang's ServerArgs.max_prefill_tokens default (multi_model_server_args too)
-RESERVE_MODES = ("none", "head", "batch")
+RESERVE_MODES = ("none", "head")
 OUTPUT_ESTIMATES = ("prompt", "hist")
 
 
@@ -51,25 +50,11 @@ def activation_need_gb(weights_gb: float, headroom_gb: float, activation_kv_gb: 
     return weights_gb + headroom_gb + max(activation_kv_gb, kmin_gb) + floor_gb
 
 
-def first_batch(waiting: Sequence[Tuple[float, float]], prefill_budget: float = MAX_PREFILL_TOKENS) -> list:
-    """The waiting requests (prompt, output) SGLang's PrefillAdder would admit in the first prefill batch with KV to
-    spare: FIFO, the first always, the next while the batch's prompt tokens stay within prefill_budget (0 = the first
-    only)."""
-    batch, prompts = [], 0.0
-    for prompt, output in waiting:
-        if batch and prompts + prompt > prefill_budget:
-            break
-        batch.append((prompt, output))
-        prompts += prompt
-    return batch
-
-
-def kbatch_gb(waiting: Sequence[Tuple[float, float]], cell_bytes: float, prefill_budget: float = MAX_PREFILL_TOKENS,
-              default_tokens: float = 1024.0) -> float:
-    """K(m), PRISM_KV_RESERVE_MODE=batch|head: the tokens SGLang reserves to admit the first batch (prompt +
-    min(expected output, CLIP_MAX_NEW_TOKENS) each) × KV bytes per token; one default request with an empty queue."""
-    batch = first_batch(waiting, prefill_budget)
-    tokens = sum(p + min(o, CLIP_MAX_NEW_TOKENS) for p, o in batch) if batch else default_tokens
+def khead_gb(waiting: Sequence[Tuple[float, float]], cell_bytes: float, default_tokens: float = 1024.0) -> float:
+    """K(m), PRISM_KV_RESERVE_MODE=head: the tokens SGLang reserves to admit the first waiting request (prompt, output)
+    (prompt + min(expected output, CLIP_MAX_NEW_TOKENS)) × KV bytes per token; one default request with an empty
+    queue."""
+    tokens = waiting[0][0] + min(waiting[0][1], CLIP_MAX_NEW_TOKENS) if waiting else default_tokens
     return tokens * cell_bytes / (1 << 30)
 
 

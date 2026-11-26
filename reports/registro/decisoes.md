@@ -1674,3 +1674,10 @@ o que não afeta a comparação dentro do job. Dados: `reports/data/F15/kv_fix/`
 correção do kvcached ligada (`PRISM_KV_RESERVED_PAGES=1`) e reserva de ativação só com as primeiras páginas
 (`PRISM_KV_RESERVE_MODE=none`: pesos + primeiras páginas + piso de 5%). `head` e `batch` continuam disponíveis por
 variável. Junto ao `scheduling-research` com o resto do estudo da reserva de KV (D104/D105).
+
+**D105, modo `batch` removido (2026-11-26, Gabriel: "pode remover o modo batch").** A reserva de ativação passa a ter
+só `none` (padrão: primeiras páginas) e `head` (primeira requisição da fila); sai o `batch` (o primeiro lote de
+prefill do SGLang, `PRISM_MAX_PREFILL_TOKENS`), que na KVRES ficou dentro do ruído dos outros braços.
+`structural.first_batch`/`kbatch_gb` viram `khead_gb`. Os scripts de análise (`kv_reserve_analysis.py`, `kvres_compare.py`)
+continuam lendo o braço `batch_h` dos dados já gravados; o `kvres_suites.py` não gera mais esse braço (a KVRES usou o
+commit `2c1a922`).

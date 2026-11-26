@@ -67,8 +67,8 @@ KV reserve and D104 (no workload knowledge; 2026-11-25/26, `policy/structural.py
 **P** = kvcached's first pages of that model (5 × 2 MiB × layers × 2; 640 MB for an 8B; `num_layers` in
 `model_info.json`, added by `estimate_model_info.py`), which replaced R2.1's fixed 1 GB here and in the pending-activation
 accounting. **K** = `PRISM_KV_RESERVE_MODE`: `none` (0, default since D105: only the first pages, which serve requests now that
-kvcached #54 is backported), `head` (the first waiting request, enough to avoid a deadlock), `batch` (SGLang's first prefill batch, `PrefillAdder.add_one_req`, prompts within `PRISM_MAX_PREFILL_TOKENS`
-16384); each request = prompt + `PRISM_KV_OUTPUT_EST`: `prompt` (default, 0) or `hist`. **floor** = kvcached's 5%, fixed
+kvcached #54 is backported), `head` (the first waiting request, enough to avoid a deadlock; `batch`, SGLang's first prefill batch, was
+removed on 2026-11-26); the request = prompt + `PRISM_KV_OUTPUT_EST`: `prompt` (default, 0) or `hist`. **floor** = kvcached's 5%, fixed
 (Gabriel 2026-11-26). The old `mean` (b × mean of prompt + `output_len`) and `maxnew` were removed.
 **`output_len` is an oracle** (the load generator's exact length, forced with `ignore_eos` and `max_new_tokens =
 output_len`, so `max_new_tokens` is one too in our runs): no policy reads either. Expected output = `hist`: the mean
